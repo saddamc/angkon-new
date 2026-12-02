@@ -7,8 +7,20 @@ import type {
   ReconciliationStatus,
 } from "../types";
 import { PaymentStateMachine, normalizePaymentStatus } from "../payment-state-machine";
+import { isValidObjectId } from "../utils/object-id";
 
 export class PaymentAttemptRepository {
+  private static normalizeObjectIdInput(
+    id: unknown
+  ): string | Types.ObjectId | null {
+    if (!id) return null;
+    if (id instanceof Types.ObjectId) return id;
+    if (typeof id === "string") {
+      const trimmed = id.trim();
+      return isValidObjectId(trimmed) ? trimmed : null;
+    }
+    return null;
+  }
   public static async createAttempt(data: {
     orderId: Types.ObjectId;
     orderNumber: string;
@@ -40,8 +52,10 @@ export class PaymentAttemptRepository {
   }
 
   public static async findById(id: string | Types.ObjectId): Promise<IPaymentAttempt | null> {
+    const validId = this.normalizeObjectIdInput(id);
+    if (!validId) return null;
     await connectToDatabase();
-    return await PaymentAttempt.findById(id);
+    return await PaymentAttempt.findById(validId);
   }
 
   public static async findByTranId(tranId: string): Promise<IPaymentAttempt | null> {
@@ -91,8 +105,12 @@ export class PaymentAttemptRepository {
     rawValidation?: Record<string, unknown> | null;
     note?: string | null;
   }): Promise<{ success: boolean; attempt: IPaymentAttempt | null; wasAlreadyTerminal: boolean }> {
+    const validId = this.normalizeObjectIdInput(args.attemptId);
+    if (!validId) {
+      return { success: false, attempt: null, wasAlreadyTerminal: false };
+    }
     await connectToDatabase();
-    const existing = await PaymentAttempt.findById(args.attemptId);
+    const existing = await PaymentAttempt.findById(validId);
     if (!existing) {
       return { success: false, attempt: null, wasAlreadyTerminal: false };
     }
@@ -176,7 +194,7 @@ export class PaymentAttemptRepository {
       targetStatus === "pending" ||
       targetStatus === "review_required";
 
-    const filter: Record<string, unknown> = { _id: args.attemptId };
+    const filter: Record<string, unknown> = { _id: validId };
     if (isDowngradeTarget && !isRefundTarget) {
       filter.status = { $nin: ["succeeded", "paid"] };
     }

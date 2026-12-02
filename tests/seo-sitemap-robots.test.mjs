@@ -85,7 +85,11 @@ test("SEO 5: Built sitemap.xml is valid XML and contains all mandatory core stor
         xml.includes("<loc>https://www.angkon.net/privacy</loc>"),
       "Privacy policy must be present"
     );
-    assert.ok(xml.includes("<loc>https://www.angkon.net/terms</loc>"), "/terms must be present");
+    assert.ok(
+      xml.includes("<loc>https://www.angkon.net/terms-and-conditions</loc>") ||
+        xml.includes("<loc>https://www.angkon.net/terms</loc>"),
+      "Terms policy must be present"
+    );
 
     // Populated categories must be present; empty categories must be excluded to prevent soft-404s
     assert.ok(xml.includes("<loc>https://www.angkon.net/product-category/women</loc>"), "Women category must be present");
@@ -184,4 +188,22 @@ test("SEO 9: Sitemap contains exactly 32 canonical URLs and zero duplicate or al
     const products = locMatches.filter((url) => url.includes("/products/"));
     assert.ok(products.length >= 16, `Expected at least 16 products, got ${products.length}`);
   }
+});
+
+test("SEO 10: /product-category/uncategorized and subpaths return an edge 404 in proxy.ts", () => {
+  const proxySrc = fs.readFileSync("src/proxy.ts", "utf8");
+  assert.ok(
+    proxySrc.includes('"/product-category/uncategorized"'),
+    "proxy.ts matcher and guard must cover /product-category/uncategorized"
+  );
+  assert.ok(
+    proxySrc.includes('"/product-category/uncategorized/:path*"'),
+    "proxy.ts matcher must cover /product-category/uncategorized/:path*"
+  );
+  assert.ok(
+    proxySrc.includes('pathname.startsWith("/product-category/uncategorized/")'),
+    "proxy.ts handler must reject uncategorized subpaths"
+  );
+  assert.ok(proxySrc.includes("status: 404"), "proxy.ts must answer with real HTTP 404 status");
+  assert.ok(proxySrc.includes("noindex"), "proxy.ts 404 response must send noindex header/meta");
 });

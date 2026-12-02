@@ -40,6 +40,25 @@ async function verifyToken(token: string): Promise<Record<string, unknown> | nul
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // Return a real HTTP 404 for removed legacy/default uncategorized category URLs
+  // before App Router streaming commits a 200 status header.
+  if (
+    pathname === "/product-category/uncategorized" ||
+    pathname.startsWith("/product-category/uncategorized/")
+  ) {
+    return new NextResponse(
+      "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"robots\" content=\"noindex\"><title>404 — Page Not Found | ANGKON</title></head><body style=\"margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#530911;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:24px\"><div><p style=\"color:#E1B76F;letter-spacing:.2em;font-size:12px;margin:0\">404</p><h1 style=\"font-size:28px;margin:8px 0\">Page Not Found</h1><p style=\"color:rgba(255,255,255,.7);font-size:14px;margin:0 0 20px\">This category does not exist.</p><a href=\"/products\" style=\"display:inline-block;padding:10px 22px;border-radius:999px;background:#E1B76F;color:#280504;font-weight:700;text-decoration:none;font-size:14px\">Browse Collection</a></div></body></html>",
+      {
+        status: 404,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=300",
+          "X-Robots-Tag": "noindex",
+        },
+      }
+    );
+  }
+
   // Guard every /admin page (including /admin itself, which is a redirect
   // stub) and every /api/admin route. The login screen lives at /login, which
   // is outside this namespace, so no /admin path is ever public.
@@ -112,6 +131,8 @@ export const config = {
   // protected settings. Customer/auth/payment mutations are included so the
   // cross-origin guard runs for browser-originated state changes.
   matcher: [
+    "/product-category/uncategorized",
+    "/product-category/uncategorized/:path*",
     "/admin",
     "/admin/:path*",
     "/api/admin/:path*",

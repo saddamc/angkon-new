@@ -159,10 +159,7 @@ export function Navbar({ categoryTree: _categoryTree }: NavbarProps) {
   const navLinks = [
     { label: "Home", href: "/", isExact: true },
     { label: "Women", href: "/product-category/women", isExact: false },
-    { label: "Ethnic Wear", href: "/product-category/ethnic-wear", isExact: false },
     { label: "Men", href: "/product-category/men", isExact: false },
-    { label: "Products", href: "/products", isExact: false },
-    { label: "Accessories", href: "/product-category/accessories", isExact: false },
     { label: "Policies", href: "/policies", isExact: false },
     { label: "On Sale", href: "/sale", isExact: false },
     { label: "About Us", href: "/about", isExact: false },
@@ -634,24 +631,6 @@ export function Navbar({ categoryTree: _categoryTree }: NavbarProps) {
                   className="block py-0.5 text-neutral-800 hover:text-[#530911] transition"
                 >
                   Men
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/products"
-                  onClick={() => setOpenMobile(false)}
-                  className="block py-0.5 text-neutral-800 hover:text-[#530911] transition"
-                >
-                  Products
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/product-category/accessories"
-                  onClick={() => setOpenMobile(false)}
-                  className="block py-0.5 text-neutral-800 hover:text-[#530911] transition"
-                >
-                  Accessories
                 </Link>
               </li>
               <li>

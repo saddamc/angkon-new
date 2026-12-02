@@ -1,5 +1,10 @@
-import type { UseFormRegister, FieldErrors, UseFormSetValue, UseFormGetValues } from "react-hook-form";
-import { MapPin, CheckCircle2 } from "lucide-react";
+import type {
+  UseFormRegister,
+  FieldErrors,
+  UseFormSetValue,
+  UseFormGetValues,
+} from "react-hook-form";
+import { MapPin, CheckCircle2, LogIn } from "lucide-react";
 import { DIVISIONS } from "@/data/bangladesh-districts";
 import type { CheckoutFormValues } from "../_types/checkout.types";
 
@@ -10,7 +15,14 @@ interface ShippingBillingCardProps {
   getValues: UseFormGetValues<CheckoutFormValues>;
   isLoggedIn: boolean;
   isEmailVerified: boolean;
+  onOpenLogin?: () => void;
 }
+
+const INPUT_BASE =
+  "h-11 w-full rounded-xl border bg-[#FCFBF9] px-3.5 text-sm text-[#271719] outline-none transition placeholder:text-[#77716E]/65 focus:border-[#781426] focus:bg-white focus:ring-2 focus:ring-[#781426]/15";
+
+const INPUT_VALID = "border-[#E9DCD5]";
+const INPUT_ERROR = "border-red-600 bg-red-50/40 focus:border-red-600 focus:ring-red-600/15";
 
 export function ShippingBillingCard({
   register,
@@ -19,42 +31,67 @@ export function ShippingBillingCard({
   getValues,
   isLoggedIn,
   isEmailVerified,
+  onOpenLogin,
 }: ShippingBillingCardProps) {
-  // Sync full name when first or last name changes
   const handleNameChange = () => {
     const first = getValues("firstName") || "";
     const last = getValues("lastName") || "";
     const combined = [first, last].filter(Boolean).join(" ").trim();
-    if (combined) {
-      setValue("name", combined, { shouldValidate: true });
-    }
+    setValue("name", combined, { shouldValidate: false });
   };
 
   return (
-    <div className="rounded-2xl border border-[#E1B76F]/25 bg-[#3b050b] p-5 sm:p-6 shadow-sm">
-      {/* Card Header with Icon */}
-      <div className="flex items-center gap-2.5 border-b border-[#E1B76F]/20 pb-3 mb-5">
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#530911] text-[#E1B76F] border border-[#E1B76F]/30">
-          <MapPin className="h-4 w-4" />
+    <section
+      aria-labelledby="shipping-heading"
+      className="rounded-2xl border border-[#E9DCD5] bg-white p-5 shadow-[0_2px_12px_-4px_rgba(39,23,25,0.06)] sm:p-7"
+    >
+      {/* Card Header */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#E9DCD5] pb-4">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E9DCD5] bg-[#F9EBEA] text-[#781426]"
+          >
+            <MapPin className="h-4 w-4" />
+          </span>
+          <h2
+            id="shipping-heading"
+            className="font-serif text-lg font-bold tracking-tight text-[#271719]"
+          >
+            Shipping &amp; Billing Information
+          </h2>
         </div>
-        <h2 className="text-base font-serif font-bold text-white tracking-wide">
-          Shipping &amp; Billing
-        </h2>
+
+        {!isLoggedIn && onOpenLogin && (
+          <button
+            type="button"
+            onClick={onOpenLogin}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E9DCD5] bg-[#FAF7F3] px-3 py-1.5 text-xs font-semibold text-[#781426] transition hover:border-[#781426]/40 hover:bg-[#F9EBEA] cursor-pointer"
+          >
+            <LogIn aria-hidden="true" className="h-3.5 w-3.5" />
+            <span>Have an account? Sign in</span>
+          </button>
+        )}
       </div>
 
       <div className="space-y-4">
         {/* Row 1: First Name & Last Name */}
-        <div className="grid gap-3.5 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-xs font-bold text-white tracking-wide">
-              First Name <span className="text-rose-400">*</span>
+            <label
+              htmlFor="checkout-first-name"
+              className="mb-1.5 block text-xs font-semibold text-[#271719]"
+            >
+              First Name <span className="text-[#781426]">*</span>
             </label>
             <input
+              id="checkout-first-name"
               type="text"
-              placeholder="First Name*"
-              className={`h-11 w-full rounded-xl border bg-[#220406] px-3.5 text-sm font-medium text-white outline-none transition placeholder:text-stone-300/75 focus:border-[#E1B76F] focus:ring-1 focus:ring-[#E1B76F]/50 focus:bg-[#2b0508] ${
-                errors.firstName ? "border-rose-400 bg-rose-950/25" : "border-[#E1B76F]/40"
-              }`}
+              autoComplete="given-name"
+              placeholder="Enter your first name"
+              aria-invalid={Boolean(errors.firstName)}
+              aria-describedby={errors.firstName ? "checkout-first-name-error" : undefined}
+              className={`${INPUT_BASE} ${errors.firstName ? INPUT_ERROR : INPUT_VALID}`}
               {...register("firstName", {
                 required: "First Name must be between 1 and 32 characters!",
                 minLength: { value: 1, message: "First Name must be between 1 and 32 characters!" },
@@ -63,20 +100,27 @@ export function ShippingBillingCard({
               })}
             />
             {errors.firstName && (
-              <p className="mt-1 text-xs text-rose-400 font-medium">{errors.firstName.message}</p>
+              <p id="checkout-first-name-error" className="mt-1 text-xs font-medium text-red-700">
+                {errors.firstName.message}
+              </p>
             )}
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-bold text-white tracking-wide">
-              Last Name <span className="text-rose-400">*</span>
+            <label
+              htmlFor="checkout-last-name"
+              className="mb-1.5 block text-xs font-semibold text-[#271719]"
+            >
+              Last Name <span className="text-[#781426]">*</span>
             </label>
             <input
+              id="checkout-last-name"
               type="text"
-              placeholder="Last Name*"
-              className={`h-11 w-full rounded-xl border bg-[#220406] px-3.5 text-sm font-medium text-white outline-none transition placeholder:text-stone-300/75 focus:border-[#E1B76F] focus:ring-1 focus:ring-[#E1B76F]/50 focus:bg-[#2b0508] ${
-                errors.lastName ? "border-rose-400 bg-rose-950/25" : "border-[#E1B76F]/40"
-              }`}
+              autoComplete="family-name"
+              placeholder="Enter your last name"
+              aria-invalid={Boolean(errors.lastName)}
+              aria-describedby={errors.lastName ? "checkout-last-name-error" : undefined}
+              className={`${INPUT_BASE} ${errors.lastName ? INPUT_ERROR : INPUT_VALID}`}
               {...register("lastName", {
                 required: "Last Name is required",
                 maxLength: { value: 32, message: "Last Name must be within 32 characters!" },
@@ -84,25 +128,32 @@ export function ShippingBillingCard({
               })}
             />
             {errors.lastName && (
-              <p className="mt-1 text-xs text-rose-400 font-medium">{errors.lastName.message}</p>
+              <p id="checkout-last-name-error" className="mt-1 text-xs font-medium text-red-700">
+                {errors.lastName.message}
+              </p>
             )}
           </div>
         </div>
 
-        {/* Hidden name field to keep backwards-compatibility */}
+        {/* Hidden full name field kept synchronized for API and validation compatibility */}
         <input type="hidden" {...register("name")} />
 
-        {/* Row 2: Full Address */}
+        {/* Row 2: Address */}
         <div>
-          <label className="mb-1.5 block text-xs font-bold text-white tracking-wide">
-            Address <span className="text-rose-400">*</span>
+          <label
+            htmlFor="checkout-address"
+            className="mb-1.5 block text-xs font-semibold text-[#271719]"
+          >
+            Address <span className="text-[#781426]">*</span>
           </label>
           <input
+            id="checkout-address"
             type="text"
-            placeholder="Address* (e.g. House #12, Road #4, Block C, Banani)"
-            className={`h-11 w-full rounded-xl border bg-[#220406] px-3.5 text-sm font-medium text-white outline-none transition placeholder:text-stone-300/75 focus:border-[#E1B76F] focus:ring-1 focus:ring-[#E1B76F]/50 focus:bg-[#2b0508] ${
-              errors.streetAddress ? "border-rose-400 bg-rose-950/25" : "border-[#E1B76F]/40"
-            }`}
+            autoComplete="street-address"
+            placeholder="House #12, Road #4, Block C, Banani"
+            aria-invalid={Boolean(errors.streetAddress)}
+            aria-describedby={errors.streetAddress ? "checkout-address-error" : undefined}
+            className={`${INPUT_BASE} ${errors.streetAddress ? INPUT_ERROR : INPUT_VALID}`}
             {...register("streetAddress", {
               required: "Address must be between 3 and 128 characters!",
               minLength: { value: 3, message: "Address must be between 3 and 128 characters!" },
@@ -110,48 +161,59 @@ export function ShippingBillingCard({
             })}
           />
           {errors.streetAddress && (
-            <p className="mt-1 text-xs text-rose-400 font-medium">{errors.streetAddress.message}</p>
+            <p id="checkout-address-error" className="mt-1 text-xs font-medium text-red-700">
+              {errors.streetAddress.message}
+            </p>
           )}
         </div>
 
-        {/* Row 3: Upazila/Thana & District */}
-        <div className="grid gap-3.5 sm:grid-cols-2">
+        {/* Row 3: Upazila / Thana & District */}
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-xs font-bold text-white tracking-wide">
-              Upazila / Thana <span className="text-rose-400">*</span>
+            <label
+              htmlFor="checkout-city"
+              className="mb-1.5 block text-xs font-semibold text-[#271719]"
+            >
+              Upazila / Thana <span className="text-[#781426]">*</span>
             </label>
             <input
+              id="checkout-city"
               type="text"
-              placeholder="Upazila/Thana*"
-              className={`h-11 w-full rounded-xl border bg-[#220406] px-3.5 text-sm font-medium text-white outline-none transition placeholder:text-stone-300/75 focus:border-[#E1B76F] focus:ring-1 focus:ring-[#E1B76F]/50 focus:bg-[#2b0508] ${
-                errors.city ? "border-rose-400 bg-rose-950/25" : "border-[#E1B76F]/40"
-              }`}
+              autoComplete="address-level2"
+              placeholder="e.g. Gulshan"
+              aria-invalid={Boolean(errors.city)}
+              aria-describedby={errors.city ? "checkout-city-error" : undefined}
+              className={`${INPUT_BASE} ${errors.city ? INPUT_ERROR : INPUT_VALID}`}
               {...register("city", {
                 required: "Upazila/Thana is required",
               })}
             />
             {errors.city && (
-              <p className="mt-1 text-xs text-rose-400 font-medium">{errors.city.message}</p>
+              <p id="checkout-city-error" className="mt-1 text-xs font-medium text-red-700">
+                {errors.city.message}
+              </p>
             )}
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-bold text-white tracking-wide">
-              District <span className="text-rose-400">*</span>
+            <label
+              htmlFor="checkout-district"
+              className="mb-1.5 block text-xs font-semibold text-[#271719]"
+            >
+              District <span className="text-[#781426]">*</span>
             </label>
             <select
-              className={`h-11 w-full rounded-xl border bg-[#220406] px-3.5 text-sm font-medium text-white outline-none transition focus:border-[#E1B76F] focus:ring-1 focus:ring-[#E1B76F]/50 focus:bg-[#2b0508] ${
-                errors.district ? "border-rose-400 bg-rose-950/25" : "border-[#E1B76F]/40"
-              }`}
+              id="checkout-district"
+              aria-invalid={Boolean(errors.district)}
+              aria-describedby={errors.district ? "checkout-district-error" : undefined}
+              className={`${INPUT_BASE} ${errors.district ? INPUT_ERROR : INPUT_VALID}`}
               {...register("district", { required: "Please select your district" })}
             >
-              <option value="" className="bg-[#280504] text-stone-300 font-medium">
-                Select District*
-              </option>
+              <option value="">Select District</option>
               {DIVISIONS.map((div) => (
-                <optgroup key={div.name} label={`${div.name} Division`} className="bg-[#3b050b] text-[#E1B76F] font-bold">
+                <optgroup key={div.name} label={`${div.name} Division`}>
                   {div.districts.map((d) => (
-                    <option key={d} value={d} className="bg-[#280504] text-white font-normal">
+                    <option key={d} value={d}>
                       {d}
                     </option>
                   ))}
@@ -159,23 +221,30 @@ export function ShippingBillingCard({
               ))}
             </select>
             {errors.district && (
-              <p className="mt-1 text-xs text-rose-400 font-medium">{errors.district.message}</p>
+              <p id="checkout-district-error" className="mt-1 text-xs font-medium text-red-700">
+                {errors.district.message}
+              </p>
             )}
           </div>
         </div>
 
-        {/* Row 4: Mobile & Email */}
-        <div className="grid gap-3.5 sm:grid-cols-2">
+        {/* Row 4: Mobile Number & Email */}
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-xs font-bold text-white tracking-wide">
-              Mobile <span className="text-rose-400">*</span>
+            <label
+              htmlFor="checkout-phone"
+              className="mb-1.5 block text-xs font-semibold text-[#271719]"
+            >
+              Mobile <span className="text-[#781426]">*</span>
             </label>
             <input
+              id="checkout-phone"
               type="tel"
-              placeholder="Telephone* (01XXXXXXXXX)"
-              className={`h-11 w-full rounded-xl border bg-[#220406] px-3.5 text-sm font-medium text-white outline-none transition placeholder:text-stone-300/75 focus:border-[#E1B76F] focus:ring-1 focus:ring-[#E1B76F]/50 focus:bg-[#2b0508] ${
-                errors.phone ? "border-rose-400 bg-rose-950/25" : "border-[#E1B76F]/40"
-              }`}
+              autoComplete="tel"
+              placeholder="01XXXXXXXXX"
+              aria-invalid={Boolean(errors.phone)}
+              aria-describedby={errors.phone ? "checkout-phone-error" : undefined}
+              className={`${INPUT_BASE} ${errors.phone ? INPUT_ERROR : INPUT_VALID}`}
               {...register("phone", {
                 required: "Phone number does not appear to be valid!",
                 pattern: {
@@ -185,54 +254,73 @@ export function ShippingBillingCard({
               })}
             />
             {errors.phone && (
-              <p className="mt-1 text-xs text-rose-400 font-medium">{errors.phone.message}</p>
+              <p id="checkout-phone-error" className="mt-1 text-xs font-medium text-red-700">
+                {errors.phone.message}
+              </p>
             )}
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-bold text-white tracking-wide">
-                Email <span className="text-rose-400">*</span>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label
+                htmlFor="checkout-email"
+                className="block text-xs font-semibold text-[#271719]"
+              >
+                Email <span className="text-[#781426]">*</span>
               </label>
               {isLoggedIn && isEmailVerified && (
-                <span className="flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
-                  <CheckCircle2 className="h-3 w-3" />
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                  <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-emerald-600" />
                   Verified
                 </span>
               )}
             </div>
             <input
+              id="checkout-email"
               type="email"
-              placeholder="E-Mail*"
               autoComplete="email"
+              placeholder="you@example.com"
               readOnly={isLoggedIn && isEmailVerified}
-              className={`h-11 w-full rounded-xl border bg-[#220406] px-3.5 text-sm font-medium text-white outline-none transition placeholder:text-stone-300/75 focus:border-[#E1B76F] focus:ring-1 focus:ring-[#E1B76F]/50 focus:bg-[#2b0508] ${
-                isLoggedIn && isEmailVerified ? "opacity-80 cursor-not-allowed " : ""
-              }${errors.email ? "border-rose-400 bg-rose-950/25" : "border-[#E1B76F]/40"}`}
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={errors.email ? "checkout-email-error" : undefined}
+              className={`${INPUT_BASE} ${
+                isLoggedIn && isEmailVerified
+                  ? "cursor-not-allowed bg-[#F5F1EC] text-[#271719]/85 "
+                  : ""
+              }${errors.email ? INPUT_ERROR : INPUT_VALID}`}
               {...register("email", {
                 required: "Email is required",
-                pattern: { value: /^\S+@\S+\.\S+$/, message: "Please enter a valid email address" },
+                pattern: {
+                  value: /^\S+@\S+\.\S+$/,
+                  message: "Please enter a valid email address",
+                },
               })}
             />
             {errors.email && (
-              <p className="mt-1 text-xs text-rose-400 font-medium">{errors.email.message}</p>
+              <p id="checkout-email-error" className="mt-1 text-xs font-medium text-red-700">
+                {errors.email.message}
+              </p>
             )}
           </div>
         </div>
 
-        {/* Row 5: Comment */}
+        {/* Row 5: Comment (Optional) */}
         <div>
-          <label className="mb-1.5 block text-xs font-bold text-white tracking-wide">
-            Comment
+          <label
+            htmlFor="checkout-notes"
+            className="mb-1.5 block text-xs font-semibold text-[#271719]"
+          >
+            Comment <span className="font-normal text-[#77716E]">(Optional)</span>
           </label>
           <textarea
+            id="checkout-notes"
             rows={2}
             placeholder="Any special requirement/instruction for us?"
-            className="w-full rounded-xl border border-[#E1B76F]/40 bg-[#220406] p-3 text-sm font-medium text-white outline-none transition placeholder:text-stone-300/75 focus:border-[#E1B76F] focus:ring-1 focus:ring-[#E1B76F]/50 focus:bg-[#2b0508]"
+            className="w-full rounded-xl border border-[#E9DCD5] bg-[#FCFBF9] p-3 text-sm text-[#271719] outline-none transition placeholder:text-[#77716E]/65 focus:border-[#781426] focus:bg-white focus:ring-2 focus:ring-[#781426]/15"
             {...register("orderNotes")}
           />
         </div>
       </div>
-    </div>
+    </section>
   );
 }

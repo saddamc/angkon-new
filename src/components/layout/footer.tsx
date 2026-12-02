@@ -93,7 +93,7 @@ const CLIENT_CARE_LINKS = [
   { label: "Return & Refund Policy", href: "/return-refund-policy" },
   { label: "Warranty & Quality Policy", href: "/warranty-policy" },
   { label: "Privacy & Data Protection", href: "/privacy-policy" },
-  { label: "Terms & Conditions", href: "/terms" },
+  { label: "Terms & Conditions", href: "/terms-and-conditions" },
   { label: "Contact Us", href: "/contact" },
   { label: "About ANGKON", href: "/about" },
 ];

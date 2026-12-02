@@ -269,18 +269,18 @@ export function AuthModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#271719]/60 backdrop-blur-sm animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
       aria-label="Angkon Authentication"
     >
-      <div className="relative w-full max-w-md rounded-2xl border border-[#E1B76F]/30 bg-[#260302] p-6 sm:p-8 shadow-2xl text-white animate-in zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto">
+      <div className="relative w-full max-w-md rounded-2xl border border-[#E9DCD5] bg-white p-6 sm:p-8 shadow-2xl text-[#271719] animate-in zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto">
         {/* Close Button */}
         <button
           type="button"
           onClick={onClose}
           disabled={loading}
-          className="absolute right-4 top-4 p-1 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition cursor-pointer"
+          className="absolute right-4 top-4 p-1.5 rounded-full text-[#77716E] hover:text-[#271719] hover:bg-[#FAF7F3] transition cursor-pointer"
           aria-label="Close dialog"
         >
           <X className="h-5 w-5" />
@@ -288,24 +288,24 @@ export function AuthModal({
 
         {/* Modal Brand Header */}
         <div className="text-center mb-6">
-          <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl bg-[#530911] border border-[#E1B76F]/40 text-[#E1B76F] shadow-inner">
-            <ShieldCheck className="h-6 w-6 text-[#E1B76F]" />
+          <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl bg-[#F9EBEA] border border-[#EAD0CD] text-[#781426]">
+            <ShieldCheck className="h-6 w-6 text-[#781426]" />
           </div>
-          <h2 className="font-serif text-2xl font-bold tracking-wide text-white">
+          <h2 className="font-serif text-2xl font-bold tracking-tight text-[#271719]">
             {view === "login" && "Welcome Back to Angkon"}
             {view === "register" && "Create Your Angkon Account"}
             {view === "forgot" && "Reset Your Password"}
           </h2>
-          <p className="mt-1 text-xs text-white/70">
+          <p className="mt-1 text-xs text-[#77716E]">
             {view === "login" && "Sign in to access your saved delivery address & past orders."}
-            {view === "register" && "Enjoy instant order tracking, saved addresses & royal privileges."}
+            {view === "register" && "Enjoy instant order tracking, saved addresses & priority care."}
             {view === "forgot" && "Enter your email to receive a secure password reset link."}
           </p>
         </div>
 
         {/* Top Switcher Tabs (Login vs Register) */}
         {view !== "forgot" && (
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#1e0202] p-1 border border-[#E1B76F]/20 mb-5 text-xs font-bold">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#FAF7F3] p-1 border border-[#E9DCD5] mb-5 text-xs font-semibold">
             <button
               type="button"
               onClick={() => {
@@ -315,8 +315,8 @@ export function AuthModal({
               }}
               className={`py-2 rounded-lg transition cursor-pointer ${
                 view === "login"
-                  ? "bg-[#530911] text-[#E1B76F] shadow-sm border border-[#E1B76F]/40"
-                  : "text-white/60 hover:text-white"
+                  ? "bg-white text-[#781426] shadow-2xs border border-[#E9DCD5]"
+                  : "text-[#77716E] hover:text-[#271719]"
               }`}
             >
               Sign In
@@ -330,8 +330,8 @@ export function AuthModal({
               }}
               className={`py-2 rounded-lg transition cursor-pointer ${
                 view === "register"
-                  ? "bg-[#530911] text-[#E1B76F] shadow-sm border border-[#E1B76F]/40"
-                  : "text-white/60 hover:text-white"
+                  ? "bg-white text-[#781426] shadow-2xs border border-[#E9DCD5]"
+                  : "text-[#77716E] hover:text-[#271719]"
               }`}
             >
               Create Account
@@ -341,14 +341,14 @@ export function AuthModal({
 
         {/* Feedback Alerts */}
         {error && (
-          <div className="mb-4 rounded-xl border border-rose-500/50 bg-rose-950/40 p-3 text-xs text-rose-200 flex items-start gap-2 animate-in fade-in">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
+          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900 flex items-start gap-2 animate-in fade-in">
+            <AlertCircle className="h-4 w-4 shrink-0 text-red-700 mt-0.5" />
             <span className="leading-snug">{error}</span>
           </div>
         )}
         {successMsg && (
-          <div className="mb-4 rounded-xl border border-emerald-500/40 bg-emerald-950/40 p-3 text-xs text-emerald-200 flex items-start gap-2 animate-in fade-in">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
+          <div className="mb-4 rounded-xl border border-[#C6DFCB] bg-[#F2FBF4] p-3 text-xs text-[#166534] flex items-start gap-2 animate-in fade-in">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1E7A46] mt-0.5" />
             <span className="leading-snug">{successMsg}</span>
           </div>
         )}
@@ -366,13 +366,13 @@ export function AuthModal({
                 }}
                 className={`pb-1 font-semibold transition border-b-2 cursor-pointer ${
                   loginMethod === "password"
-                    ? "border-[#E1B76F] text-[#E1B76F]"
-                    : "border-transparent text-white/50 hover:text-white"
+                    ? "border-[#781426] text-[#781426]"
+                    : "border-transparent text-[#77716E] hover:text-[#271719]"
                 }`}
               >
                 Password Login
               </button>
-              <span className="text-white/20">|</span>
+              <span className="text-[#E9DCD5]">|</span>
               <button
                 type="button"
                 onClick={() => {
@@ -381,8 +381,8 @@ export function AuthModal({
                 }}
                 className={`pb-1 font-semibold transition border-b-2 cursor-pointer ${
                   loginMethod === "otp"
-                    ? "border-[#E1B76F] text-[#E1B76F]"
-                    : "border-transparent text-white/50 hover:text-white"
+                    ? "border-[#781426] text-[#781426]"
+                    : "border-transparent text-[#77716E] hover:text-[#271719]"
                 }`}
               >
                 Email Code (OTP)
@@ -393,7 +393,7 @@ export function AuthModal({
             {loginMethod === "password" ? (
               <form onSubmit={handlePasswordLogin} className="space-y-3.5">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-white/80 mb-1.5">
+                  <label className="block text-xs font-medium text-[#271719] mb-1.5">
                     Email address
                   </label>
                   <div className="relative">
@@ -405,21 +405,21 @@ export function AuthModal({
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
                       autoComplete="email"
-                      className="h-11 w-full rounded-xl border border-[#E1B76F]/30 bg-[#42070e] pl-10 pr-3 text-sm text-white outline-none placeholder:text-[#E1B76F]/30 focus:border-[#E1B76F] transition"
+                      className="h-11 w-full rounded-xl border border-[#E9DCD5] bg-[#FCFBF9] pl-10 pr-3 text-sm text-[#271719] outline-none placeholder:text-[#77716E]/60 focus:border-[#781426] focus:bg-white transition"
                     />
-                    <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#E1B76F]/60" />
+                    <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#77716E]" />
                   </div>
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-white/80">
+                    <label className="text-xs font-medium text-[#271719]">
                       Password
                     </label>
                     <button
                       type="button"
                       onClick={() => setView("forgot")}
-                      className="text-[11px] text-[#E1B76F] hover:underline cursor-pointer"
+                      className="text-xs font-medium text-[#781426] hover:underline cursor-pointer"
                     >
                       Forgot password?
                     </button>
@@ -432,13 +432,13 @@ export function AuthModal({
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Enter password"
                       autoComplete="current-password"
-                      className="h-11 w-full rounded-xl border border-[#E1B76F]/30 bg-[#42070e] pl-10 pr-10 text-sm text-white outline-none placeholder:text-[#E1B76F]/30 focus:border-[#E1B76F] transition"
+                      className="h-11 w-full rounded-xl border border-[#E9DCD5] bg-[#FCFBF9] pl-10 pr-10 text-sm text-[#271719] outline-none placeholder:text-[#77716E]/60 focus:border-[#781426] focus:bg-white transition"
                     />
-                    <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#E1B76F]/60" />
+                    <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#77716E]" />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white cursor-pointer"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#77716E] hover:text-[#271719] cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -448,7 +448,7 @@ export function AuthModal({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full mt-2 h-11 rounded-xl bg-[#E1B76F] text-[#530911] font-bold text-sm tracking-wide uppercase hover:bg-[#f3cb87] active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer shadow-md disabled:opacity-50"
+                  className="w-full mt-2 h-11 rounded-xl bg-[#781426] text-white font-semibold text-sm hover:bg-[#4B0B18] transition flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Sign In & Return to Checkout"}
                 </button>
@@ -457,7 +457,7 @@ export function AuthModal({
               /* B. Email Code (OTP) Passwordless Login */
               <div className="space-y-3.5">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-white/80 mb-1.5">
+                  <label className="block text-xs font-medium text-[#271719] mb-1.5">
                     Email address
                   </label>
                   <div className="relative flex items-center">
@@ -468,14 +468,14 @@ export function AuthModal({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
-                      className="h-11 w-full rounded-xl border border-[#E1B76F]/30 bg-[#42070e] pl-10 pr-24 text-sm text-white outline-none placeholder:text-[#E1B76F]/30 focus:border-[#E1B76F] transition"
+                      className="h-11 w-full rounded-xl border border-[#E9DCD5] bg-[#FCFBF9] pl-10 pr-24 text-sm text-[#271719] outline-none placeholder:text-[#77716E]/60 focus:border-[#781426] focus:bg-white transition"
                     />
-                    <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#E1B76F]/60" />
+                    <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#77716E]" />
                     <button
                       type="button"
                       onClick={handleSendOtp}
                       disabled={loading || countdown > 0}
-                      className="absolute right-1.5 top-1.5 bottom-1.5 px-3 rounded-lg bg-[#E1B76F] text-[#530911] text-[11px] font-bold uppercase hover:bg-[#f3cb87] transition disabled:opacity-50 cursor-pointer flex items-center gap-1"
+                      className="absolute right-1.5 top-1.5 bottom-1.5 px-3 rounded-lg bg-[#781426] text-white text-[11px] font-semibold hover:bg-[#4B0B18] transition disabled:opacity-50 cursor-pointer flex items-center gap-1"
                     >
                       {loading && !otpSent ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -492,7 +492,7 @@ export function AuthModal({
 
                 {otpSent && (
                   <div className="space-y-2 pt-1 animate-in fade-in">
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-white/80">
+                    <label className="block text-xs font-medium text-[#271719]">
                       Enter 6-digit Code
                     </label>
                     <div className="flex gap-2">
@@ -509,13 +509,13 @@ export function AuthModal({
                           }
                         }}
                         placeholder="123456"
-                        className="h-11 w-full text-center font-mono text-lg font-bold tracking-[0.3em] rounded-xl border border-[#E1B76F]/40 bg-[#1e0202] text-white outline-none focus:border-[#E1B76F]"
+                        className="h-11 w-full text-center font-mono text-lg font-bold tracking-[0.3em] rounded-xl border border-[#E9DCD5] bg-[#FCFBF9] text-[#271719] outline-none focus:border-[#781426] focus:bg-white"
                       />
                       <button
                         type="button"
                         onClick={() => handleVerifyOtp()}
                         disabled={loading || otpCode.length !== 6}
-                        className="px-5 rounded-xl bg-[#E1B76F] text-[#530911] text-xs font-bold uppercase hover:bg-[#f3cb87] transition disabled:opacity-50 cursor-pointer shrink-0 flex items-center gap-1.5"
+                        className="px-5 rounded-xl bg-[#781426] text-white text-xs font-semibold hover:bg-[#4B0B18] transition disabled:opacity-50 cursor-pointer shrink-0 flex items-center gap-1.5"
                       >
                         {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Verify"}
                       </button>
@@ -531,8 +531,8 @@ export function AuthModal({
         {view === "register" && (
           <form onSubmit={handleRegister} className="space-y-3.5">
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-white/80 mb-1.5">
-                Full name <span className="text-[#E1B76F]">*</span>
+              <label className="block text-xs font-medium text-[#271719] mb-1.5">
+                Full name <span className="text-[#781426]">*</span>
               </label>
               <div className="relative">
                 <input
@@ -541,15 +541,15 @@ export function AuthModal({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Asif Mahmud"
-                  className="h-11 w-full rounded-xl border border-[#E1B76F]/30 bg-[#42070e] pl-10 pr-3 text-sm text-white outline-none placeholder:text-[#E1B76F]/30 focus:border-[#E1B76F] transition"
+                  className="h-11 w-full rounded-xl border border-[#E9DCD5] bg-[#FCFBF9] pl-10 pr-3 text-sm text-[#271719] outline-none placeholder:text-[#77716E]/60 focus:border-[#781426] focus:bg-white transition"
                 />
-                <User className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#E1B76F]/60" />
+                <User className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#77716E]" />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-white/80 mb-1.5">
-                Phone number <span className="text-white/40">(Recommended for delivery)</span>
+              <label className="block text-xs font-medium text-[#271719] mb-1.5">
+                Phone number <span className="text-[#77716E] font-normal">(Recommended for delivery)</span>
               </label>
               <div className="relative">
                 <input
@@ -557,15 +557,15 @@ export function AuthModal({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="01XXXXXXXXX"
-                  className="h-11 w-full rounded-xl border border-[#E1B76F]/30 bg-[#42070e] pl-10 pr-3 text-sm text-white outline-none placeholder:text-[#E1B76F]/30 focus:border-[#E1B76F] transition"
+                  className="h-11 w-full rounded-xl border border-[#E9DCD5] bg-[#FCFBF9] pl-10 pr-3 text-sm text-[#271719] outline-none placeholder:text-[#77716E]/60 focus:border-[#781426] focus:bg-white transition"
                 />
-                <Phone className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#E1B76F]/60" />
+                <Phone className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#77716E]" />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-white/80 mb-1.5">
-                Email address <span className="text-[#E1B76F]">*</span>
+              <label className="block text-xs font-medium text-[#271719] mb-1.5">
+                Email address <span className="text-[#781426]">*</span>
               </label>
               <div className="relative">
                 <input
@@ -575,15 +575,15 @@ export function AuthModal({
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
                   autoComplete="email"
-                  className="h-11 w-full rounded-xl border border-[#E1B76F]/30 bg-[#42070e] pl-10 pr-3 text-sm text-white outline-none placeholder:text-[#E1B76F]/30 focus:border-[#E1B76F] transition"
+                  className="h-11 w-full rounded-xl border border-[#E9DCD5] bg-[#FCFBF9] pl-10 pr-3 text-sm text-[#271719] outline-none placeholder:text-[#77716E]/60 focus:border-[#781426] focus:bg-white transition"
                 />
-                <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#E1B76F]/60" />
+                <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#77716E]" />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-white/80 mb-1.5">
-                Password <span className="text-[#E1B76F]">*</span>
+              <label className="block text-xs font-medium text-[#271719] mb-1.5">
+                Password <span className="text-[#781426]">*</span>
               </label>
               <div className="relative">
                 <input
@@ -593,13 +593,13 @@ export function AuthModal({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Create a password (min. 6 characters)"
-                  className="h-11 w-full rounded-xl border border-[#E1B76F]/30 bg-[#42070e] pl-10 pr-10 text-sm text-white outline-none placeholder:text-[#E1B76F]/30 focus:border-[#E1B76F] transition"
+                  className="h-11 w-full rounded-xl border border-[#E9DCD5] bg-[#FCFBF9] pl-10 pr-10 text-sm text-[#271719] outline-none placeholder:text-[#77716E]/60 focus:border-[#781426] focus:bg-white transition"
                 />
-                <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#E1B76F]/60" />
+                <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#77716E]" />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#77716E] hover:text-[#271719] cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -609,7 +609,7 @@ export function AuthModal({
             <button
               type="submit"
               disabled={loading}
-              className="w-full mt-2 h-11 rounded-xl bg-[#E1B76F] text-[#530911] font-bold text-sm tracking-wide uppercase hover:bg-[#f3cb87] active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer shadow-md disabled:opacity-50"
+              className="w-full mt-2 h-11 rounded-xl bg-[#781426] text-white font-semibold text-sm hover:bg-[#4B0B18] transition flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create Account & Continue"}
             </button>
@@ -620,7 +620,7 @@ export function AuthModal({
         {view === "forgot" && (
           <form onSubmit={handleForgotPassword} className="space-y-4">
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-white/80 mb-1.5">
+              <label className="block text-xs font-medium text-[#271719] mb-1.5">
                 Your account email
               </label>
               <div className="relative">
@@ -630,16 +630,16 @@ export function AuthModal({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="h-11 w-full rounded-xl border border-[#E1B76F]/30 bg-[#42070e] pl-10 pr-3 text-sm text-white outline-none placeholder:text-[#E1B76F]/30 focus:border-[#E1B76F] transition"
+                  className="h-11 w-full rounded-xl border border-[#E9DCD5] bg-[#FCFBF9] pl-10 pr-3 text-sm text-[#271719] outline-none placeholder:text-[#77716E]/60 focus:border-[#781426] focus:bg-white transition"
                 />
-                <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#E1B76F]/60" />
+                <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#77716E]" />
               </div>
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-11 rounded-xl bg-[#E1B76F] text-[#530911] font-bold text-sm tracking-wide uppercase hover:bg-[#f3cb87] active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer shadow-md disabled:opacity-50"
+              className="w-full h-11 rounded-xl bg-[#781426] text-white font-semibold text-sm hover:bg-[#4B0B18] transition flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Send Password Reset Link"}
             </button>
@@ -652,7 +652,7 @@ export function AuthModal({
                   setError(null);
                   setSuccessMsg(null);
                 }}
-                className="text-xs text-[#E1B76F] hover:underline cursor-pointer"
+                className="text-xs font-medium text-[#781426] hover:underline cursor-pointer"
               >
                 ← Back to Login
               </button>
@@ -662,8 +662,8 @@ export function AuthModal({
 
         {/* ── Social Login inside modal (keeps checkout form clean!) ── */}
         {view !== "forgot" && (
-          <div className="mt-6 pt-5 border-t border-[#E1B76F]/20 text-center">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-white/50 mb-3">
+          <div className="mt-6 pt-5 border-t border-[#EFE5DF] text-center">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#77716E] mb-3">
               Or connect securely with
             </p>
             <div className="flex items-center justify-center gap-3">
@@ -674,7 +674,7 @@ export function AuthModal({
                   // Direct to social provider or friendly prompt
                   setError("Social sign-in will connect to your account.");
                 }}
-                className="flex items-center gap-2 h-10 px-4 rounded-xl bg-[#1877F2] text-white text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-sm"
+                className="flex items-center gap-2 h-10 px-4 rounded-xl bg-[#1877F2] text-white text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-2xs"
               >
                 <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
                   <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
@@ -688,7 +688,7 @@ export function AuthModal({
                 onClick={() => {
                   setError("Google sign-in will connect to your account.");
                 }}
-                className="flex items-center gap-2 h-10 px-4 rounded-xl bg-white text-stone-800 text-xs font-semibold hover:bg-stone-100 transition cursor-pointer shadow-sm"
+                className="flex items-center gap-2 h-10 px-4 rounded-xl border border-[#E9DCD5] bg-white text-[#271719] text-xs font-semibold hover:bg-[#FAF7F3] transition cursor-pointer shadow-2xs"
               >
                 <svg className="h-4 w-4" viewBox="0 0 24 24">
                   <path
@@ -715,7 +715,7 @@ export function AuthModal({
         )}
 
         {/* Modal Footer helper */}
-        <p className="mt-5 text-[11px] text-center text-white/50 leading-relaxed">
+        <p className="mt-5 text-[11px] text-center text-[#77716E] leading-relaxed">
           Your personal details are encrypted and securely authenticated with Angkon&apos;s privacy standard.
         </p>
       </div>

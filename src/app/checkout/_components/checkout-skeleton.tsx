@@ -1,14 +1,17 @@
+import { CheckoutHeader } from "./checkout-header";
+
 export function CheckoutSkeleton() {
   return (
-    <div className="min-h-screen bg-[#530911] text-white">
-      <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8 py-10 md:py-14">
-        <div className="h-6 w-48 rounded-lg bg-[#42070e] animate-pulse mb-8" />
-        <div className="grid grid-cols-1 lg:grid-cols-[1.18fr_0.82fr] gap-10">
-          <div className="space-y-4">
-            <div className="h-32 rounded-2xl bg-[#42070e] animate-pulse" />
-            <div className="h-96 rounded-2xl bg-[#42070e] animate-pulse" />
-          </div>
-          <div className="h-[480px] rounded-2xl bg-[#42070e] animate-pulse" />
+    <div className="min-h-screen bg-[#FAF7F3] text-[#271719]">
+      <CheckoutHeader />
+      <div className="mx-auto max-w-[1160px] px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mb-8 space-y-2">
+          <div className="h-8 w-52 animate-pulse rounded-lg bg-[#E9DCD5]/70" />
+          <div className="h-4 w-64 animate-pulse rounded-lg bg-[#E9DCD5]/50" />
+        </div>
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="h-[480px] animate-pulse rounded-2xl border border-[#E9DCD5] bg-white" />
+          <div className="h-[360px] animate-pulse rounded-2xl border border-[#E9DCD5] bg-white" />
         </div>
       </div>
     </div>

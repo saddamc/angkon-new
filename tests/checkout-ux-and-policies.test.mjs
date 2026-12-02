@@ -53,25 +53,45 @@ test("checkout: step 2 review displays complete order breakdown with edit trigge
   assert.match(reviewStep, /Confirm Details &amp; Continue|Confirm Details & Continue/i);
 });
 
-test("checkout: presents COD or one generic online choice, then delegates channels to SSLCOMMERZ", () => {
+test("checkout: presents COD or one generic online choice without gateway branding", () => {
   assert.match(checkoutPage, /PaymentDeliveryMethodsCard/);
   assert.match(paymentSelector, /Cash on Delivery/);
-  assert.match(paymentSelector, /Online payment/);
+  assert.match(paymentSelector, /Online Payment/);
   assert.match(paymentSelector, /value="cod"/);
   assert.match(paymentSelector, /value="sslcommerz"/);
-  assert.match(paymentSelector, /Available methods may include mobile wallets, cards, and supported mobile or internet banking/);
+  assert.match(paymentSelector, /Pay securely using supported cards, mobile banking and wallets\./);
+  assert.doesNotMatch(paymentSelector, /SSLCOMMERZ/);
   assert.doesNotMatch(paymentSelector, /bKash Direct|Nagad Direct|Other Online Banking/);
-  assert.match(checkoutOrderSummary, /Continue to secure payment/);
+  assert.match(checkoutPage, /Confirm & Pay/);
   assert.match(checkoutHook, /paymentMethod: activePaymentMethod/);
 });
 
-test("checkout: online card preserves SSLCOMMERZ hosted channel selection", () => {
+test("checkout: online card preserves SSLCOMMERZ hosted channel selection and strict logo gating", () => {
   const initiatePayment = read("src/server/payments/services/initiate-payment.ts");
+  const sslConfig = read("src/server/payments/config/sslcommerz.ts");
+  const checkoutConfigRoute = read("src/app/api/checkout/config/route.ts");
   assert.match(initiatePayment, /const channel = \(input\.paymentChannel/);
   assert.match(initiatePayment, /if \(channel === "bkash"\)/);
   assert.match(initiatePayment, /multiCardName,/);
-  assert.match(paymentSelector, /redirected to SSLCOMMERZ/);
   assert.doesNotMatch(initiatePayment, /channel === "sslcommerz"/);
+  assert.match(sslConfig, /getSupportedOnlineChannels/);
+  assert.match(checkoutConfigRoute, /supportedOnlineChannels/);
+  assert.match(paymentSelector, /supportedOnlineChannels/);
+  assert.match(paymentSelector, /onlinePaymentAvailable \? supportedOnlineChannels : \[\]/);
+});
+
+test("checkout: two-step flow validates shipping before Step 2 and enforces unavailable online fallback", () => {
+  const shippingCard = read("src/app/checkout/_components/shipping-billing-card.tsx");
+  assert.match(checkoutPage, /CheckoutStepIndicator/);
+  assert.match(checkoutPage, /checkoutStep === 1/);
+  assert.match(checkoutPage, /Continue to Payment/);
+  assert.match(checkoutPage, /Back to Shipping/);
+  assert.match(shippingCard, /firstName/);
+  assert.match(shippingCard, /lastName/);
+  assert.match(checkoutHook, /proceedToPayment/);
+  assert.match(checkoutHook, /backToShipping/);
+  assert.match(paymentSelector, /Online payment is temporarily unavailable\. Please choose Cash on\s+Delivery\./);
+  assert.match(checkoutPage, /onlinePaymentAvailable \? flow\.paymentMethod : "cod"/);
 });
 
 test("checkout: shipping fee calculation waives delivery fee when threshold reached", () => {

@@ -15,6 +15,15 @@ test.describe("ANGKON storefront", () => {
     await expect(page.getByRole("button", { name: "View shopping cart" })).toBeVisible();
   });
 
+  test("terms use the canonical public URL and the former URL redirects", async ({ page }) => {
+    await page.goto("/terms-and-conditions");
+    await expect(page.getByRole("heading", { name: "Terms & Conditions" })).toBeVisible();
+    await expect(page.getByText("Transparent shopping")).toBeVisible();
+
+    await page.goto("/terms");
+    await expect(page).toHaveURL(/\/terms-and-conditions$/);
+  });
+
   test("a product card opens the product page and adds the item to the cart", async ({ page }) => {
     await addFirstProductToCart(page);
   });

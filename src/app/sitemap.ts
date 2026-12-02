@@ -136,7 +136,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   addEntry("/delivery-time", { changeFrequency: "monthly", priority: 0.5 });
   addEntry("/return-refund-policy", { changeFrequency: "monthly", priority: 0.5 });
   addEntry("/privacy-policy", { changeFrequency: "monthly", priority: 0.5 });
-  addEntry("/terms", { changeFrequency: "monthly", priority: 0.5 });
+  addEntry("/terms-and-conditions", { changeFrequency: "monthly", priority: 0.5 });
 
   // 2. Fetch products & categories in parallel
   let products: WooProduct[] = [];

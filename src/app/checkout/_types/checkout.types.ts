@@ -14,12 +14,23 @@ export interface CheckoutFormValues {
   policyAccepted?: boolean;
 }
 
+export type SupportedOnlineChannel =
+  | "visa"
+  | "mastercard"
+  | "amex"
+  | "bkash"
+  | "nagad"
+  | "rocket"
+  | "upay";
+
 export interface CheckoutConfig {
   requireEmailVerification: boolean;
   allowGuestCheckout?: boolean;
   enablePromoCodes?: boolean;
   /** True only when the gateway credentials are configured server-side. */
   onlinePaymentAvailable?: boolean;
+  /** Channel logos supported by the active merchant configuration (empty if unspecified). */
+  supportedOnlineChannels?: SupportedOnlineChannel[];
   user: {
     name: string;
     email: string;

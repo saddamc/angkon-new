@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Lock, Tag, ShieldCheck } from "lucide-react";
+import { Tag, ShieldCheck } from "lucide-react";
 import type { CartItem } from "@/types/product";
 import type { ShippingQuote } from "@/lib/shipping";
 
@@ -10,7 +10,7 @@ interface OrderSummarySidebarProps {
   shippingLoading: boolean;
   discountAmount: number;
   finalTotal: number;
-  checkoutStep: 1 | 2 | 3;
+  checkoutStep: 1 | 2;
 }
 
 export function OrderSummarySidebar({
@@ -130,24 +130,20 @@ export function OrderSummarySidebar({
         <div className="rounded-xl bg-[#280504]/90 border border-white/5 p-3 text-center">
           <span className="text-[11px] font-semibold text-[#E1B76F] uppercase tracking-wider block">
             {checkoutStep === 1
-              ? "Step 1 of 3: Delivery Details"
-              : checkoutStep === 2
-                ? "Step 2 of 3: Order Review"
-                : "Step 3 of 3: Payment Selection"}
+              ? "Step 1 of 2: Shipping & Delivery"
+              : "Step 2 of 2: Payment & Confirm"}
           </span>
           <p className="text-[11.5px] text-white/70 mt-0.5">
             {checkoutStep === 1
-              ? "Complete address form to continue to review."
-              : checkoutStep === 2
-                ? "Verify your order items and delivery details."
-                : "Choose Cash on Delivery or Secure Online Payment."}
+              ? "Complete your shipping details to continue to payment."
+              : "Choose Cash on Delivery or Secure Online Payment."}
           </p>
         </div>
 
         {/* Trust Footer */}
         <p className="text-[11px] text-center text-white/55 flex items-center justify-center gap-1.5 pt-1">
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-          <span>SSLCOMMERZ 256-Bit Bank-Grade Security</span>
+          <span>256-Bit Encrypted Checkout</span>
         </p>
       </div>
     </div>

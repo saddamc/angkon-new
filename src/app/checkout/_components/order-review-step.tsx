@@ -223,7 +223,7 @@ export function OrderReviewStep({
           >
             I confirm that I have reviewed my order details, and I agree to ANGKON&apos;s{" "}
             <Link
-              href="/terms"
+              href="/terms-and-conditions"
               target="_blank"
               className="text-[#E1B76F] font-bold underline hover:text-[#f3cb87]"
             >

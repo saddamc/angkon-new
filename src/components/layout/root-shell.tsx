@@ -16,8 +16,9 @@ export function RootShell({
   categoryTree: CategoryNode[];
 }) {
   const pathname = usePathname();
-  // Admin and auth screens render without the storefront chrome.
-  const isBareRoute = pathname.startsWith("/admin") || pathname === "/login";
+  // Admin, auth, and focused checkout screens render without the storefront chrome.
+  const isBareRoute =
+    pathname.startsWith("/admin") || pathname === "/login" || pathname === "/checkout";
 
   if (isBareRoute) {
     return <>{children}</>;

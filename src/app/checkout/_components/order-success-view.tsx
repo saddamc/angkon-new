@@ -1,8 +1,12 @@
 import Link from "next/link";
-import { CheckCircle, Sparkles, Eye, EyeOff, Loader2, ShoppingBag } from "lucide-react";
-import { formatPrice } from "@/utils/price";
+import { CheckCircle, Eye, EyeOff, Loader2, ShoppingBag, Sparkles } from "lucide-react";
 import { getPaymentMethodLabel } from "@/lib/payment-methods";
-import type { ConfirmedCustomer, AccountInfo, CheckoutPaymentMethod } from "../_types/checkout.types";
+import { CheckoutHeader } from "./checkout-header";
+import type {
+  AccountInfo,
+  CheckoutPaymentMethod,
+  ConfirmedCustomer,
+} from "../_types/checkout.types";
 
 interface OrderSuccessViewProps {
   orderId: string | number | null;
@@ -25,6 +29,10 @@ interface OrderSuccessViewProps {
   postAccountSuccess: boolean;
   postAccountError: string | null;
   onSavePostAccountPassword: (e: React.FormEvent) => void;
+}
+
+function formatBdt(amount: number): string {
+  return `${Math.round(amount).toLocaleString("en-BD")}৳`;
 }
 
 export function OrderSuccessView({
@@ -50,95 +58,128 @@ export function OrderSuccessView({
   onSavePostAccountPassword,
 }: OrderSuccessViewProps) {
   return (
-    <div className="min-h-screen bg-[#530911] text-white py-12 px-4 sm:px-6 lg:px-8">
-      <div className="container mx-auto max-w-xl text-center">
+    <div className="min-h-screen bg-[#FAF7F3] text-[#271719]">
+      <CheckoutHeader />
+
+      <main className="mx-auto max-w-xl px-4 py-10 text-center sm:px-6 sm:py-14 lg:px-8">
         {/* Success Icon */}
-        <div className="mb-5 mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#42070e] border-2 border-[#E1B76F] text-[#E1B76F] shadow-xl">
-          <CheckCircle className="h-10 w-10 text-[#E1B76F]" />
+        <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full border border-[#C6DFCB] bg-[#F2FBF4] text-[#1E7A46] shadow-xs">
+          <CheckCircle className="h-10 w-10 text-[#1E7A46]" aria-hidden="true" />
         </div>
 
-        <h1 className="font-serif text-3xl sm:text-4xl font-bold uppercase tracking-wide text-white">
+        <h1 className="font-serif text-3xl font-bold tracking-tight text-[#271719] sm:text-4xl">
           Order Confirmed!
         </h1>
-        <p className="mt-2 text-sm sm:text-base text-white/85">
-          Thank you for shopping with <strong className="text-[#E1B76F]">ANGKON</strong>.{" "}
-          {orderId && <span className="font-bold text-white">Order #{orderId}</span>} has been placed.
+        <p className="mt-2 text-sm text-[#5C4A47] sm:text-base">
+          Thank you for shopping with{" "}
+          <strong className="font-serif tracking-wider text-[#4B0B18]">ANGKON</strong>.{" "}
+          {orderId && (
+            <span className="font-semibold text-[#271719]">Order #{orderId}</span>
+          )}{" "}
+          has been placed.
         </p>
+
         {(accountInfo?.emailVerified || isEmailVerified) && (
-          <p className="mt-2 text-xs text-emerald-400 font-semibold inline-flex items-center justify-center gap-1.5">
-            <CheckCircle className="h-4 w-4 text-emerald-400" /> Email verified
+          <p className="mt-2.5 inline-flex items-center justify-center gap-1.5 rounded-full border border-[#C6DFCB] bg-[#F2FBF4] px-3 py-1 text-xs font-semibold text-[#166534]">
+            <CheckCircle className="h-3.5 w-3.5 text-[#1E7A46]" aria-hidden="true" />
+            Email verified
           </p>
         )}
 
         {/* Confirmed Details Card */}
-        <div className="mt-6 rounded-2xl border border-[#E1B76F]/30 bg-[#3b050b] p-5 sm:p-7 text-left w-full space-y-3.5 text-sm text-white/90 shadow-2xl">
-          <div className="flex justify-between items-center pb-3 border-b border-[#E1B76F]/20">
-            <span className="text-white/60 text-xs font-bold uppercase tracking-wider">Payment method</span>
-            <strong className="text-white font-bold text-xs sm:text-sm">
+        <div className="mt-6 w-full space-y-3.5 rounded-2xl border border-[#E9DCD5] bg-white p-5 text-left text-sm shadow-[0_2px_16px_-4px_rgba(39,23,25,0.06)] sm:p-7">
+          <div className="flex items-center justify-between border-b border-[#EFE5DF] pb-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#77716E]">
+              Payment method
+            </span>
+            <strong className="text-xs font-semibold text-[#271719] sm:text-sm">
               {getPaymentMethodLabel(paymentMethod)}
             </strong>
           </div>
 
           {confirmedSubtotal !== null && (
-            <div className="flex justify-between items-center text-xs sm:text-sm">
-              <span className="text-white/70">Items Subtotal:</span>
-              <span className="text-white font-semibold">{formatPrice(confirmedSubtotal)}</span>
+            <div className="flex items-center justify-between text-xs sm:text-sm">
+              <span className="text-[#77716E]">Items Subtotal:</span>
+              <span className="font-semibold text-[#271719]">
+                {formatBdt(confirmedSubtotal)}
+              </span>
             </div>
           )}
 
           {confirmedShippingFee !== null && (
-            <div className="flex justify-between items-center text-xs sm:text-sm">
-              <span className="text-white/70">Delivery fee:</span>
-              <strong className={confirmedShippingFee === 0 ? "text-emerald-400 font-bold" : "text-white font-semibold"}>
-                {confirmedShippingFee === 0 ? "৳0 (Free)" : formatPrice(confirmedShippingFee)}
+            <div className="flex items-center justify-between text-xs sm:text-sm">
+              <span className="text-[#77716E]">Delivery fee:</span>
+              <strong
+                className={
+                  confirmedShippingFee === 0
+                    ? "font-semibold text-[#166534]"
+                    : "font-semibold text-[#271719]"
+                }
+              >
+                {confirmedShippingFee === 0 ? "0৳ (Free)" : formatBdt(confirmedShippingFee)}
               </strong>
             </div>
           )}
 
           {confirmedDiscount !== null && confirmedDiscount > 0 && (
-            <div className="flex justify-between items-center text-xs sm:text-sm text-emerald-300">
+            <div className="flex items-center justify-between text-xs text-[#166534] sm:text-sm">
               <span>Promo Discount ({confirmedPromoCode || "Applied"}):</span>
-              <strong className="font-bold">-{formatPrice(confirmedDiscount)}</strong>
+              <strong className="font-semibold">
+                -{formatBdt(confirmedDiscount)}
+              </strong>
             </div>
           )}
 
           {confirmedTotal !== null && (
-            <div className="flex justify-between items-center pt-3 border-t border-[#E1B76F]/20">
-              <span className="font-bold text-white text-base">Total Amount:</span>
-              <span className="text-xl font-bold text-[#E1B76F]">{formatPrice(confirmedTotal)}</span>
+            <div className="flex items-center justify-between rounded-xl bg-[#4B0B18] px-4 py-3 text-white">
+              <span className="font-serif text-base font-bold">Total Amount:</span>
+              <span className="font-serif text-xl font-bold text-[#E7BB65]">
+                {formatBdt(confirmedTotal)}
+              </span>
             </div>
           )}
 
           {confirmedCustomer && (
-            <div className="pt-3 border-t border-[#E1B76F]/15 text-xs text-white/80 space-y-1">
+            <div className="space-y-1 border-t border-[#EFE5DF] pt-3 text-xs text-[#5C4A47]">
               <p>
-                <strong className="text-white">Delivery to:</strong> {confirmedCustomer.name} (
-                <span className="text-[#E1B76F] font-semibold">{confirmedCustomer.phone}</span>)
+                <strong className="text-[#271719]">Delivery to:</strong>{" "}
+                {confirmedCustomer.name} (
+                <span className="font-semibold text-[#781426]">
+                  {confirmedCustomer.phone}
+                </span>
+                )
               </p>
-              <p className="text-white/70">{confirmedCustomer.address}</p>
+              <p className="text-[#77716E]">{confirmedCustomer.address}</p>
             </div>
           )}
 
-          <p className="text-[11px] text-white/60 pt-2 border-t border-[#E1B76F]/15">
+          <p className="border-t border-[#EFE5DF] pt-3 text-[11px] text-[#77716E]">
             Our support team will contact you to confirm delivery dispatch.
           </p>
         </div>
 
         {/* Post-Order Guest Account Creation Card */}
         {isGuestOrder && (
-          <div className="mt-5 rounded-2xl border border-[#E1B76F]/40 bg-[#1e0202] p-5 sm:p-6 text-left shadow-xl animate-in fade-in">
-            <div className="flex items-center gap-2 mb-2">
-              <Sparkles className="h-4 w-4 text-[#E1B76F]" />
-              <h3 className="font-bold text-white text-sm">Save your details for future orders</h3>
+          <div className="mt-5 rounded-2xl border border-[#E9DCD5] bg-white p-5 text-left shadow-xs sm:p-6">
+            <div className="mb-2 flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-[#781426]" aria-hidden="true" />
+              <h3 className="font-serif text-sm font-semibold text-[#271719]">
+                Save your details for future orders
+              </h3>
             </div>
-            <p className="text-xs text-white/70 leading-relaxed">
-              Create a password for <strong className="text-white">{guestEmail}</strong> to easily track this order and speed up future checkouts.
+            <p className="text-xs leading-relaxed text-[#77716E]">
+              Create a password for{" "}
+              <strong className="text-[#271719]">{guestEmail}</strong> to easily track
+              this order and speed up future checkouts.
             </p>
 
             {postAccountSuccess ? (
-              <div className="mt-3.5 flex items-center gap-2 p-3 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-xs font-semibold text-emerald-200">
-                <CheckCircle className="h-4 w-4 text-emerald-400 shrink-0" />
-                <span>Account secured! You are now logged in and can view all orders in My Account.</span>
+              <div className="mt-3.5 flex items-center gap-2 rounded-xl border border-[#C6DFCB] bg-[#F2FBF4] p-3 text-xs font-semibold text-[#166534]">
+                <CheckCircle className="h-4 w-4 shrink-0 text-[#1E7A46]" />
+                <span>
+                  Account secured! You are now logged in and can view all orders in My
+                  Account.
+                </span>
               </div>
             ) : (
               <form onSubmit={onSavePostAccountPassword} className="mt-3.5 space-y-2.5">
@@ -148,27 +189,35 @@ export function OrderSuccessView({
                     value={postOrderPassword}
                     onChange={(e) => setPostOrderPassword(e.target.value)}
                     placeholder="Create a password (min. 6 characters)"
-                    className="h-10 w-full rounded-xl border border-[#E1B76F]/30 bg-[#2d0302] pl-3.5 pr-10 text-xs text-white placeholder:text-white/40 focus:border-[#E1B76F] outline-none"
+                    className="h-10 w-full rounded-xl border border-[#E9DCD5] bg-[#FCFBF9] pl-3.5 pr-10 text-xs text-[#271719] outline-none placeholder:text-[#77716E]/60 focus:border-[#781426] focus:bg-white"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPostPassword(!showPostPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#77716E] hover:text-[#271719] cursor-pointer"
                   >
-                    {showPostPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    {showPostPassword ? (
+                      <EyeOff className="h-3.5 w-3.5" />
+                    ) : (
+                      <Eye className="h-3.5 w-3.5" />
+                    )}
                   </button>
                 </div>
 
                 {postAccountError && (
-                  <p className="text-xs text-rose-300 font-medium">{postAccountError}</p>
+                  <p className="text-xs font-medium text-red-700">{postAccountError}</p>
                 )}
 
                 <button
                   type="submit"
                   disabled={savingPostAccount || !postOrderPassword}
-                  className="h-9 px-5 rounded-xl bg-[#E1B76F] text-[#530911] font-bold text-xs uppercase tracking-wider hover:bg-[#f3cb87] transition cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#781426] px-5 text-xs font-semibold text-white transition hover:bg-[#4B0B18] disabled:opacity-50 cursor-pointer"
                 >
-                  {savingPostAccount ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save Password & Create Account"}
+                  {savingPostAccount ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    "Save Password & Create Account"
+                  )}
                 </button>
               </form>
             )}
@@ -176,22 +225,22 @@ export function OrderSuccessView({
         )}
 
         {/* Action Buttons */}
-        <div className="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
+        <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
           <Link
             href="/products"
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#E1B76F] px-8 py-3 text-sm font-bold text-[#530911] hover:bg-[#f3cb87] transition shadow-md"
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#781426] px-8 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-[#4B0B18]"
           >
-            <ShoppingBag className="h-4 w-4" />
+            <ShoppingBag className="h-4 w-4" aria-hidden="true" />
             Continue Shopping
           </Link>
           <Link
             href="/my-account"
-            className="inline-flex items-center justify-center gap-2 rounded-full border border-[#E1B76F]/40 bg-[#42070e] px-8 py-3 text-sm font-bold text-white hover:bg-[#680c16] transition"
+            className="inline-flex items-center justify-center gap-2 rounded-full border border-[#E9DCD5] bg-white px-8 py-3 text-sm font-semibold text-[#271719] transition hover:border-[#781426]/40 hover:bg-[#F9EBEA]"
           >
             View My Account
           </Link>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

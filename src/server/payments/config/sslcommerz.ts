@@ -127,6 +127,43 @@ export function isOnlinePaymentAvailableForEnvironment(
   return creds.configured;
 }
 
+export const VALID_ONLINE_CHANNELS = [
+  "visa",
+  "mastercard",
+  "amex",
+  "bkash",
+  "nagad",
+  "rocket",
+  "upay",
+] as const;
+
+export type SupportedOnlineChannel = (typeof VALID_ONLINE_CHANNELS)[number];
+
+/**
+ * Returns supported payment method logos ONLY when online payments are active
+ * AND the operator explicitly lists supported channels in `SSLCOMMERZ_SUPPORTED_CHANNELS`.
+ * Never guesses or falsely advertises unsupported methods.
+ */
+export function getSupportedOnlineChannels(
+  env?: AppEnvironment,
+  customCreds?: Partial<SslcommerzCredentials>
+): SupportedOnlineChannel[] {
+  if (!isOnlinePaymentAvailableForEnvironment(env, customCreds)) {
+    return [];
+  }
+  const raw = process.env.SSLCOMMERZ_SUPPORTED_CHANNELS?.trim();
+  if (!raw) return [];
+  const allowed = new Set<string>(VALID_ONLINE_CHANNELS);
+  const seen = new Set<SupportedOnlineChannel>();
+  for (const part of raw.split(",")) {
+    const clean = part.trim().toLowerCase();
+    if (allowed.has(clean)) {
+      seen.add(clean as SupportedOnlineChannel);
+    }
+  }
+  return Array.from(seen);
+}
+
 const LOCALHOST_PATTERN = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?(\/|$)/i;
 
 /**

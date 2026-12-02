@@ -1,43 +1,32 @@
 import Link from "next/link";
-import { ChevronRight, ShoppingBag, ArrowRight } from "lucide-react";
+import { ArrowRight, ShoppingBag } from "lucide-react";
+import { CheckoutHeader } from "./checkout-header";
 
 export function EmptyBagView() {
   return (
-    <div className="min-h-screen bg-[#530911] text-white">
-      <div className="border-b border-[#E1B76F]/20 bg-[#42070e]">
-        <div className="mx-auto max-w-[1240px] flex h-11 items-center gap-2 px-4 sm:px-6 lg:px-8 text-xs text-white/70">
-          <Link href="/" className="transition hover:text-white">Home</Link>
-          <ChevronRight className="h-3 w-3 opacity-60" />
-          <Link href="/cart" className="transition hover:text-white">Bag</Link>
-          <ChevronRight className="h-3 w-3 opacity-60" />
-          <span className="font-semibold text-white">Checkout</span>
-        </div>
-      </div>
-
-      <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8 py-16">
-        <h1 className="font-serif text-3xl font-bold uppercase text-white tracking-wide mb-6">
-          Checkout
-        </h1>
-        <div className="rounded-2xl border border-[#E1B76F]/30 bg-[#42070e] p-8 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-md">
-          <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#530911] border border-[#E1B76F]/40 text-white">
-              <ShoppingBag className="h-7 w-7 text-[#E1B76F]" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-white">Your bag is currently empty.</h2>
-              <p className="text-sm text-white/80 mt-1">
-                Add items to your bag before proceeding to checkout.
-              </p>
-            </div>
+    <div className="min-h-screen bg-[#FAF7F3] text-[#271719]">
+      <CheckoutHeader />
+      <main className="mx-auto flex max-w-lg flex-col items-center justify-center px-4 py-20 text-center">
+        <div className="rounded-2xl border border-[#E9DCD5] bg-white px-8 py-12 shadow-[0_2px_16px_-4px_rgba(39,23,25,0.06)]">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[#EAD0CD] bg-[#F9EBEA] text-[#781426]">
+            <ShoppingBag className="h-7 w-7" aria-hidden="true" />
           </div>
+          <h1 className="mt-5 font-serif text-2xl font-bold text-[#271719]">
+            Your Shopping Bag is Empty
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-[#77716E]">
+            Add a piece from our curated collection before proceeding to
+            checkout.
+          </p>
           <Link
             href="/products"
-            className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#E1B76F] px-8 py-3 text-sm font-bold text-[#530911] hover:bg-[#f3cb87] transition shadow-md shrink-0"
+            className="mt-7 inline-flex items-center gap-2 rounded-full bg-[#781426] px-7 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-[#4B0B18]"
           >
-            Explore Collection <ArrowRight className="h-4 w-4" />
+            <span>Explore Collection</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

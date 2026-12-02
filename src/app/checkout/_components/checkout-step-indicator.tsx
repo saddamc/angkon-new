@@ -1,111 +1,91 @@
-import { MapPin, ClipboardCheck, CreditCard, CheckCircle2 } from "lucide-react";
+import { Check } from "lucide-react";
 
 interface CheckoutStepIndicatorProps {
-  currentStep: 1 | 2 | 3;
-  onStepClick: (step: 1 | 2 | 3) => void;
+  currentStep: 1 | 2;
+  onStepClick: (step: 1 | 2) => void;
 }
 
 export function CheckoutStepIndicator({
   currentStep,
   onStepClick,
 }: CheckoutStepIndicatorProps) {
-  const steps = [
-    {
-      id: 1 as const,
-      label: "Delivery Details",
-      shortLabel: "Delivery",
-      icon: MapPin,
-    },
-    {
-      id: 2 as const,
-      label: "Review & Confirm",
-      shortLabel: "Review",
-      icon: ClipboardCheck,
-    },
-    {
-      id: 3 as const,
-      label: "Payment Selection",
-      shortLabel: "Payment",
-      icon: CreditCard,
-    },
-  ];
+  const isStep1Complete = currentStep > 1;
 
   return (
-    <div className="mb-8 rounded-2xl border border-[#E1B76F]/25 bg-[#35060a]/90 p-3 sm:p-4 backdrop-blur-md shadow-lg shadow-black/20">
-      <div className="flex items-center justify-between">
-        {steps.map((step, index) => {
-          const isCurrent = currentStep === step.id;
-          const isCompleted = currentStep > step.id;
-          const isClickable = currentStep > step.id;
-          const Icon = isCompleted ? CheckCircle2 : step.icon;
-
-          return (
-            <div key={step.id} className="flex-1 flex items-center">
-              <button
-                type="button"
-                onClick={() => {
-                  if (isClickable) onStepClick(step.id);
-                }}
-                disabled={!isClickable}
-                className={`group flex items-center gap-2.5 sm:gap-3 transition-all ${
-                  isClickable ? "cursor-pointer" : "cursor-default"
-                }`}
-              >
-                <span
-                  className={`flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 shrink-0 ${
-                    isCompleted
-                      ? "bg-emerald-500 text-white shadow-md shadow-emerald-950/50"
-                      : isCurrent
-                        ? "bg-[#E1B76F] text-[#230407] ring-2 ring-[#E1B76F]/50 shadow-md shadow-[#E1B76F]/20 font-black"
-                        : "bg-[#280504] border border-[#E1B76F]/20 text-white/40"
-                  }`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                </span>
-
-                <div className="text-left hidden xs:block">
-                  <span
-                    className={`block text-[10px] font-semibold uppercase tracking-wider ${
-                      isCompleted
-                        ? "text-emerald-400"
-                        : isCurrent
-                          ? "text-[#E1B76F]"
-                          : "text-white/40"
-                    }`}
-                  >
-                    Step {step.id}
-                  </span>
-                  <span
-                    className={`block text-xs sm:text-sm font-bold tracking-tight leading-tight ${
-                      isCurrent
-                        ? "text-white font-serif"
-                        : isCompleted
-                          ? "text-white/90 group-hover:text-emerald-300 transition"
-                          : "text-white/40"
-                    }`}
-                  >
-                    <span className="sm:hidden">{step.shortLabel}</span>
-                    <span className="hidden sm:inline">{step.label}</span>
-                  </span>
-                </div>
-              </button>
-
-              {/* Connecting Line between steps */}
-              {index < steps.length - 1 && (
-                <div className="flex-1 mx-2 sm:mx-4">
-                  <div
-                    className={`h-0.5 w-full rounded-full transition-all duration-300 ${
-                      currentStep > step.id
-                        ? "bg-emerald-500/80"
-                        : "bg-white/10"
-                    }`}
-                  />
-                </div>
+    <nav aria-label="Checkout progress" className="mb-6 sm:mb-8">
+      <ol className="mx-auto flex max-w-xl items-center justify-center gap-2 sm:gap-4">
+        {/* Step 1: Shipping & Delivery */}
+        <li className="flex items-center">
+          <button
+            type="button"
+            onClick={() => {
+              if (isStep1Complete) onStepClick(1);
+            }}
+            disabled={!isStep1Complete}
+            aria-current={currentStep === 1 ? "step" : undefined}
+            className={`group flex items-center gap-2.5 rounded-full py-1 pr-2 transition ${
+              isStep1Complete ? "cursor-pointer" : "cursor-default"
+            }`}
+          >
+            <span
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors sm:h-8 sm:w-8 ${
+                isStep1Complete
+                  ? "border border-[#781426]/40 bg-[#F9EBEA] text-[#781426] group-hover:bg-[#781426] group-hover:text-white"
+                  : "bg-[#781426] text-white shadow-xs"
+              }`}
+            >
+              {isStep1Complete ? (
+                <Check aria-hidden="true" className="h-3.5 w-3.5 stroke-[2.5]" />
+              ) : (
+                "1"
               )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
+            </span>
+            <span
+              className={`text-xs font-semibold tracking-tight sm:text-sm ${
+                currentStep === 1
+                  ? "text-[#271719]"
+                  : "text-[#4B0B18] group-hover:text-[#781426]"
+              }`}
+            >
+              Shipping &amp; Delivery
+            </span>
+          </button>
+        </li>
+
+        {/* Connecting Rule */}
+        <li aria-hidden="true" className="flex-1 max-w-[96px] sm:max-w-[140px]">
+          <div
+            className={`h-[1.5px] w-full rounded-full transition-colors duration-300 ${
+              isStep1Complete ? "bg-[#781426]/65" : "bg-[#E9DCD5]"
+            }`}
+          />
+        </li>
+
+        {/* Step 2: Payment & Confirm */}
+        <li className="flex items-center">
+          <div
+            aria-current={currentStep === 2 ? "step" : undefined}
+            className="flex items-center gap-2.5 py-1 pl-1"
+          >
+            <span
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors sm:h-8 sm:w-8 ${
+                currentStep === 2
+                  ? "bg-[#E7BB65] text-[#271719] shadow-xs ring-2 ring-[#E7BB65]/30"
+                  : "border border-[#E9DCD5] bg-[#EFE8E1] text-[#77716E]"
+              }`}
+            >
+              2
+            </span>
+            <span
+              className={`text-xs font-semibold tracking-tight sm:text-sm ${
+                currentStep === 2 ? "text-[#271719]" : "text-[#77716E]"
+              }`}
+            >
+              Payment &amp; Confirm
+            </span>
+          </div>
+        </li>
+      </ol>
+    </nav>
   );
 }

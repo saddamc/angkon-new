@@ -121,33 +121,33 @@ export function EmailVerifyDialog({ email, name, phone, initialResendAfter = 60,
   };
 
   return (
-    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-[#271719]/60 p-4 backdrop-blur-sm">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="verify-title"
         aria-describedby="verify-desc"
-        className="relative w-full max-w-md rounded-2xl border border-[#E1B76F]/30 bg-[#42070e] p-6 text-white shadow-2xl sm:p-8"
+        className="relative w-full max-w-md rounded-2xl border border-[#E9DCD5] bg-white p-6 text-[#271719] shadow-2xl sm:p-8"
       >
         <button
           type="button"
           onClick={onClose}
           disabled={verifying}
           aria-label="Close and change email"
-          className="absolute right-3 top-3 rounded-full p-1.5 text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+          className="absolute right-3 top-3 rounded-full p-1.5 text-[#77716E] transition hover:bg-[#FAF7F3] hover:text-[#271719] disabled:opacity-40 cursor-pointer"
         >
           <X className="h-5 w-5" />
         </button>
 
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-[#E1B76F]/40 bg-[#3b050b]">
-          <Mail className="h-6 w-6 text-[#E1B76F]" />
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-[#EAD0CD] bg-[#F9EBEA]">
+          <Mail className="h-6 w-6 text-[#781426]" />
         </div>
 
-        <h2 id="verify-title" className="text-center font-heading text-xl font-black uppercase tracking-wide text-white">
+        <h2 id="verify-title" className="text-center font-serif text-xl font-bold tracking-tight text-[#271719]">
           Confirm your email
         </h2>
-        <p id="verify-desc" className="mt-2 text-center text-sm text-white/80">
-          We sent a 6-digit code to <strong className="break-all text-white">{email}</strong>. Enter it below and your
+        <p id="verify-desc" className="mt-2 text-center text-sm text-[#5C4A47]">
+          We sent a 6-digit code to <strong className="break-all text-[#271719]">{email}</strong>. Enter it below and your
           order will be placed — you&apos;ll be signed in automatically.
         </p>
 
@@ -166,35 +166,35 @@ export function EmailVerifyDialog({ email, name, phone, initialResendAfter = 60,
           placeholder="••••••"
           disabled={verifying}
           aria-invalid={Boolean(error)}
-          className="mt-5 h-14 w-full rounded-xl border border-[#E1B76F]/40 bg-[#3b050b] text-center font-mono text-3xl font-bold tracking-[0.5em] text-white outline-none transition placeholder:text-white/25 focus:border-[#E1B76F] focus:ring-1 focus:ring-[#E1B76F] disabled:opacity-60"
+          className="mt-5 h-14 w-full rounded-xl border border-[#E9DCD5] bg-[#FCFBF9] text-center font-mono text-3xl font-bold tracking-[0.5em] text-[#271719] outline-none transition placeholder:text-[#77716E]/40 focus:border-[#781426] focus:bg-white focus:ring-2 focus:ring-[#781426]/15 disabled:opacity-60"
         />
 
         <div className="mt-3 min-h-[1.25rem] text-center text-sm" aria-live="polite">
           {verifying && (
-            <span className="inline-flex items-center gap-2 text-white/80">
-              <Loader2 className="h-4 w-4 animate-spin text-[#E1B76F]" /> Verifying…
+            <span className="inline-flex items-center gap-2 text-[#5C4A47]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#781426]" /> Verifying…
             </span>
           )}
-          {!verifying && error && <span role="alert" className="font-semibold text-red-300">{error}</span>}
-          {!verifying && !error && info && <span className="text-emerald-300">{info}</span>}
+          {!verifying && error && <span role="alert" className="font-semibold text-red-700">{error}</span>}
+          {!verifying && !error && info && <span className="font-medium text-[#166534]">{info}</span>}
         </div>
 
         <button
           type="button"
           onClick={() => code.length === 6 && void verify(code)}
           disabled={verifying || code.length !== 6}
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#E1B76F] py-3.5 text-sm font-bold uppercase tracking-wide text-[#530911] transition hover:bg-[#f3cb87] disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#781426] py-3.5 text-sm font-semibold text-white transition hover:bg-[#4B0B18] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
         >
           <ShieldCheck className="h-4 w-4" />
           Verify &amp; place order
         </button>
 
-        <div className="mt-4 flex flex-col items-center gap-2 text-xs text-white/70 sm:flex-row sm:justify-between">
+        <div className="mt-4 flex flex-col items-center gap-2 text-xs text-[#77716E] sm:flex-row sm:justify-between">
           <button
             type="button"
             onClick={resend}
             disabled={secondsLeft > 0 || resending || verifying}
-            className="font-semibold text-[#E1B76F] underline underline-offset-4 transition hover:text-white disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60"
+            className="font-semibold text-[#781426] underline underline-offset-4 transition hover:text-[#4B0B18] disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60 cursor-pointer"
           >
             {resending ? "Sending…" : secondsLeft > 0 ? `Resend code in ${secondsLeft}s` : "Resend code"}
           </button>
@@ -202,7 +202,7 @@ export function EmailVerifyDialog({ email, name, phone, initialResendAfter = 60,
             type="button"
             onClick={onClose}
             disabled={verifying}
-            className="font-semibold underline underline-offset-4 transition hover:text-white disabled:opacity-50"
+            className="font-semibold text-[#5C4A47] underline underline-offset-4 transition hover:text-[#271719] disabled:opacity-50 cursor-pointer"
           >
             Wrong email? Change it
           </button>

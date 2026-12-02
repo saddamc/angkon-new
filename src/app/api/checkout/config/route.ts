@@ -3,7 +3,10 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { getSessionUserId } from "@/server/auth/auth";
 import { getCheckoutSettings } from "@/server/settings/checkout-settings";
-import { isOnlinePaymentAvailableForEnvironment } from "@/server/payments/config/sslcommerz";
+import {
+  getSupportedOnlineChannels,
+  isOnlinePaymentAvailableForEnvironment,
+} from "@/server/payments/config/sslcommerz";
 
 const NO_STORE = { "Cache-Control": "no-store, no-cache, must-revalidate" };
 
@@ -45,12 +48,15 @@ export async function GET(request: NextRequest) {
     console.warn("Checkout config: could not read the signed-in user:", error);
   }
 
+  const onlinePaymentAvailable = isOnlinePaymentAvailableForEnvironment();
+
   return NextResponse.json(
     {
       requireEmailVerification: settings.requireEmailVerification,
       allowGuestCheckout: settings.allowGuestCheckout,
       enablePromoCodes: settings.enablePromoCodes,
-      onlinePaymentAvailable: isOnlinePaymentAvailableForEnvironment(),
+      onlinePaymentAvailable,
+      supportedOnlineChannels: onlinePaymentAvailable ? getSupportedOnlineChannels() : [],
       user,
     },
     { headers: NO_STORE }

@@ -8,6 +8,7 @@ import { requestEmailCode, type VerifiedUser } from "@/components/checkout/email
 import type { AuthModalUser } from "@/components/checkout/auth-modal";
 import { trackInitiateCheckout, trackPurchase, getOrCreateFbc, getFbp } from "@/lib/fpixel";
 import { playCheckoutSuccessSound } from "@/lib/sound-alert";
+import { isOnlinePaymentMethod } from "@/lib/payment-methods";
 import type {
   CheckoutFormValues,
   CheckoutConfig,
@@ -36,6 +37,7 @@ async function loadCheckoutConfig(): Promise<CheckoutConfig> {
     allowGuestCheckout: true,
     enablePromoCodes: true,
     onlinePaymentAvailable: false,
+    supportedOnlineChannels: [],
     user: null,
   };
 }
@@ -73,8 +75,8 @@ export function useCheckoutFlow() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalView, setAuthModalView] = useState<"login" | "register">("login");
 
-  // Step state for professional 3-step checkout
-  const [checkoutStep, setCheckoutStep] = useState<1 | 2 | 3>(1);
+  // Step state for clean two-step checkout wizard (1: Shipping & Delivery, 2: Payment & Confirm)
+  const [checkoutStep, setCheckoutStep] = useState<1 | 2>(1);
   const [policyAccepted, setPolicyAccepted] = useState(true);
 
   // Post-order guest account creation state
@@ -308,6 +310,7 @@ export function useCheckoutFlow() {
       allowGuestCheckout: c?.allowGuestCheckout ?? true,
       enablePromoCodes: c?.enablePromoCodes ?? true,
       onlinePaymentAvailable: c?.onlinePaymentAvailable ?? false,
+      supportedOnlineChannels: c?.supportedOnlineChannels ?? [],
       user: {
         name: user.name || getValues("name") || "",
         email: user.email,
@@ -326,7 +329,12 @@ export function useCheckoutFlow() {
 
     // Pre-populate fields if currently blank
     if (!getValues("email")) setValue("email", user.email);
-    if (user.name && !getValues("name")) setValue("name", user.name);
+    if (user.name) {
+      if (!getValues("name")) setValue("name", user.name);
+      const parts = user.name.trim().split(/\s+/);
+      if (!getValues("firstName") && parts[0]) setValue("firstName", parts[0]);
+      if (!getValues("lastName") && parts.length > 1) setValue("lastName", parts.slice(1).join(" "));
+    }
     if (user.phone && !getValues("phone")) setValue("phone", user.phone);
 
     const savedAddr = user.addresses?.find((a) => a.isDefault) || user.addresses?.[0];
@@ -348,10 +356,25 @@ export function useCheckoutFlow() {
     }
   };
 
-  // Step navigation helpers
-  const proceedToReview = async (): Promise<boolean> => {
+  // Validate Step 1 fields before advancing to Step 2 (Payment & Confirm)
+  const proceedToPayment = async (): Promise<boolean> => {
     setSubmitError(null);
-    const valid = await trigger(["name", "phone", "email", "streetAddress", "district", "city"]);
+    const first = (getValues("firstName") || "").trim();
+    const last = (getValues("lastName") || "").trim();
+    const combined = [first, last].filter(Boolean).join(" ").trim();
+    if (combined) {
+      setValue("name", combined, { shouldValidate: false });
+    }
+
+    const valid = await trigger([
+      "firstName",
+      "lastName",
+      "streetAddress",
+      "city",
+      "district",
+      "phone",
+      "email",
+    ]);
     if (valid) {
       setCheckoutStep(2);
       if (typeof window !== "undefined") {
@@ -362,30 +385,9 @@ export function useCheckoutFlow() {
     return false;
   };
 
-  const proceedToPayment = (): boolean => {
-    setSubmitError(null);
-    if (!policyAccepted) {
-      setSubmitError("Please accept the purchase terms and policies to proceed.");
-      return false;
-    }
-    setCheckoutStep(3);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-    return true;
-  };
-
-  const backToDelivery = () => {
+  const backToShipping = () => {
     setSubmitError(null);
     setCheckoutStep(1);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
-
-  const backToReview = () => {
-    setSubmitError(null);
-    setCheckoutStep(2);
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -401,15 +403,24 @@ export function useCheckoutFlow() {
     if (methodOverride && methodOverride !== paymentMethod) {
       setPaymentMethod(methodOverride);
     }
-    setPlacing(true);
     setSubmitError(null);
 
+    let config = checkoutConfig;
+    if (!config) {
+      config = await loadCheckoutConfig();
+      setCheckoutConfig(config);
+    }
+
+    // Never attempt to initiate online payment when server configuration disallows it.
+    if (isOnlinePaymentMethod(activePaymentMethod) && config.onlinePaymentAvailable === false) {
+      setPaymentMethod("cod");
+      setSubmitError("Online payment is temporarily unavailable. Please choose Cash on Delivery.");
+      return;
+    }
+
+    setPlacing(true);
+
     try {
-      let config = checkoutConfig;
-      if (!config) {
-        config = await loadCheckoutConfig();
-        setCheckoutConfig(config);
-      }
 
       // If email verification is required and customer is not verified for this email, prompt code verification:
       const rawEmail = typeof data?.email === "string" ? data.email.trim().toLowerCase() : "";
@@ -613,6 +624,7 @@ export function useCheckoutFlow() {
       allowGuestCheckout: c?.allowGuestCheckout ?? true,
       enablePromoCodes: c?.enablePromoCodes ?? true,
       onlinePaymentAvailable: c?.onlinePaymentAvailable ?? false,
+      supportedOnlineChannels: c?.supportedOnlineChannels ?? [],
       user: {
         name: user.name,
         email: user.email,
@@ -724,10 +736,8 @@ export function useCheckoutFlow() {
     setCheckoutStep,
     policyAccepted,
     setPolicyAccepted,
-    proceedToReview,
     proceedToPayment,
-    backToDelivery,
-    backToReview,
+    backToShipping,
     getValues,
     setValue,
     watch,

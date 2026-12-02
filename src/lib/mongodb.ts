@@ -107,19 +107,20 @@ async function connectMongoose(uri: string, opts: mongoose.ConnectOptions) {
   try {
     return await mongoose.connect(uri, opts);
   } catch (error) {
-    if (
-      !uri.startsWith("mongodb+srv://") ||
-      !DNS_OVERRIDE ||
-      !isSrvResolutionError(error)
-    ) {
+    if (!uri.startsWith("mongodb+srv://") || !isSrvResolutionError(error)) {
       throw error;
     }
 
-    const fallbackServers =
-      SYSTEM_DNS_SERVERS.length > 0 ? SYSTEM_DNS_SERVERS : ["1.1.1.1", "8.8.8.8"];
+    const fallbackServers = DNS_OVERRIDE
+      ? SYSTEM_DNS_SERVERS.length > 0
+        ? SYSTEM_DNS_SERVERS
+        : ["1.1.1.1", "8.8.8.8"]
+      : ["8.8.8.8", "1.1.1.1"];
 
     console.warn(
-      "[MongoDB] SRV resolution failed with configured DNS; retrying with the system resolver."
+      DNS_OVERRIDE
+        ? "[MongoDB] SRV resolution failed with configured DNS; retrying with the system resolver."
+        : "[MongoDB] SRV resolution failed with system DNS; retrying with public DNS resolvers."
     );
     try {
       dns.setServers(fallbackServers);
@@ -131,14 +132,14 @@ async function connectMongoose(uri: string, opts: mongoose.ConnectOptions) {
     try {
       return await mongoose.connect(uri, opts);
     } finally {
-      // DNS servers are process-global. Restore the configured override after
-      // this one-shot fallback; otherwise one transient failure permanently
-      // switches every later Mongo connection to a broken system resolver.
-      if (DNS_OVERRIDE_SERVERS.length > 0) {
+      // DNS servers are process-global. Restore the previous resolver list after
+      // this one-shot fallback so transient failures don't silently alter config.
+      const restoreServers = DNS_OVERRIDE_SERVERS.length > 0 ? DNS_OVERRIDE_SERVERS : SYSTEM_DNS_SERVERS;
+      if (restoreServers.length > 0) {
         try {
-          dns.setServers(DNS_OVERRIDE_SERVERS);
+          dns.setServers(restoreServers);
         } catch (restoreError) {
-          console.warn("[MongoDB] Could not restore MONGODB_DNS_SERVERS:", restoreError);
+          console.warn("[MongoDB] Could not restore DNS servers:", restoreError);
         }
       }
     }

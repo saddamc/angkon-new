@@ -179,7 +179,7 @@ test("policies: footer links include all canonical customer care policy pages", 
   assert.match(footer, /href: "\/return-refund-policy"/);
   assert.match(footer, /href: "\/warranty-policy"/);
   assert.match(footer, /href: "\/privacy-policy"/);
-  assert.match(footer, /href: "\/terms"/);
+  assert.match(footer, /href: "\/terms-and-conditions"/);
   assert.match(footer, /href: "\/contact"/);
   assert.match(footer, /href: "\/delivery-time"/);
 });

@@ -48,7 +48,7 @@ const nextConfig: NextConfig = {
       { source: "/privacy", destination: "/privacy-policy", permanent: true },
       { source: "/contact-us", destination: "/contact", permanent: true },
       { source: "/delivery-timing", destination: "/delivery-time", permanent: true },
-      { source: "/terms-conditions", destination: "/terms", permanent: true },
+      { source: "/terms-conditions", destination: "/terms-and-conditions", permanent: true },
       { source: "/returns", destination: "/return-refund-policy", permanent: true },
       { source: "/refund-and-exchange-policies", destination: "/return-refund-policy", permanent: true },
       { source: "/on-sale", destination: "/sale", permanent: true },

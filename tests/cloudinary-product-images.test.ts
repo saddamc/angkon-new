@@ -41,6 +41,14 @@ describe("Tawakkal Wada Cloudinary image recovery", () => {
     );
   });
 
+  it("strips legacy /WOMEN/ folder segment from current Tawakkal Wada URLs", () => {
+    const legacyWomen = `${cloud}/v1794469089/ANGKON/WOMEN/ETHNIC_WEAR/TAWAKKAL_WADA/tawakkal-wada-deep-teal-blue/file_lawaqx.webp`;
+    assert.equal(
+      normalizeKnownCloudinaryProductUrl(legacyWomen),
+      `${cloud}/v1794469089/ANGKON/ETHNIC_WEAR/TAWAKKAL_WADA/tawakkal-wada-deep-teal-blue/file_lawaqx.webp`
+    );
+  });
+
   it("leaves unrelated and already-current image URLs unchanged", () => {
     const otherProduct = `${cloud}/v123/ANGKON/OTHER/product/1.jpg`;
     const current = `${cloud}/ANGKON/ETHNIC_WEAR/TAWAKKAL_WADA/tawakkal-wada-midnight-black/file_ckspkm.webp`;
@@ -48,7 +56,7 @@ describe("Tawakkal Wada Cloudinary image recovery", () => {
     assert.equal(normalizeKnownCloudinaryProductUrl(current), current);
   });
 
-  it("keeps the static fallback catalog free of dead or legacy versioned asset URLs", () => {
+  it("keeps the static fallback catalog populated and free of dead or legacy /WOMEN/ asset URLs", () => {
     const products = JSON.parse(
       fs.readFileSync("src/data/real-products.json", "utf8")
     ) as Array<{ slug: string; images: Array<{ src: string; public_id?: string }> }>;
@@ -56,8 +64,9 @@ describe("Tawakkal Wada Cloudinary image recovery", () => {
 
     assert.equal(wadaProducts.length, 7);
     for (const product of wadaProducts) {
+      assert.ok(product.images.length > 0, `${product.slug} fallback product must have at least one image`);
       for (const image of product.images) {
-        assert.match(image.src, /\/ANGKON\/(?:WOMEN\/)?ETHNIC_WEAR\/TAWAKKAL_WADA\/[^/]+\/file_[a-z0-9]+\.webp$/);
+        assert.match(image.src, /\/ANGKON\/ETHNIC_WEAR\/TAWAKKAL_WADA\/[^/]+\/file_[a-z0-9]+\.webp$/);
         assert.ok(!image.src.includes("/v179165"), "static data must not contain dead versioned URLs");
       }
     }

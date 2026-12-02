@@ -18,7 +18,9 @@ import type { CartItem } from "@/types/product";
 import type { ShippingQuote } from "@/lib/shipping";
 import type { AppliedPromo } from "../_types/checkout.types";
 import { getColorDisplayName } from "@/utils/color-swatches";
-import { rawProductImageSrc } from "@/utils/product-image";
+import { normalizeKnownCloudinaryProductUrl } from "@/lib/cloudinary-tawakkal-assets";
+
+const FALLBACK_CART_IMAGE = "/placeholder.webp";
 
 interface OrderSummaryProps {
   items: CartItem[];
@@ -73,6 +75,7 @@ export function OrderSummary({
   onRemoveItem,
 }: OrderSummaryProps) {
   const [mobileExpanded, setMobileExpanded] = useState(true);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const effectiveFree = isFreeDelivery || shippingFee === 0;
 
@@ -124,7 +127,11 @@ export function OrderSummary({
         <ul className="mt-4 max-h-72 space-y-3.5 overflow-y-auto pr-0.5">
           {items.map((item, idx) => {
             const lineTotal = item.price * item.quantity;
-            const thumbSrc = rawProductImageSrc(item.image);
+            const normalizedImage = item.image ? normalizeKnownCloudinaryProductUrl(item.image) : "";
+            const thumbSrc =
+              !normalizedImage || failedImages[normalizedImage]
+                ? FALLBACK_CART_IMAGE
+                : normalizedImage;
             const hasSize = Boolean(item.size && item.size !== "Default");
             const hasColor = Boolean(item.color);
 
@@ -140,6 +147,11 @@ export function OrderSummary({
                     fill
                     sizes="56px"
                     className="object-cover"
+                    onError={() => {
+                      if (normalizedImage && !failedImages[normalizedImage]) {
+                        setFailedImages((prev) => ({ ...prev, [normalizedImage]: true }));
+                      }
+                    }}
                   />
                 </div>
 

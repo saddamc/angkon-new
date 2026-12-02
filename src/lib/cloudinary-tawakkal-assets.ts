@@ -71,11 +71,12 @@ function canonicalAssetUrl(source: string, slug: string, assetId: string): strin
 /** Rewrites a legacy versioned Tawakkal Wada URL when it references a moved asset. */
 export function normalizeKnownCloudinaryProductUrl(source: string): string {
   if (!source || !source.includes("res.cloudinary.com")) return source;
-  const match = source.match(/\/(tawakkal-wada-[a-z0-9-]+)\/(\d+)(?:\.[a-z0-9]+)?(?:[?#].*)?$/i);
-  if (!match) return source;
+  const fixedFolder = source.replace(/\/ANGKON\/WOMEN\/ETHNIC_WEAR\//i, "/ANGKON/ETHNIC_WEAR/");
+  const match = fixedFolder.match(/\/(tawakkal-wada-[a-z0-9-]+)\/(\d+)(?:\.[a-z0-9]+)?(?:[?#].*)?$/i);
+  if (!match) return fixedFolder;
   const slug = match[1].toLowerCase();
   const assetId = getAsset(slug, match[2]);
-  return assetId ? canonicalAssetUrl(source, slug, assetId) : source;
+  return assetId ? canonicalAssetUrl(fixedFolder, slug, assetId) : fixedFolder;
 }
 
 /** Normalizes a product image and its optional public_id using the product slug. */
@@ -83,18 +84,34 @@ export function normalizeTawakkalWadaImageReference<T extends { src: string; pub
   slugInput: string,
   image: T
 ): T {
+  const fixedSrc = normalizeKnownCloudinaryProductUrl(String(image.src || ""));
+  const fixedPublicId = image.public_id
+    ? image.public_id.replace(/^ANGKON\/WOMEN\/ETHNIC_WEAR\//i, "ANGKON/ETHNIC_WEAR/")
+    : undefined;
   const slug = String(slugInput || "").toLowerCase();
   const images = CURRENT_ASSET_BY_LEGACY_IMAGE[slug];
-  if (!images) return image;
+  if (!images) {
+    return fixedSrc !== image.src || fixedPublicId !== image.public_id
+      ? { ...image, src: fixedSrc, ...(fixedPublicId !== undefined ? { public_id: fixedPublicId } : {}) }
+      : image;
+  }
 
-  const legacyReference = String(image.public_id || image.src || "");
+  const legacyReference = String(fixedPublicId || fixedSrc || "");
   const match = legacyReference.match(/(?:^|\/)(\d+)(?:\.[a-z0-9]+)?(?:[?#].*)?$/i);
-  if (!match) return image;
+  if (!match) {
+    return fixedSrc !== image.src || fixedPublicId !== image.public_id
+      ? { ...image, src: fixedSrc, ...(fixedPublicId !== undefined ? { public_id: fixedPublicId } : {}) }
+      : image;
+  }
 
   const assetId = getAsset(slug, match[1]);
-  if (!assetId) return image;
+  if (!assetId) {
+    return fixedSrc !== image.src || fixedPublicId !== image.public_id
+      ? { ...image, src: fixedSrc, ...(fixedPublicId !== undefined ? { public_id: fixedPublicId } : {}) }
+      : image;
+  }
 
-  const source = image.src || image.public_id || "";
+  const source = fixedSrc || fixedPublicId || "";
   const src = canonicalAssetUrl(source, slug, assetId);
   const public_id = `ANGKON/ETHNIC_WEAR/TAWAKKAL_WADA/${slug}/${assetId}`;
   return { ...image, src, ...(image.public_id !== undefined ? { public_id } : {}) };

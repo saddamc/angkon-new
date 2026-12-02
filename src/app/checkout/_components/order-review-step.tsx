@@ -9,7 +9,6 @@ import {
   ArrowLeft,
   Truck,
   Tag,
-  CheckCircle2,
   AlertCircle,
 } from "lucide-react";
 import type { CartItem } from "@/types/product";

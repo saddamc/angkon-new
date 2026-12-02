@@ -497,10 +497,10 @@ export function useCheckoutFlow() {
         }),
       });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => null);
 
       if (!response.ok) {
-        if (result.code === "EMAIL_VERIFICATION_REQUIRED") {
+        if (result?.code === "EMAIL_VERIFICATION_REQUIRED") {
           pendingOrderValues.current = data;
           const sent = await requestEmailCode(data.email, data.name);
           setPlacing(false);
@@ -516,13 +516,28 @@ export function useCheckoutFlow() {
           });
           return;
         }
-        if (result.code === "LOGIN_REQUIRED") {
+        if (result?.code === "LOGIN_REQUIRED") {
           setSubmitError("Please log in or create an account to place this order.");
           setAuthModalView("login");
           setAuthModalOpen(true);
           return;
         }
-        setSubmitError(result.error || "Failed to submit order. Please try again.");
+        if (result?.code === "PAYMENT_INIT_FAILED" || result?.orderNumber) {
+          // That attempt already consumed this key on the server; clear it so
+          // retrying or switching to Cash on Delivery starts a fresh order.
+          idempotencyKeyRef.current = null;
+        }
+        setSubmitError(
+          result?.error ||
+            (response.status >= 500
+              ? "Online payment or server processing failed. Please retry or choose Cash on Delivery."
+              : "Failed to submit order. Please try again.")
+        );
+        return;
+      }
+
+      if (!result) {
+        setSubmitError("Unexpected server response. Please try again.");
         return;
       }
 

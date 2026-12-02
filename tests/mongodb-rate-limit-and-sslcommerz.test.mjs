@@ -249,3 +249,18 @@ test("structured security logs are emitted for security events", () => {
   assert.ok(ipnRoute.includes("payment.verification_rejected"));
 });
 
+test("degraded fail-closed rate limit returns 503 instead of false 429", () => {
+  const forgotRoute = read("src/app/api/auth/forgot-password/route.ts");
+  assert.ok(rateLimitModule.includes("if (result.degraded)"));
+  assert.ok(rateLimitModule.includes('code: "RATE_LIMIT_STORE_UNAVAILABLE"'));
+  assert.ok(rateLimitModule.includes("status: 503"));
+  assert.ok(forgotRoute.includes("emailLimit.degraded"));
+});
+
+test("checkout flow safely parses gateway failure responses and resets consumed idempotency key", () => {
+  const hook = read("src/app/checkout/_hooks/use-checkout-flow.ts");
+  assert.ok(hook.includes("await response.json().catch(() => null)"));
+  assert.ok(hook.includes('result?.code === "PAYMENT_INIT_FAILED"'));
+  assert.ok(hook.includes("idempotencyKeyRef.current = null"));
+});
+

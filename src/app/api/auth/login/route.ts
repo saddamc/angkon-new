@@ -3,7 +3,13 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { normalizeEmail, setSessionCookie, verifyPassword } from "@/server/auth/auth";
 import { publicUser } from "@/server/auth/account";
-import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
+import {
+  clientIp,
+  hashIp,
+  rateLimitProgressive,
+  formatWaitDuration,
+  createRateLimitResponse,
+} from "@/server/security/rate-limit";
 import { securityLog } from "@/server/security/security-log";
 
 const INVALID = "Invalid email or password.";
@@ -18,18 +24,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
     }
 
-    // Active Rate Limiting: 5 attempts per 15 minutes per email, 25 per IP (HMAC-hashed)
+    // Active Progressive Rate Limiting: 2 min -> 5 min -> 15 min lockout on repeated breaches
     const ip = clientIp(request);
     const [perEmail, perIp] = await Promise.all([
-      rateLimit(`auth-login:email:${hashIp(email)}`, 5, 15 * 60, { failClosed: true }),
-      rateLimit(`auth-login:ip:${hashIp(ip)}`, 25, 15 * 60, { failClosed: true }),
+      rateLimitProgressive(`auth-login:email:${hashIp(email)}`, 5, 15 * 60, { failClosed: true }),
+      rateLimitProgressive(`auth-login:ip:${hashIp(ip)}`, 25, 15 * 60, { failClosed: true }),
     ]);
 
     if (!perEmail.allowed || !perIp.allowed) {
       const activeLimit = !perEmail.allowed ? perEmail : perIp;
       return createRateLimitResponse(
         activeLimit,
-        "Too many failed login attempts. Please wait a few minutes before trying again."
+        `Too many failed login attempts. Please wait ${formatWaitDuration(
+          activeLimit.retryAfterSeconds
+        )} before trying again.`
       );
     }
 

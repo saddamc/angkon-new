@@ -52,6 +52,7 @@ lerna-debug.log*
 # Non-production media dumps, local reference repos & scraped data (never commit)
 /Angkon/
 /PIXEL/
+/SSLCommerz/
 /backup-copy/
 /follow/
 /replica/

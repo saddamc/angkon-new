@@ -1,7 +1,12 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import nodeCrypto from "crypto";
 import { clientIp } from "@/server/security/client-ip";
-import { hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
+import {
+  hashIp,
+  rateLimitProgressive,
+  formatWaitDuration,
+  createRateLimitResponse,
+} from "@/server/security/rate-limit";
 import { securityLog } from "@/server/security/security-log";
 import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
@@ -125,14 +130,14 @@ export async function POST(request: NextRequest) {
     const hashedIdentifier = hashIp(inputIdentifier.toLowerCase());
 
     const rateLimitTasks = [
-      rateLimit(`admin-login:account:${hashedIdentifier}`, 5, 15 * 60, {
+      rateLimitProgressive(`admin-login:account:${hashedIdentifier}`, 5, 15 * 60, {
         failClosed: true,
       }),
     ];
 
     if (ip !== "unknown") {
       rateLimitTasks.push(
-        rateLimit(`admin-login:ip:${hashedIp}`, 10, 15 * 60, {
+        rateLimitProgressive(`admin-login:ip:${hashedIp}`, 10, 15 * 60, {
           failClosed: true,
         })
       );
@@ -162,12 +167,11 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const minutes = Math.max(1, Math.ceil(activeLimit.retryAfterSeconds / 60));
       return createRateLimitResponse(
         activeLimit,
-        `Too many admin login attempts. Please try again in ${minutes} minute${
-          minutes === 1 ? "" : "s"
-        }.`
+        `Too many admin login attempts. Please try again in ${formatWaitDuration(
+          activeLimit.retryAfterSeconds
+        )}.`
       );
     }
 

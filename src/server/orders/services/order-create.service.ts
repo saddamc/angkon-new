@@ -471,7 +471,7 @@ export async function processCustomerOrder({
             code: "PAYMENT_INIT_FAILED",
             orderNumber: newOrder.orderNumber,
           },
-          { status: 502 }
+          { status: 503 }
         );
       }
       gatewayUrl = gateway.gatewayUrl;

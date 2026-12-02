@@ -102,6 +102,71 @@ export function clientIp(request: NextRequest): string {
   return resolveCanonicalClientIp(request);
 }
 
+export const PROGRESSIVE_LOCKOUT_SECONDS = [2 * 60, 5 * 60, 15 * 60] as const;
+
+export interface ProgressiveRateLimitOptions extends RateLimitOptions {
+  /** Escalating lockout durations in seconds (defaults to 2m -> 5m -> 15m). */
+  cooldownSteps?: readonly number[];
+  /** How long strike escalation persists before resetting back to step 1 (default: 1 hour). */
+  strikeDecaySeconds?: number;
+}
+
+export function resolveProgressiveCooldownSeconds(
+  strikeCount: number,
+  steps: readonly number[] = PROGRESSIVE_LOCKOUT_SECONDS
+): number {
+  const safeSteps = steps.length > 0 ? steps : PROGRESSIVE_LOCKOUT_SECONDS;
+  const idx = Math.max(0, Math.min(safeSteps.length - 1, Math.floor(strikeCount) - 1));
+  return safeSteps[idx];
+}
+
+export function formatWaitDuration(seconds: number): string {
+  const safeSeconds = Math.max(1, Math.ceil(seconds));
+  if (safeSeconds < 60) {
+    return `${safeSeconds} second${safeSeconds === 1 ? "" : "s"}`;
+  }
+  const minutes = Math.ceil(safeSeconds / 60);
+  return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+}
+
+function buildDegradedRateLimitResult(
+  scope: string,
+  safeLimit: number,
+  safeWindowSec: number,
+  nowMs: number,
+  windowStart: Date,
+  windowEndMs: number,
+  expiresAt: Date,
+  failClosed?: boolean
+): RateLimitResult {
+  if (failClosed) {
+    securityLog("rate_limit.degraded_fail_closed", { scope });
+    return {
+      allowed: false,
+      count: safeLimit,
+      limit: safeLimit,
+      remaining: 0,
+      retryAfterSeconds: safeWindowSec,
+      resetSeconds: Math.ceil(windowEndMs / 1000),
+      windowStart,
+      expiresAt,
+      degraded: true,
+    };
+  }
+
+  return {
+    allowed: true,
+    count: 0,
+    limit: safeLimit,
+    remaining: safeLimit,
+    retryAfterSeconds: 0,
+    resetSeconds: Math.ceil((nowMs + safeWindowSec * 1000) / 1000),
+    windowStart,
+    expiresAt,
+    degraded: true,
+  };
+}
+
 /**
  * Calculates the estimated sliding-window request count using a weighted
  * approximation between the current window and the previous window.
@@ -212,32 +277,159 @@ export async function rateLimit(
       message: error instanceof Error ? error.message.slice(0, 160) : "unknown",
     });
 
-    if (options.failClosed) {
-      securityLog("rate_limit.degraded_fail_closed", { scope: keyScope(key) });
+    return buildDegradedRateLimitResult(
+      keyScope(key),
+      safeLimit,
+      safeWindowSec,
+      nowMs,
+      windowStart,
+      windowEndMs,
+      expiresAt,
+      options.failClosed
+    );
+  }
+}
+
+/**
+ * Rate limit with escalating lockout cooldowns (default: 2 min -> 5 min -> 15 min).
+ *
+ * - Users get `limit` allowed attempts per `windowSeconds`.
+ * - First breach locks for 2 minutes, second within the decay window for 5 minutes,
+ *   and third+ for 15 minutes.
+ * - Retries attempted while already locked do not escalate strikes early.
+ * - Counting buckets are cleared on lockout so the next retry after waiting starts fresh.
+ */
+export async function rateLimitProgressive(
+  key: string,
+  limit: number,
+  windowSeconds: number,
+  options: ProgressiveRateLimitOptions = {}
+): Promise<RateLimitResult> {
+  const safeLimit = Math.max(1, limit);
+  const safeWindowSec = Math.max(1, windowSeconds);
+  const steps = options.cooldownSteps?.length ? options.cooldownSteps : PROGRESSIVE_LOCKOUT_SECONDS;
+  const strikeDecaySec = Math.max(60, options.strikeDecaySeconds ?? 60 * 60);
+
+  const nowMs = Date.now();
+  const now = new Date(nowMs);
+  const lockKey = `${key}:lock`;
+  const strikeKey = `${key}:strikes`;
+
+  const windowSizeMs = safeWindowSec * 1000;
+  const windowStartMs = Math.floor(nowMs / windowSizeMs) * windowSizeMs;
+  const prevWindowStartMs = windowStartMs - windowSizeMs;
+  const windowStart = new Date(windowStartMs);
+  const windowEndMs = windowStartMs + windowSizeMs;
+  const defaultExpiresAt = new Date(windowStartMs + windowSizeMs * 2);
+
+  try {
+    await connectToDatabase();
+
+    // 1. If an active cooldown lock exists, enforce remaining time without escalating strikes.
+    const activeLock = await RateLimitBucket.findOne({ key: lockKey }).lean();
+    if (activeLock && new Date(activeLock.expiresAt).getTime() > nowMs) {
+      const lockExpiresMs = new Date(activeLock.expiresAt).getTime();
+      const retryAfterSeconds = Math.max(1, Math.ceil((lockExpiresMs - nowMs) / 1000));
       return {
         allowed: false,
-        count: safeLimit,
+        count: safeLimit + 1,
         limit: safeLimit,
         remaining: 0,
-        retryAfterSeconds: safeWindowSec,
-        resetSeconds: Math.ceil(windowEndMs / 1000),
-        windowStart,
-        expiresAt,
-        degraded: true,
+        retryAfterSeconds,
+        resetSeconds: Math.ceil(lockExpiresMs / 1000),
+        windowStart: new Date(activeLock.windowStart),
+        expiresAt: new Date(activeLock.expiresAt),
       };
     }
 
+    // 2. Evaluate the regular sliding-window counter.
+    const baseResult = await rateLimit(key, safeLimit, safeWindowSec, options);
+    if (baseResult.degraded || baseResult.allowed) {
+      return baseResult;
+    }
+
+    // 3. Concurrent-race guard: if a parallel request just wrote a fresh lock, reuse it.
+    const raceLock = await RateLimitBucket.findOne({
+      key: lockKey,
+      expiresAt: { $gt: now },
+    }).lean();
+    if (raceLock) {
+      const raceExpiresMs = new Date(raceLock.expiresAt).getTime();
+      return {
+        ...baseResult,
+        allowed: false,
+        remaining: 0,
+        retryAfterSeconds: Math.max(1, Math.ceil((raceExpiresMs - nowMs) / 1000)),
+        resetSeconds: Math.ceil(raceExpiresMs / 1000),
+        expiresAt: new Date(raceLock.expiresAt),
+      };
+    }
+
+    // 4. Advance strike counter (resets if previous strike expired past decay window).
+    const strikeExpiresAt = new Date(nowMs + strikeDecaySec * 1000);
+    let strikeDoc = await RateLimitBucket.findOneAndUpdate(
+      { key: strikeKey, expiresAt: { $gt: now } },
+      { $inc: { count: 1 }, $set: { expiresAt: strikeExpiresAt } },
+      { returnDocument: "after" }
+    );
+    if (!strikeDoc) {
+      try {
+        strikeDoc = await RateLimitBucket.findOneAndUpdate(
+          { key: strikeKey },
+          { $set: { count: 1, windowStart: now, expiresAt: strikeExpiresAt } },
+          { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
+        );
+      } catch (err) {
+        if (!isDuplicateKeyError(err)) throw err;
+        strikeDoc = await RateLimitBucket.findOneAndUpdate(
+          { key: strikeKey },
+          { $inc: { count: 1 }, $set: { expiresAt: strikeExpiresAt } },
+          { returnDocument: "after" }
+        );
+      }
+    }
+
+    const strikeCount = Math.max(1, strikeDoc?.count ?? 1);
+    const cooldownSec = resolveProgressiveCooldownSeconds(strikeCount, steps);
+    const lockExpiresAt = new Date(nowMs + cooldownSec * 1000);
+
+    await Promise.all([
+      RateLimitBucket.findOneAndUpdate(
+        { key: lockKey },
+        { $set: { count: strikeCount, windowStart: now, expiresAt: lockExpiresAt } },
+        { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
+      ),
+      RateLimitBucket.updateMany(
+        { key: { $in: [`${key}:${windowStartMs}`, `${key}:${prevWindowStartMs}`] } },
+        { $set: { count: 0 } }
+      ),
+    ]);
+
     return {
-      allowed: true,
-      count: 0,
-      limit: safeLimit,
-      remaining: safeLimit,
-      retryAfterSeconds: 0,
-      resetSeconds: Math.ceil((nowMs + windowSizeMs) / 1000),
-      windowStart,
-      expiresAt,
-      degraded: true,
+      ...baseResult,
+      allowed: false,
+      remaining: 0,
+      retryAfterSeconds: cooldownSec,
+      resetSeconds: Math.ceil(lockExpiresAt.getTime() / 1000),
+      expiresAt: lockExpiresAt,
     };
+  } catch (error) {
+    securityLog("rate_limit.store_error", {
+      scope: keyScope(key),
+      failClosed: Boolean(options.failClosed),
+      message: error instanceof Error ? error.message.slice(0, 160) : "unknown",
+    });
+
+    return buildDegradedRateLimitResult(
+      keyScope(key),
+      safeLimit,
+      safeWindowSec,
+      nowMs,
+      windowStart,
+      windowEndMs,
+      defaultExpiresAt,
+      options.failClosed
+    );
   }
 }
 
@@ -279,11 +471,30 @@ export async function checkDualRateLimit(options: {
 
 /**
  * Creates standard HTTP 429 response with canonical RFC 6585 and RateLimit headers.
+ * When fail-closed mode trips because the MongoDB rate-limit store is unreachable
+ * (`result.degraded`), returns HTTP 503 instead of a misleading 429 throttle error.
  */
 export function createRateLimitResponse(
   result: RateLimitResult,
   customMessage?: string
 ): NextResponse {
+  if (result.degraded) {
+    return NextResponse.json(
+      {
+        error: "Service is temporarily unavailable due to a database connection issue. Please try again shortly.",
+        code: "RATE_LIMIT_STORE_UNAVAILABLE",
+        retryAfterSeconds: result.retryAfterSeconds,
+      },
+      {
+        status: 503,
+        headers: {
+          "Retry-After": String(result.retryAfterSeconds),
+          "Cache-Control": "no-store",
+        },
+      }
+    );
+  }
+
   const message =
     customMessage ||
     "Too many requests. Please wait a few moments before trying again.";

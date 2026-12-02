@@ -3,7 +3,14 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { EMAIL_REGEX, EMAIL_RESEND_COOLDOWN_MS, normalizeEmail } from "@/server/auth/auth";
 import { issuePasswordResetEmail } from "@/server/auth/account";
-import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
+import {
+  clientIp,
+  hashIp,
+  rateLimit,
+  rateLimitProgressive,
+  formatWaitDuration,
+  createRateLimitResponse,
+} from "@/server/security/rate-limit";
 
 // Same answer whether or not the account exists, so this can't be used to
 // discover which emails are registered.
@@ -16,13 +23,15 @@ const GENERIC_OK = {
 export async function POST(request: NextRequest) {
   try {
     const ip = clientIp(request);
-    const ipLimit = await rateLimit(`auth-forgot:ip:${hashIp(ip)}`, 5, 15 * 60, {
+    const ipLimit = await rateLimitProgressive(`auth-forgot:ip:${hashIp(ip)}`, 5, 15 * 60, {
       failClosed: true,
     });
     if (!ipLimit.allowed) {
       return createRateLimitResponse(
         ipLimit,
-        "Too many password reset requests from this network. Please wait 15 minutes before trying again."
+        `Too many password reset requests from this network. Please wait ${formatWaitDuration(
+          ipLimit.retryAfterSeconds
+        )} before trying again.`
       );
     }
 
@@ -35,6 +44,9 @@ export async function POST(request: NextRequest) {
     const emailLimit = await rateLimit(`auth-forgot:email:${hashIp(email)}`, 3, 15 * 60, {
       failClosed: true,
     });
+    if (emailLimit.degraded) {
+      return createRateLimitResponse(emailLimit);
+    }
     if (!emailLimit.allowed) {
       return NextResponse.json(GENERIC_OK); // Quietly rate-limit to prevent account probing
     }

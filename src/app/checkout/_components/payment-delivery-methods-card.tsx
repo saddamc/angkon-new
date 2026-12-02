@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Check, CreditCard, ShieldCheck, Truck } from "lucide-react";
 import type { CheckoutPaymentMethod } from "../_types/checkout.types";
 import { isOnlinePaymentMethod } from "@/lib/payment-methods";
@@ -6,6 +7,93 @@ interface PaymentDeliveryMethodsCardProps {
   paymentMethod: CheckoutPaymentMethod;
   setPaymentMethod: (method: CheckoutPaymentMethod) => void;
   onlinePaymentAvailable?: boolean;
+}
+
+interface PaymentOptionCardProps {
+  value: "cod" | "sslcommerz";
+  title: string;
+  subtitle: string;
+  description: string;
+  footnote?: string;
+  icon: ReactNode;
+  selected: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
+}
+
+function PaymentOptionCard({
+  value,
+  title,
+  subtitle,
+  description,
+  footnote,
+  icon,
+  selected,
+  disabled = false,
+  onSelect,
+}: PaymentOptionCardProps) {
+  return (
+    <label
+      className={`group relative flex h-full flex-col justify-between rounded-xl border p-4 transition-all duration-200 focus-within:ring-2 focus-within:ring-[#E1B76F]/70 ${
+        disabled ? "cursor-not-allowed opacity-55" : "cursor-pointer"
+      } ${
+        selected
+          ? "border-[#E1B76F] bg-gradient-to-b from-[#2c050a] to-[#1e0305] shadow-[0_0_0_1px_rgba(225,183,111,0.35),0_10px_24px_-14px_rgba(225,183,111,0.45)]"
+          : "border-[#E1B76F]/20 bg-[#250407]/75 hover:border-[#E1B76F]/45 hover:bg-[#2a0508]"
+      }`}
+    >
+      <input
+        type="radio"
+        name="checkout_payment_method"
+        value={value}
+        checked={selected}
+        disabled={disabled}
+        onChange={onSelect}
+        className="sr-only"
+      />
+
+      <div>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${
+                selected
+                  ? "border-[#E1B76F]/50 bg-[#530911] text-[#E1B76F]"
+                  : "border-[#E1B76F]/20 bg-[#3a070d] text-[#E1B76F]/80 group-hover:border-[#E1B76F]/35"
+              }`}
+            >
+              {icon}
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold tracking-tight text-white">{title}</div>
+              <div className="mt-0.5 text-[11px] font-medium tracking-wide text-[#E1B76F]/85">
+                {subtitle}
+              </div>
+            </div>
+          </div>
+
+          <span
+            aria-hidden="true"
+            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all ${
+              selected
+                ? "border-[#E1B76F] bg-[#E1B76F] text-[#220406]"
+                : "border-[#E1B76F]/35 bg-[#1b0305] group-hover:border-[#E1B76F]/60"
+            }`}
+          >
+            {selected && <Check className="h-3 w-3 stroke-[3]" />}
+          </span>
+        </div>
+
+        <p className="mt-3 border-t border-[#E1B76F]/10 pt-3 text-xs leading-relaxed text-stone-200/90">
+          {description}
+        </p>
+      </div>
+
+      {footnote && (
+        <p className="mt-2 text-[11px] leading-relaxed text-stone-400">{footnote}</p>
+      )}
+    </label>
+  );
 }
 
 /**
@@ -22,19 +110,19 @@ export function PaymentDeliveryMethodsCard({
 
   return (
     <section className="rounded-2xl border border-[#E1B76F]/25 bg-[#3b050b] p-5 shadow-sm sm:p-6">
-      <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#E1B76F]/20 pb-3">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E1B76F]/30 bg-[#530911] text-[#E1B76F]">
+      <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#E1B76F]/20 pb-3.5">
+        <div className="flex items-center gap-3">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E1B76F]/30 bg-[#530911] text-[#E1B76F]">
             <CreditCard aria-hidden="true" className="h-4 w-4" />
           </span>
           <div>
-            <h3 className="text-base font-serif font-bold tracking-wide text-white">
+            <h3 className="font-serif text-base font-bold tracking-wide text-white">
               Payment method
             </h3>
-            <p className="text-xs text-white/75">Choose how you&apos;d like to pay</p>
+            <p className="text-xs text-stone-300/80">Choose how you&apos;d like to pay</p>
           </div>
         </div>
-        <span className="hidden items-center gap-1.5 rounded-full border border-[#E1B76F]/20 bg-[#530911]/60 px-2.5 py-1 text-[10px] font-semibold text-[#E1B76F] sm:inline-flex">
+        <span className="hidden items-center gap-1.5 rounded-full border border-[#E1B76F]/20 bg-[#250407]/80 px-3 py-1 text-[11px] font-medium text-[#E1B76F] sm:inline-flex">
           <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-emerald-400" />
           Secure checkout
         </span>
@@ -42,97 +130,45 @@ export function PaymentDeliveryMethodsCard({
 
       <fieldset>
         <legend className="sr-only">Select a payment method</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label
-            className={`relative flex min-h-[112px] cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
-              paymentMethod === "cod"
-                ? "border-[#E1B76F] bg-[#220406] ring-1 ring-[#E1B76F]/60"
-                : "border-[#E1B76F]/20 bg-[#280504]/70 hover:border-[#E1B76F]/50 hover:bg-[#280504]"
-            }`}
-          >
-            <input
-              type="radio"
-              name="checkout_payment_method"
-              value="cod"
-              checked={paymentMethod === "cod"}
-              onChange={() => setPaymentMethod("cod")}
-              className="mt-1 h-4 w-4 shrink-0 accent-[#E1B76F]"
-            />
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#530911] text-[#E1B76F]">
-              <Truck aria-hidden="true" className="h-4 w-4" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-bold text-white">Cash on Delivery</span>
-                <span className="rounded border border-[#E1B76F]/20 bg-[#530911] px-1.5 py-0.5 text-[9px] font-semibold text-[#E1B76F]">
-                  Pay at delivery
-                </span>
-              </span>
-              <span className="mt-1 block text-xs leading-relaxed text-stone-300">
-                Pay the delivery agent when your order arrives.
-              </span>
-            </span>
-            {paymentMethod === "cod" && (
-              <Check aria-hidden="true" className="absolute right-3 top-3 h-4 w-4 text-[#E1B76F]" />
-            )}
-          </label>
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <PaymentOptionCard
+            value="cod"
+            title="Cash on Delivery"
+            subtitle="Pay at delivery"
+            description="Pay the delivery agent when your order arrives."
+            icon={<Truck aria-hidden="true" className="h-4 w-4" />}
+            selected={paymentMethod === "cod"}
+            onSelect={() => setPaymentMethod("cod")}
+          />
 
-          <label
-            className={`relative flex min-h-[112px] items-start gap-3 rounded-xl border p-4 transition-colors ${
-              onlinePaymentAvailable
-                ? "cursor-pointer"
-                : "cursor-not-allowed opacity-50"
-            } ${
-              onlineSelected
-                ? "border-[#E1B76F] bg-[#220406] ring-1 ring-[#E1B76F]/60"
-                : "border-[#E1B76F]/20 bg-[#280504]/70 hover:border-[#E1B76F]/50 hover:bg-[#280504]"
-            }`}
-          >
-            <input
-              type="radio"
-              name="checkout_payment_method"
-              value="sslcommerz"
-              checked={onlineSelected}
-              disabled={!onlinePaymentAvailable}
-              onChange={() => {
-                if (onlinePaymentAvailable) setPaymentMethod("sslcommerz");
-              }}
-              className="mt-1 h-4 w-4 shrink-0 accent-[#E1B76F] disabled:cursor-not-allowed"
-            />
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#530911] text-[#E1B76F]">
-              <CreditCard aria-hidden="true" className="h-4 w-4" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-bold text-white">Online payment</span>
-                <span className="rounded border border-[#E1B76F]/20 bg-[#530911] px-1.5 py-0.5 text-[9px] font-semibold text-[#E1B76F]">
-                  SSLCOMMERZ
-                </span>
-              </span>
-              <span className="mt-1 block text-xs leading-relaxed text-stone-300">
-                Pay securely now using the methods available on the gateway page.
-              </span>
-              <span className="mt-2 block text-[10px] leading-relaxed text-stone-400">
-                Available methods may include mobile wallets, cards, and supported mobile or internet banking.
-              </span>
-            </span>
-            {onlineSelected && (
-              <Check aria-hidden="true" className="absolute right-3 top-3 h-4 w-4 text-[#E1B76F]" />
-            )}
-          </label>
+          <PaymentOptionCard
+            value="sslcommerz"
+            title="Online payment"
+            subtitle="SSLCOMMERZ"
+            description="Pay securely now using the methods available on the gateway page."
+            footnote="Available methods may include mobile wallets, cards, and supported mobile or internet banking."
+            icon={<CreditCard aria-hidden="true" className="h-4 w-4" />}
+            selected={onlineSelected}
+            disabled={!onlinePaymentAvailable}
+            onSelect={() => {
+              if (onlinePaymentAvailable) setPaymentMethod("sslcommerz");
+            }}
+          />
         </div>
       </fieldset>
 
       {onlinePaymentAvailable ? (
-        <p className="mt-3 flex items-start gap-2 text-[11px] leading-relaxed text-stone-400">
-          <ShieldCheck aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-          When you continue, you&apos;ll be redirected to SSLCOMMERZ to choose an available payment method
-          and complete payment securely.
+        <p className="mt-4 flex items-center gap-2.5 rounded-xl border border-[#E1B76F]/15 bg-[#250407]/65 px-3.5 py-2.5 text-[11px] leading-relaxed text-stone-300">
+          <ShieldCheck aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-400" />
+          <span>
+            When you continue, you&apos;ll be redirected to SSLCOMMERZ to choose an available
+            payment method and complete payment securely.
+          </span>
         </p>
       ) : (
         <p
           role="status"
-          className="mt-3 rounded-lg border border-amber-400/25 bg-amber-950/25 px-3 py-2 text-xs leading-relaxed text-amber-200"
+          className="mt-4 rounded-xl border border-amber-400/25 bg-amber-950/30 px-3.5 py-2.5 text-xs leading-relaxed text-amber-200"
         >
           Online payment is temporarily unavailable. Please choose Cash on Delivery.
         </p>

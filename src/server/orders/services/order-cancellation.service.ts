@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { Order, type IOrder } from "@/models/Order";
 import { Shipment } from "@/models/Shipment";
 import { AdminAuditLog } from "@/models/AdminAuditLog";
+import { PaymentAttempt } from "@/models/PaymentAttempt";
 import { releaseStockForOrder } from "@/server/products/stock";
 import { computeOrderRefundSummary } from "@/server/payments/services/order-refund-summary.service";
 import { ProcessRefundService } from "@/server/payments/services/process-refund";
@@ -395,6 +396,18 @@ export async function requestCustomerCancellation(input: {
     }
 
     const stockResult = await releaseStockForOrder(updated);
+
+    // Close any gateway session the customer left open. Otherwise they could still pay it after the
+    // order was cancelled and its stock released. A late success on a closed attempt is not settled;
+    // it is flagged for manual review (see FinalizePaymentService).
+    try {
+      await PaymentAttempt.updateMany(
+        { orderNumber: updated.orderNumber, status: { $in: ["created", "initiating", "pending", "unknown"] } },
+        { $set: { status: "cancelled", reconciliationStatus: "resolved", customerActivity: "returned_cancelled" } }
+      );
+    } catch (attemptErr) {
+      console.warn("Could not close open payment attempts on customer self-cancel:", attemptErr);
+    }
 
     try {
       await AdminAuditLog.create({

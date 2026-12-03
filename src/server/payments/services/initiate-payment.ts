@@ -3,6 +3,7 @@ import { Product } from "@/models/Product";
 import type { InitiatePaymentInput, InitiatePaymentResult } from "../types";
 import { PaymentAttemptRepository } from "../repositories/payment-attempt.repository";
 import { PaymentEventRepository } from "../repositories/payment-event.repository";
+import { OrderPaymentRepository } from "../repositories/order-payment.repository";
 import { generateTranId } from "../utils/generate-tran-id";
 import { createSslcommerzSession } from "../providers/sslcommerz/create-session";
 import { maskSessionKey } from "../payment-idempotency";
@@ -39,7 +40,10 @@ export class InitiatePaymentService {
       );
     }
 
-    // Check inventory availability from Product collection before starting session
+    // Check inventory availability from Product collection before starting session.
+    // Stock already held for this order (reserved and not since released) does not need to be
+    // available again; released stock is re-reserved atomically below, so it must be in stock.
+    const holdsStock = Boolean(order.stockReservedAt) && !order.stockReleasedAt;
     const productIds = order.items.map((i) => i.productId);
     const dbProducts = await Product.find({ id: { $in: productIds } })
       .select("id name manage_stock stock_quantity")
@@ -48,7 +52,7 @@ export class InitiatePaymentService {
     for (const item of order.items) {
       const prod = dbProducts.find((p) => p.id === item.productId);
       if (prod && prod.manage_stock && typeof prod.stock_quantity === "number") {
-        if (prod.stock_quantity < item.quantity && !order.stockReservedAt) {
+        if (prod.stock_quantity < item.quantity && !holdsStock) {
           throw new PaymentError(
             `Item "${item.name}" does not have enough stock.`,
             "OUT_OF_STOCK",
@@ -79,6 +83,18 @@ export class InitiatePaymentService {
       throw new PaymentError(
         "This payment is under manual review. Please contact support before paying again.",
         "PAYMENT_UNDER_REVIEW",
+        409
+      );
+    }
+
+    // After a verified failure the order is "failed" with its stock released. Re-reserve the stock
+    // and reopen the order before any gateway session (new or reused) can be paid, so a successful
+    // retry settles as a normal confirmed order instead of "paid" + "failed" with oversold stock.
+    const reopened = await OrderPaymentRepository.reopenForPaymentRetry(order);
+    if (!reopened.ok) {
+      throw new PaymentError(
+        `Item "${reopened.itemName || "in your order"}" does not have enough stock.`,
+        "OUT_OF_STOCK",
         409
       );
     }

@@ -27,7 +27,8 @@ async function verifyToken(token: string): Promise<Record<string, unknown> | nul
     if (!valid) return null;
 
     // Check expiry
-    const payload = JSON.parse(atob(body));
+    // Token bodies are base64 of UTF-8 JSON (admin names may be non-Latin, e.g. Bengali).
+    const payload = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(body), (c) => c.charCodeAt(0))));
     if (payload.exp && Date.now() / 1000 > payload.exp) return null;
     if (payload.role !== "admin" && payload.role !== "superadmin") return null;
 

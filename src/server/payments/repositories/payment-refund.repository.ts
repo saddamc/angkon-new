@@ -57,7 +57,9 @@ export class PaymentRefundRepository {
       refundDate: data.refundDate ?? null,
       evidenceNote: data.evidenceNote ?? null,
       adminNote: data.adminNote ?? null,
-      idempotencyKey: data.idempotencyKey ?? null,
+      // Omit the field when there is no key: an explicit null still lands in the unique sparse
+      // index, so a second refund without a key would fail with E11000.
+      ...(data.idempotencyKey ? { idempotencyKey: data.idempotencyKey } : {}),
     });
   }
 

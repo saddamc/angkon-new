@@ -14,8 +14,8 @@ import {
 /**
  * POST /api/auth/set-password { password, currentPassword? }
  * - Account has a password → currentPassword is required (change password).
- * - Account has none (created at checkout) → allowed only after the email is
- *   verified, so a session from a mistyped checkout email can't claim it.
+ * - Account has none (created at checkout) → the password is saved but the email stays
+ *   unverified until the customer follows the emailed verification link.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -55,11 +55,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Setting a password never proves ownership of the email. Marking the account verified here
+    // would let anyone who typed a stranger's address at checkout claim it as "verified", defeating
+    // every verified-email ownership check. Only the emailed link/code may verify the address.
     user.password = hashPassword(body.password);
-    if (!user.emailVerified) {
-      user.emailVerified = true;
-      user.emailVerifiedAt = new Date();
-    }
     await user.save();
     return NextResponse.json({ ok: true, user: publicUser(user) });
   } catch (error) {

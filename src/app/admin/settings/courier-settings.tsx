@@ -108,6 +108,8 @@ export function CourierSettings() {
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
+  // True only after settings were actually loaded; guards Save from overwriting real config with defaults.
+  const [loaded, setLoaded] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -116,7 +118,10 @@ export function CourierSettings() {
       const res = await fetch("/api/admin/settings/courier", { cache: "no-store" });
       if (!res.ok) throw new Error("Failed to load courier settings");
       const data = await res.json();
-      if (data.settings) setSettings(data.settings);
+      if (data.settings) {
+        setSettings(data.settings);
+        setLoaded(true);
+      }
       if (Array.isArray(data.providers)) setProviders(data.providers);
       if (data.webhooks) setWebhooks(data.webhooks);
       if (data.diagnostics) setDiagnostics(data.diagnostics);
@@ -132,6 +137,10 @@ export function CourierSettings() {
   }, []);
 
   const save = async () => {
+    if (!loaded) {
+      setError("Courier settings did not load. Reload them before saving so defaults don't overwrite your configuration.");
+      return;
+    }
     setSaving(true);
     setError(null);
     setSavedNotice(false);
@@ -582,7 +591,7 @@ export function CourierSettings() {
         </div>
         <button
           type="button"
-          disabled={saving}
+          disabled={saving || !loaded}
           onClick={() => void save()}
           className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-5 py-2.5 text-[13px] font-bold text-white shadow-md shadow-purple-200 transition hover:bg-purple-700 disabled:opacity-50 cursor-pointer"
         >

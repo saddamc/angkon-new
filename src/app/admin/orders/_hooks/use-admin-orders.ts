@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useSearchParams } from "next/navigation";
 import type {
@@ -308,6 +308,9 @@ export function useAdminOrders() {
     [page, perPage, filterStatus, courierFilter, paymentFilter, shipmentFilter, dateFrom, dateTo, searchQuery, showTestOrders]
   );
 
+  // Monotonic request id so a slow, older response can never overwrite a newer one.
+  const loadSeq = useRef(0);
+
   const load = useCallback(
     async (
       status = filterStatus,
@@ -323,6 +326,7 @@ export function useAdminOrders() {
         perPage?: number;
       }
     ) => {
+      const seq = ++loadSeq.current;
       if (showSpinner) setLoading(true);
       try {
         const params = buildFilterQuery({
@@ -337,8 +341,10 @@ export function useAdminOrders() {
           perPage: extra?.perPage,
         });
         const res = await authFetch(`/api/admin/orders?${params.toString()}`);
+        if (seq !== loadSeq.current) return;
         if (res.ok) {
           const data = await res.json();
+          if (seq !== loadSeq.current) return;
           const list = Array.isArray(data) ? data : data.orders ?? [];
           cachedOrdersFiltered = list;
           cachedOrdersAll = list;
@@ -371,7 +377,7 @@ export function useAdminOrders() {
       } catch (err) {
         console.error("Failed to load orders:", err);
       } finally {
-        setLoading(false);
+        if (seq === loadSeq.current) setLoading(false);
       }
     },
     [authFetch, buildFilterQuery, courierFilter, filterStatus, page]
@@ -397,6 +403,8 @@ export function useAdminOrders() {
   // Debounced server-side search trigger when typing search query
   useEffect(() => {
     const timer = setTimeout(() => {
+      // The search loads page 1, so keep the pager in sync.
+      setPage(1);
       void load(filterStatus, false, courierFilter, 1, { search: searchQuery });
     }, 280);
     return () => clearTimeout(timer);

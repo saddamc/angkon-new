@@ -3,6 +3,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { MetaEventLog } from "@/models/MetaEventLog";
 import { getPixelSettings, DEFAULT_TENANT_ID } from "@/server/meta/pixel/pixel-settings";
 import { sendMetaCapiEvent, extractClientIp } from "@/server/meta/capi/meta-capi";
+import { clientIp, hashIp, rateLimitProgressive, createRateLimitResponse } from "@/server/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -28,8 +29,27 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Payload too large" }, { status: 413 });
     }
 
-    const body = await request.json().catch(() => null);
-    if (!body || typeof body !== "object") {
+    // Per-IP cap on this unauthenticated write endpoint (fails open: tracking must never break checkout).
+    const limit = await rateLimitProgressive(`pixel-events:ip:${hashIp(clientIp(request))}`, 120, 60).catch(
+      () => null
+    );
+    if (limit && !limit.allowed) {
+      return createRateLimitResponse(limit, "Too many events. Please slow down.");
+    }
+
+    // Content-Length can be absent/spoofed (chunked bodies), so enforce the cap on the real bytes.
+    const rawBody = await request.text().catch(() => "");
+    if (rawBody.length > 16384) {
+      return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untrusted JSON, validated field by field below
+    let body: Record<string, any> | null = null;
+    try {
+      body = rawBody ? JSON.parse(rawBody) : null;
+    } catch {
+      body = null;
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
     }
 

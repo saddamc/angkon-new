@@ -130,13 +130,21 @@ export class ProcessRefundService {
     }
 
     // Fast pre-check (fail early without creating anything).
+    // The per-attempt limit alone ignores offline/manual refunds (they carry no paymentId), so also
+    // respect the order-level balance: captured minus every completed or pending refund of any channel.
     const alreadyRefundedPre = await PaymentRefundRepository.getTotalRefundedForPayment(attempt._id, {
       includeInitiated: true,
     });
-    if (input.amount <= 0 || input.amount > expectedAmount - alreadyRefundedPre + 0.01) {
+    const orderSummaryPre = await computeOrderRefundSummary(attempt.orderNumber, attempt.orderId);
+    const refundableBalancePre = Math.min(
+      expectedAmount - alreadyRefundedPre,
+      orderSummaryPre.availableRefundableAmount
+    );
+    if (input.amount <= 0 || input.amount > refundableBalancePre + 0.01) {
       throw new PaymentError(
-        `Requested refund amount ৳${input.amount} exceeds available refundable balance of ৳${(
-          expectedAmount - alreadyRefundedPre
+        `Requested refund amount ৳${input.amount} exceeds available refundable balance of ৳${Math.max(
+          0,
+          refundableBalancePre
         ).toFixed(2)}.`,
         "REFUND_AMOUNT_EXCEEDED",
         400
@@ -166,7 +174,11 @@ export class ProcessRefundService {
     const alreadyRefunded = await PaymentRefundRepository.getTotalRefundedForPayment(attempt._id, {
       includeInitiated: true,
     });
-    if (alreadyRefunded > expectedAmount + 0.01) {
+    const orderSummaryPost = await computeOrderRefundSummary(attempt.orderNumber, attempt.orderId);
+    const orderOverRefunded =
+      orderSummaryPost.completedRefundAmount + orderSummaryPost.pendingRefundAmount >
+      orderSummaryPost.capturedAmount + 0.01;
+    if (alreadyRefunded > expectedAmount + 0.01 || orderOverRefunded) {
       await PaymentRefundRepository.updateStatus(refundDoc._id, "failed", {
         failureReason:
           "Concurrent refund request exceeded the available refundable balance — reservation released.",

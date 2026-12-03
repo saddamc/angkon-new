@@ -25,7 +25,6 @@ import {
 } from "@/server/products/stock";
 import { sendMetaCapiEvent, extractClientIp } from "@/server/meta/capi/meta-capi";
 import { dispatchOrderCreatedEmails } from "@/server/email/email-outbox.service";
-import REAL_PRODUCTS from "@/data/real-products.json";
 
 export type AccountStatus = "signed_in" | "created" | "existing" | "none";
 
@@ -57,8 +56,16 @@ export async function resolveOrderAccount(
     }
   }
 
-  const existing = await User.findOne({ email: normEmail });
-  if (existing) return { status: "existing", user: existing };
+  const existing = await User.findOne({ email: normEmail }).select("+password");
+  if (existing) {
+    // An unverified account that already has a password was registered by whoever typed
+    // that email, not necessarily its owner. Linking a guest checkout to it would hand the
+    // order (address, phone, history) to that person, so treat the order as a plain guest order.
+    if (!existing.emailVerified && existing.password) {
+      return { status: "none", user: null };
+    }
+    return { status: "existing", user: existing };
+  }
 
   try {
     const created = await User.create({
@@ -73,8 +80,9 @@ export async function resolveOrderAccount(
     });
     return { status: "created", user: created };
   } catch {
-    const raced = await User.findOne({ email: normEmail });
-    return raced ? { status: "existing", user: raced } : { status: "none", user: null };
+    const raced = await User.findOne({ email: normEmail }).select("+password");
+    if (!raced || (!raced.emailVerified && raced.password)) return { status: "none", user: null };
+    return { status: "existing", user: raced };
   }
 }
 
@@ -212,8 +220,6 @@ export async function processCustomerOrder({
 
   // Authoritative catalog resolution
   const allDbCatalog = await getAllDbProducts();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const fallbackCatalog = REAL_PRODUCTS as any[];
 
   const itemsData: ResolvedCustomerOrderItem[] = [];
   let subtotal = 0;
@@ -222,14 +228,22 @@ export async function processCustomerOrder({
     const pId = Number(rawItem.productId || 0);
     const rawSlug = String(rawItem.slug || "").trim().toLowerCase();
 
-    const matched =
-      allDbCatalog.find((p) => p.id === pId || (rawSlug && p.slug.toLowerCase() === rawSlug)) ||
-      fallbackCatalog.find((p) => p.id === pId || (rawSlug && p.slug.toLowerCase() === rawSlug));
+    // The database is authoritative. getAllDbProducts() already serves the static catalog as a whole
+    // when the database is unreachable; a per-item fallback would let a product that was deleted or
+    // repriced in the database still be bought at its old static price.
+    const matched = allDbCatalog.find((p) => p.id === pId || (rawSlug && p.slug.toLowerCase() === rawSlug));
 
     if (!matched) {
       return NextResponse.json(
         { error: `Item "${rawItem.name || pId}" is not available in our current catalog.` },
         { status: 400 }
+      );
+    }
+
+    if (matched.stock_status === "outofstock") {
+      return NextResponse.json(
+        { error: `"${matched.name}" is out of stock.`, code: "OUT_OF_STOCK" },
+        { status: 409 }
       );
     }
 

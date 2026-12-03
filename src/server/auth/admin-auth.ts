@@ -104,7 +104,8 @@ export async function verifyAdminToken(
       return { valid: false };
     }
 
-    const payload = JSON.parse(atob(body));
+    // Token bodies are base64 of UTF-8 JSON (admin names may be non-Latin, e.g. Bengali).
+    const payload = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(body), (c) => c.charCodeAt(0))));
     if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) {
       return { valid: false };
     }

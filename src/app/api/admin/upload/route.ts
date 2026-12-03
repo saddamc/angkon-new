@@ -318,10 +318,47 @@ export async function DELETE(request: NextRequest) {
     // Delete folder if requested
     let folderResult = null;
     if (folderToDelete) {
-      folderResult = await deleteCloudinaryFolder(folderToDelete).catch((err) => {
-        console.warn(`Failed to destroy Cloudinary folder ${folderToDelete}:`, err);
-        return null;
-      });
+      // Only folders inside ANGKON/ may be removed, never the roots, and never one that a product or
+      // category image still points to. (Matching is case-insensitive: Cloudinary folders are not.)
+      const folderSegments = folderToDelete
+        .trim()
+        .replace(/^\/+|\/+$/g, "")
+        .split("/")
+        .filter(Boolean);
+      const normalizedFolder = folderSegments.join("/");
+      const protectedRoots = ["ANGKON", "ANGKON/PRODUCTS", "ANGKON/CATEGORIES"];
+      if (
+        folderSegments.length < 2 ||
+        folderSegments[0].toUpperCase() !== "ANGKON" ||
+        folderSegments.some((segment) => segment === "." || segment === "..") ||
+        protectedRoots.includes(normalizedFolder.toUpperCase())
+      ) {
+        return NextResponse.json(
+          { error: "Refusing to delete this folder: only sub-folders of ANGKON/ can be removed." },
+          { status: 400 }
+        );
+      }
+
+      const folderPattern = new RegExp(
+        `${normalizedFolder.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&")}/`,
+        "i"
+      );
+      const folderInUse =
+        (ProductModel ? await ProductModel.exists({ "images.src": folderPattern }) : null) ||
+        (CategoryModel
+          ? await CategoryModel.exists({
+              $or: [{ "image.src": folderPattern }, { "meta_data.value": folderPattern }],
+            })
+          : null);
+
+      if (folderInUse) {
+        folderResult = { preserved: "folder_in_use" };
+      } else {
+        folderResult = await deleteCloudinaryFolder(normalizedFolder).catch((err) => {
+          console.warn(`Failed to destroy Cloudinary folder ${normalizedFolder}:`, err);
+          return null;
+        });
+      }
     }
 
     return NextResponse.json({

@@ -23,10 +23,23 @@ function timingSafeEqualStr(a: string, b: string): boolean {
   return nodeCrypto.timingSafeEqual(bufA, bufB);
 }
 
+/**
+ * Base64 of UTF-8 bytes. Plain btoa() throws on any character above Latin-1 (e.g. a Bengali
+ * display name), which made login fail with a 500. ASCII payloads encode exactly as before,
+ * so tokens issued earlier still verify.
+ */
+function base64Utf8(value: string): string {
+  return btoa(String.fromCharCode(...new TextEncoder().encode(value)));
+}
+
+function decodeBase64Utf8(value: string): string {
+  return new TextDecoder().decode(Uint8Array.from(atob(value), (c) => c.charCodeAt(0)));
+}
+
 // ── Minimal HMAC-SHA256 token (no external package needed) ──────────────────
 async function sign(payload: Record<string, unknown>, secret: string): Promise<string> {
-  const header = btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }));
-  const body = btoa(JSON.stringify(payload));
+  const header = base64Utf8(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const body = base64Utf8(JSON.stringify(payload));
   const data = `${header}.${body}`;
   const key = await crypto.subtle.importKey(
     "raw",
@@ -56,7 +69,7 @@ async function verify(token: string, secret: string): Promise<Record<string, unk
     const expectedSig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data));
     const expectedSigB64 = btoa(String.fromCharCode(...new Uint8Array(expectedSig)));
     if (!timingSafeEqualStr(sig, expectedSigB64)) return null;
-    const payload = JSON.parse(atob(body));
+    const payload = JSON.parse(decodeBase64Utf8(body));
     if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) return null;
     return payload;
   } catch {

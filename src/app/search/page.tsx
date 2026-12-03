@@ -4,11 +4,15 @@ import { ProductGrid } from "@/components/product/product-grid";
 export const dynamic = "force-dynamic";
 
 interface SearchPageProps {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string | string[] }>;
 }
 
+const MAX_QUERY_LENGTH = 100;
+
 export default async function SearchPage({ searchParams }: SearchPageProps) {
-  const { q } = await searchParams;
+  const { q: rawQ } = await searchParams;
+  // `?q=a&q=b` arrives as an array; take the first value and cap the length.
+  const q = (Array.isArray(rawQ) ? rawQ[0] : rawQ)?.trim().slice(0, MAX_QUERY_LENGTH) || undefined;
   const products = await getProducts({ search: q });
   const normalized = (q || "").toLowerCase();
 

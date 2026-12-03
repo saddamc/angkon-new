@@ -6,7 +6,9 @@ import type { PropsWithChildren } from "react";
 export function PageTransition({ children }: PropsWithChildren) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 16 }}
+      // Never start at opacity 0: server-rendered content must be visible before hydration
+      // (SEO, LCP, no-JS) — only a small slide-in is animated.
+      initial={{ opacity: 1, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: "easeOut" }}
       className="relative"

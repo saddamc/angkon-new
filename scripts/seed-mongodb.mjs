@@ -18,6 +18,26 @@ if (!mongoUri) {
   process.exit(1);
 }
 
+// Safety guard: this script upserts and OVERWRITES catalog documents in whatever database
+// .env points at, which can silently discard live admin edits. Require explicit opt-in.
+if (process.env.NODE_ENV === "production" && process.env.SEED_ALLOW_PRODUCTION !== "yes") {
+  console.error("❌ Refusing to seed with NODE_ENV=production (set SEED_ALLOW_PRODUCTION=yes to override).");
+  process.exit(1);
+}
+if (!process.argv.includes("--confirm") && process.env.SEED_CONFIRM !== "yes") {
+  const host = (() => {
+    try {
+      return new URL(mongoUri).host;
+    } catch {
+      return "(unparseable URI)";
+    }
+  })();
+  console.error(
+    `❌ This will overwrite catalog products/categories on ${host}.\n   Re-run with: npm run seed:mongo -- --confirm`
+  );
+  process.exit(1);
+}
+
 // Read JSON catalog files
 const rawProductsPath = path.join(rootDir, "src", "data", "real-products.json");
 const rawCategoriesPath = path.join(rootDir, "src", "data", "real-categories.json");

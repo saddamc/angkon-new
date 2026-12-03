@@ -50,10 +50,11 @@ export async function getDashboardData(): Promise<DashboardData> {
               ],
             },
           },
+          // Same exclusions as totalRevenue ("returned" included) so total - paid never goes negative/skewed.
           paidRevenue: {
             $sum: {
               $cond: [
-                { $in: ["$orderStatus", ["cancelled", "refunded", "failed"]] },
+                { $in: ["$orderStatus", ["cancelled", "returned", "refunded", "failed"]] },
                 0,
                 {
                   $cond: [

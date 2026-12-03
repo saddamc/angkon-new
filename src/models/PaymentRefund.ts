@@ -165,7 +165,7 @@ const PaymentRefundSchema = new Schema<IPaymentRefund>(
     refundDate: { type: Date, default: null },
     evidenceNote: { type: String, default: null },
     adminNote: { type: String, default: null },
-    idempotencyKey: { type: String, default: null, sparse: true },
+    idempotencyKey: { type: String, sparse: true },
     reconciliationRequired: { type: Boolean, default: false },
     reconcileError: { type: String, default: null },
   },

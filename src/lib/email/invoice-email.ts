@@ -78,8 +78,8 @@ export function getPaymentInvoiceEmailHtml(data: PaymentInvoiceEmailData): strin
     <tr>
       <td style="padding: 14px 10px; border-bottom: 1px solid #f0e6dd; vertical-align: middle; width: 56px;">
         ${
-          item.image
-            ? `<img src="${item.image}" alt="${item.name}" width="50" height="66" style="width: 50px; height: 66px; border-radius: 6px; object-fit: cover; object-position: top; display: block; border: 1px solid #E1B76F;" />`
+          /^https?:\/\//i.test(String(item.image ?? "").trim())
+            ? `<img src="${escapeHtml(String(item.image).trim())}" alt="${escapeHtml(item.name)}" width="50" height="66" style="width: 50px; height: 66px; border-radius: 6px; object-fit: cover; object-position: top; display: block; border: 1px solid #E1B76F;" />`
             : `<div style="width: 50px; height: 66px; background: #530911; border-radius: 6px; display: inline-block; border: 1px solid #E1B76F;"></div>`
         }
       </td>

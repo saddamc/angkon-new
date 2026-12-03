@@ -51,6 +51,24 @@ export class PaymentAttemptRepository {
     });
   }
 
+  /**
+   * Flags an attempt for manual review without touching its status. Used when a verified
+   * payment arrives but cannot be applied (order cancelled/failed, attempt already terminal),
+   * so an admin sees money that needs a refund or a manual decision.
+   */
+  public static async flagManualReview(
+    attemptId: string | Types.ObjectId,
+    note: string
+  ): Promise<void> {
+    const validId = this.normalizeObjectIdInput(attemptId);
+    if (!validId) return;
+    await connectToDatabase();
+    await PaymentAttempt.updateOne(
+      { _id: validId },
+      { $set: { reconciliationStatus: "manual_review", lastErrorCode: "REVIEW_REQUIRED", lastErrorMessage: note } }
+    );
+  }
+
   public static async findById(id: string | Types.ObjectId): Promise<IPaymentAttempt | null> {
     const validId = this.normalizeObjectIdInput(id);
     if (!validId) return null;
@@ -227,7 +245,9 @@ export class PaymentAttemptRepository {
         { nextCheckAt: { $lte: now } },
         { nextCheckAt: null, createdAt: { $lte: new Date(now.getTime() - 2 * 60 * 1000) } },
       ],
-      reconciliationStatus: { $ne: "resolved" },
+      // "manual_review" attempts are waiting for an admin. Re-selecting them every run would let
+      // an exhausted backlog fill the whole batch and starve fresh attempts.
+      reconciliationStatus: { $nin: ["resolved", "manual_review"] },
     };
 
     return await PaymentAttempt.find(

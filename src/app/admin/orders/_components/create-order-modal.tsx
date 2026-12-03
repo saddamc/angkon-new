@@ -276,7 +276,8 @@ export function CreateOrderModal({ open, busy, onClose, onCreate }: CreateOrderM
     return Math.min(subtotal, Math.round(n));
   }, [discountInput, subtotal]);
 
-  // Default delivery fee: Dhaka = ৳80, Outside Dhaka = ৳150
+  // Preview-only estimate; the server computes the real fee from store shipping settings
+  // unless the admin types an override (then that value is sent).
   const autoShippingFee = useMemo(() => {
     return city.trim().toLowerCase() === "dhaka" ? 80 : 150;
   }, [city]);
@@ -316,7 +317,8 @@ export function CreateOrderModal({ open, busy, onClose, onCreate }: CreateOrderM
         size: l.size.trim() || undefined,
       })),
       paymentMethod,
-      shippingFee: effectiveShippingFee,
+      // Only send an explicit override; otherwise the server prices delivery from store settings.
+      ...(shippingOverride.trim() !== "" ? { shippingFee: effectiveShippingFee } : {}),
       ...(discount > 0 ? { discount } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
     };
@@ -827,7 +829,7 @@ export function CreateOrderModal({ open, busy, onClose, onCreate }: CreateOrderM
                       {formatBdt(effectiveShippingFee)}
                       {shippingOverride.trim() === "" && (
                         <span className="ml-1 text-[9.5px] font-normal text-gray-400">
-                          ({city.trim().toLowerCase() === "dhaka" ? "Inside Dhaka" : "Outside Dhaka"})
+                          (estimate — final fee set by store settings)
                         </span>
                       )}
                     </dd>

@@ -2,7 +2,7 @@ import type { FinalizePaymentInput, FinalizePaymentResult } from "../types";
 import { PaymentAttemptRepository } from "../repositories/payment-attempt.repository";
 import { PaymentEventRepository } from "../repositories/payment-event.repository";
 import { OrderPaymentRepository } from "../repositories/order-payment.repository";
-import { isSuccessfulStatus } from "../payment-state-machine";
+import { isSuccessfulStatus, normalizePaymentStatus } from "../payment-state-machine";
 import { sendVerifiedPurchaseCapi } from "../capi";
 import { dispatchVerifiedPaidInvoiceEmails } from "@/server/email/email-outbox.service";
 
@@ -23,7 +23,37 @@ export class FinalizePaymentService {
     }
 
     const { decision, normalized, reason, details } = input.verification;
-    const isHighRisk = decision === "review_required" && normalized.riskLevel === "1";
+
+    // A "VALID" result whose tran_id belongs to a different order says nothing about THIS attempt.
+    // Anyone can replay a real val_id from their own order into someone else's callback/IPN, so
+    // never let it move this attempt (or its order) anywhere. Record it and stop.
+    if (decision === "review_required" && reason === "tran_id_mismatch") {
+      await PaymentEventRepository.recordEvent({
+        attemptId: attempt._id,
+        orderId: attempt.orderId,
+        orderNumber: attempt.orderNumber,
+        tranId: attempt.tranId,
+        eventType: "validation_failed",
+        source: input.source,
+        gatewayStatus: normalized.status,
+        metadata: { reason, details, ignored: true },
+        correlationId: input.correlationId,
+      });
+      return {
+        ok: false,
+        alreadySettled: false,
+        attemptStatus: attempt.status,
+        orderStatus: "unknown",
+        orderPaymentStatus: "unknown",
+        orderNumber: attempt.orderNumber,
+        requiresManualReview: false,
+        error: details || reason,
+      };
+    }
+
+    // Only an explicit gateway high-risk flag may settle an order as "on-hold". Amount, currency
+    // or other mismatches also arrive as "review_required" and must never settle anything.
+    const isHighRisk = decision === "review_required" && reason === "high_risk_flagged";
 
     // 1. Success case
     if (decision === "succeeded" || isHighRisk) {
@@ -66,6 +96,54 @@ export class FinalizePaymentService {
         note: details || reason || null,
       });
 
+      // The state machine refused the transition (attempt already failed/cancelled/expired/refunded).
+      if (!attemptUpdate.success) {
+        const currentStatus = normalizePaymentStatus(attempt.status);
+        const refundedAlready = currentStatus === "refunded" || currentStatus === "partially_refunded";
+
+        // A replayed success callback/IPN after a refund must not flip the order back to paid.
+        if (refundedAlready) {
+          const refundedOrder = await OrderPaymentRepository.findByOrderNumber(attempt.orderNumber);
+          return {
+            ok: true,
+            alreadySettled: true,
+            attemptStatus: attempt.status,
+            orderStatus: refundedOrder?.orderStatus || "unknown",
+            orderPaymentStatus: refundedOrder?.paymentStatus || "refunded",
+            orderNumber: attempt.orderNumber,
+            requiresManualReview: false,
+          };
+        }
+
+        // Money arrived on an attempt we had already closed (e.g. paid in an old gateway tab).
+        // Do not settle the order from here; flag it so an admin decides (accept or refund).
+        await PaymentAttemptRepository.flagManualReview(
+          attempt._id,
+          `Verified payment received on a ${currentStatus} attempt; needs manual review.`
+        );
+        await PaymentEventRepository.recordEvent({
+          attemptId: attempt._id,
+          orderId: attempt.orderId,
+          orderNumber: attempt.orderNumber,
+          tranId: attempt.tranId,
+          eventType: "payment_review_required",
+          source: input.source,
+          gatewayStatus: normalized.status,
+          metadata: { reason: "paid_on_terminal_attempt", attemptStatus: currentStatus, valId: normalized.valId, amount: normalized.amount },
+          correlationId: input.correlationId,
+        });
+        return {
+          ok: false,
+          alreadySettled: false,
+          attemptStatus: attempt.status,
+          orderStatus: "unknown",
+          orderPaymentStatus: "unknown",
+          orderNumber: attempt.orderNumber,
+          requiresManualReview: true,
+          error: "Payment received on a closed attempt; manual review required.",
+        };
+      }
+
       // Settle the order and finalize inventory exactly once.
       const orderSettlement = await OrderPaymentRepository.settleOrderPayment({
         orderId: attempt.orderId,
@@ -76,6 +154,36 @@ export class FinalizePaymentService {
         isHighRisk,
         actor: input.source,
       });
+
+      // The gateway took the money but the order was cancelled/failed (or its stock released) in
+      // the meantime. Keep the order as it is and flag the payment for an admin to refund or accept.
+      if (orderSettlement.orderClosed) {
+        await PaymentAttemptRepository.flagManualReview(
+          attempt._id,
+          `Verified payment received but order is ${orderSettlement.order?.orderStatus || "closed"}; refund or reopen needed.`
+        );
+        await PaymentEventRepository.recordEvent({
+          attemptId: attempt._id,
+          orderId: attempt.orderId,
+          orderNumber: attempt.orderNumber,
+          tranId: attempt.tranId,
+          eventType: "payment_review_required",
+          source: input.source,
+          gatewayStatus: normalized.status,
+          metadata: { reason: "paid_on_closed_order", orderStatus: orderSettlement.order?.orderStatus, valId: normalized.valId, amount: normalized.amount },
+          correlationId: input.correlationId,
+        });
+        return {
+          ok: false,
+          alreadySettled: false,
+          attemptStatus: attemptUpdate.attempt?.status || targetAttemptStatus,
+          orderStatus: orderSettlement.order?.orderStatus || "unknown",
+          orderPaymentStatus: orderSettlement.order?.paymentStatus || "unknown",
+          orderNumber: attempt.orderNumber,
+          requiresManualReview: true,
+          error: "Payment received for a closed order; manual review required.",
+        };
+      }
 
       await PaymentEventRepository.recordEvent({
         attemptId: attempt._id,

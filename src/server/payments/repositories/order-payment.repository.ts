@@ -1,7 +1,12 @@
 ﻿import { Types } from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Order, type IOrder } from "@/models/Order";
-import { commitStockForOrder, releaseStockForOrder } from "@/server/products/stock";
+import {
+  commitStockForOrder,
+  releaseStockForOrder,
+  reserveStockForOrder,
+  restoreReservedItems,
+} from "@/server/products/stock";
 
 export class OrderPaymentRepository {
   public static async findByOrderNumber(orderNumber: string): Promise<IOrder | null> {
@@ -21,14 +26,25 @@ export class OrderPaymentRepository {
     valId?: string | null;
     isHighRisk?: boolean;
     actor?: string;
-  }): Promise<{ settled: boolean; alreadySettled: boolean; order: IOrder | null }> {
+  }): Promise<{
+    settled: boolean;
+    alreadySettled: boolean;
+    /** True when a verified payment could not be applied because the order is closed. */
+    orderClosed?: boolean;
+    order: IOrder | null;
+  }> {
     await connectToDatabase();
     const now = new Date();
 
+    // A cancelled/failed/refunded order, or one whose stock was already given back, must not be
+    // flipped to "paid": the units may be resold and nothing would trigger a refund. Those
+    // payments are reported via `orderClosed` so the caller can flag them for manual review.
     const claimed = await Order.findOneAndUpdate(
       {
         _id: args.orderId,
         paymentStatus: { $ne: "paid" },
+        orderStatus: { $nin: ["cancelled", "failed", "refunded"] },
+        $or: [{ stockReleasedAt: null }, { stockReleasedAt: { $exists: false } }],
       },
       {
         $set: {
@@ -77,11 +93,75 @@ export class OrderPaymentRepository {
     }
 
     const currentOrder = await Order.findById(args.orderId);
+    const alreadySettled = currentOrder?.paymentStatus === "paid";
     return {
       settled: false,
-      alreadySettled: currentOrder?.paymentStatus === "paid",
+      alreadySettled,
+      orderClosed: Boolean(currentOrder) && !alreadySettled,
       order: currentOrder,
     };
+  }
+
+  /**
+   * Prepares a failed online order for a payment retry.
+   *
+   * A verified failure sets the order to "failed" and returns its stock to inventory. If the
+   * customer then pays on a new attempt, settlement only moves "pending"/"on-hold" orders and
+   * cannot commit released stock, which left a paid order marked "failed" with its units
+   * sellable again. Before a new gateway session opens, take the stock back and reopen the order.
+   *
+   * No-op for orders that are neither failed nor holding released stock.
+   */
+  public static async reopenForPaymentRetry(
+    order: Pick<IOrder, "_id" | "items" | "orderStatus" | "stockReleasedAt">
+  ): Promise<{ ok: true } | { ok: false; itemName?: string }> {
+    const stockWasReleased = Boolean(order.stockReleasedAt);
+    if (order.orderStatus !== "failed" && !stockWasReleased) return { ok: true };
+
+    await connectToDatabase();
+
+    let reserved: Awaited<ReturnType<typeof reserveStockForOrder>> | null = null;
+    if (stockWasReleased) {
+      reserved = await reserveStockForOrder(order.items || []);
+      if (!reserved.ok) return { ok: false, itemName: reserved.item?.name };
+    }
+
+    const now = new Date();
+    const reopened = await Order.updateOne(
+      {
+        _id: order._id,
+        paymentStatus: { $ne: "paid" },
+        orderStatus: { $in: ["failed", "pending", "on-hold"] },
+        ...(stockWasReleased ? { stockReleasedAt: { $ne: null } } : {}),
+      },
+      {
+        $set: {
+          orderStatus: "pending",
+          paymentStatus: "pending",
+          failedAt: null,
+          ...(stockWasReleased
+            ? { stockReservedAt: now, stockReleasedAt: null, stockCommittedAt: null }
+            : {}),
+        },
+        $push: {
+          statusHistory: {
+            status: "pending",
+            previousStatus: order.orderStatus,
+            actor: "customer",
+            note: "Payment retry started: order reopened and stock re-reserved",
+            source: "payment_gateway",
+            at: now,
+          },
+        },
+      }
+    );
+
+    // A concurrent retry already reopened the order: give back the stock we just took.
+    if (!reopened.modifiedCount && reserved && reserved.ok) {
+      await restoreReservedItems(reserved.reserved);
+    }
+
+    return { ok: true };
   }
 
   /**

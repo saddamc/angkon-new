@@ -41,6 +41,17 @@ function escapeHtml(value: unknown): string {
     .replace(/'/g, "&#39;");
 }
 
+/** Only plain http(s) image URLs are allowed in an <img src>; anything else is dropped. */
+function safeImageSrc(value: unknown): string {
+  const url = String(value ?? "").trim();
+  return /^https?:\/\//i.test(url) ? escapeHtml(url) : "";
+}
+
+/** A tel: href may only contain digits and a leading plus. */
+function safeTel(value: unknown): string {
+  return String(value ?? "").replace(/[^\d+]/g, "");
+}
+
 function formatPrice(amount: number): string {
   return `৳${Number(amount || 0).toLocaleString("en-BD")}`;
 }
@@ -60,8 +71,8 @@ export function getCustomerOrderEmailHtml(order: EmailOrderData): string {
     <tr>
       <td style="padding: 14px 12px; border-bottom: 1px solid #f0e6dd; vertical-align: middle; width: 64px;">
         ${
-          item.image
-            ? `<img src="${item.image}" alt="${item.name}" width="54" height="72" style="width: 54px; height: 72px; max-width: 54px; max-height: 72px; border-radius: 4px; object-fit: cover; object-position: top; display: block; border: 1px solid #e8dfd6;" />`
+          safeImageSrc(item.image)
+            ? `<img src="${safeImageSrc(item.image)}" alt="${escapeHtml(item.name)}" width="54" height="72" style="width: 54px; height: 72px; max-width: 54px; max-height: 72px; border-radius: 4px; object-fit: cover; object-position: top; display: block; border: 1px solid #e8dfd6;" />`
             : `<div style="width: 54px; height: 72px; background: #530911; border-radius: 4px; display: inline-block; border: 1px solid #e8dfd6;"></div>`
         }
       </td>
@@ -136,7 +147,7 @@ export function getCustomerOrderEmailHtml(order: EmailOrderData): string {
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #fbf9f6; border-radius: 8px; border: 1px solid #ede4db; padding: 16px 20px;">
                 <tr>
                   <td style="padding: 6px 0; font-size: 13px; color: #736b63;">Order Reference:</td>
-                  <td style="padding: 6px 0; font-size: 13px; font-weight: 700; color: #530911; text-align: right;">${order.orderNumber}</td>
+                  <td style="padding: 6px 0; font-size: 13px; font-weight: 700; color: #530911; text-align: right;">${escapeHtml(order.orderNumber)}</td>
                 </tr>
                 <tr>
                   <td style="padding: 6px 0; font-size: 13px; color: #736b63;">Payment Mode:</td>
@@ -263,17 +274,17 @@ export function getAdminOrderEmailHtml(order: EmailOrderData): string {
         <table role="presentation" cellspacing="0" cellpadding="0" style="border: 0;">
           <tr>
             ${
-              item.image
-                ? `<td style="padding-right: 10px; vertical-align: middle;"><img src="${item.image}" alt="${item.name}" width="42" height="56" style="width: 42px; height: 56px; max-width: 42px; max-height: 56px; border-radius: 4px; object-fit: cover; object-position: top; display: block; border: 1px solid #ddd;" /></td>`
+              safeImageSrc(item.image)
+                ? `<td style="padding-right: 10px; vertical-align: middle;"><img src="${safeImageSrc(item.image)}" alt="${escapeHtml(item.name)}" width="42" height="56" style="width: 42px; height: 56px; max-width: 42px; max-height: 56px; border-radius: 4px; object-fit: cover; object-position: top; display: block; border: 1px solid #ddd;" /></td>`
                 : ""
             }
             <td style="vertical-align: middle;">
-              <span style="font-weight: 600; font-size: 13px; color: #222;">${item.name}</span>
+              <span style="font-weight: 600; font-size: 13px; color: #222;">${escapeHtml(item.name)}</span>
             </td>
           </tr>
         </table>
       </td>
-      <td style="padding: 10px; border-bottom: 1px solid #ddd; text-align: center; vertical-align: middle;">${item.size || "Standard"}</td>
+      <td style="padding: 10px; border-bottom: 1px solid #ddd; text-align: center; vertical-align: middle;">${escapeHtml(item.size || "Standard")}</td>
       <td style="padding: 10px; border-bottom: 1px solid #ddd; text-align: center; font-weight: 700; vertical-align: middle;">${item.quantity}</td>
       <td style="padding: 10px; border-bottom: 1px solid #ddd; text-align: right; vertical-align: middle;">${formatPrice(item.price * item.quantity)}</td>
     </tr>
@@ -292,8 +303,8 @@ export function getAdminOrderEmailHtml(order: EmailOrderData): string {
   <div style="max-width: 600px; margin: 0 auto; background: #fff; border-radius: 8px; border: 1px solid #e1e4e8; overflow: hidden;">
     
     <div style="background: #530911; color: #E1B76F; padding: 20px 24px;">
-      <h2 style="margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 1px;">🚨 NEW ORDER RECEIVED: #${order.orderNumber}</h2>
-      <p style="margin: 4px 0 0; font-size: 13px; color: #fff; opacity: 0.9;">Total: ${formatPrice(order.total)} | Mode: ${order.paymentMethod.toUpperCase()}</p>
+      <h2 style="margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 1px;">🚨 NEW ORDER RECEIVED: #${escapeHtml(order.orderNumber)}</h2>
+      <p style="margin: 4px 0 0; font-size: 13px; color: #fff; opacity: 0.9;">Total: ${formatPrice(order.total)} | Mode: ${escapeHtml(order.paymentMethod.toUpperCase())}</p>
     </div>
 
     <div style="padding: 24px;">
@@ -301,14 +312,14 @@ export function getAdminOrderEmailHtml(order: EmailOrderData): string {
       <!-- Customer Card -->
       <div style="background: #fbfbfc; border: 1px solid #e8ebef; border-radius: 6px; padding: 16px; margin-bottom: 20px;">
         <h4 style="margin: 0 0 10px; color: #530911; font-size: 14px; text-transform: uppercase;">Customer Details</h4>
-        <p style="margin: 0 0 4px; font-size: 14px;"><strong>Name:</strong> ${order.customer.fullName}</p>
-        <p style="margin: 0 0 4px; font-size: 14px;"><strong>Phone:</strong> <a href="tel:${order.customer.phone}" style="color: #530911; font-weight: 700;">${order.customer.phone}</a></p>
-        <p style="margin: 0 0 4px; font-size: 14px;"><strong>Email:</strong> ${order.customer.email || "Not provided"}</p>
-        <p style="margin: 0 0 4px; font-size: 14px;"><strong>District:</strong> ${order.customer.district}</p>
-        <p style="margin: 0; font-size: 14px;"><strong>Address:</strong> ${order.customer.address} ${order.customer.postalCode ? `(${order.customer.postalCode})` : ""}</p>
+        <p style="margin: 0 0 4px; font-size: 14px;"><strong>Name:</strong> ${escapeHtml(order.customer.fullName)}</p>
+        <p style="margin: 0 0 4px; font-size: 14px;"><strong>Phone:</strong> <a href="tel:${safeTel(order.customer.phone)}" style="color: #530911; font-weight: 700;">${escapeHtml(order.customer.phone)}</a></p>
+        <p style="margin: 0 0 4px; font-size: 14px;"><strong>Email:</strong> ${escapeHtml(order.customer.email || "Not provided")}</p>
+        <p style="margin: 0 0 4px; font-size: 14px;"><strong>District:</strong> ${escapeHtml(order.customer.district)}</p>
+        <p style="margin: 0; font-size: 14px;"><strong>Address:</strong> ${escapeHtml(order.customer.address)} ${order.customer.postalCode ? `(${escapeHtml(order.customer.postalCode)})` : ""}</p>
         ${
           order.notes
-            ? `<p style="margin: 8px 0 0; padding-top: 8px; border-top: 1px dashed #ccc; font-size: 13px; color: #b45309;"><strong>Note:</strong> ${order.notes}</p>`
+            ? `<p style="margin: 8px 0 0; padding-top: 8px; border-top: 1px dashed #ccc; font-size: 13px; color: #b45309;"><strong>Note:</strong> ${escapeHtml(order.notes)}</p>`
             : ""
         }
       </div>

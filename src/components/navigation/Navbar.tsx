@@ -158,9 +158,9 @@ export function Navbar({ categoryTree: _categoryTree }: NavbarProps) {
 
   const navLinks = [
     { label: "Home", href: "/", isExact: true },
+    { label: "Men", href: "/product-category/men", isExact: false },
     { label: "Women", href: "/product-category/women", isExact: false },
     { label: "Ethnic Wear", href: "/product-category/ethnic-wear", isExact: false },
-    { label: "Men", href: "/product-category/men", isExact: false },
     { label: "On Sale", href: "/sale", isExact: false },
     { label: "About Us", href: "/about", isExact: false },
   ];

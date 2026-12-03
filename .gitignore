@@ -39,6 +39,7 @@ lerna-debug.log*
 .env.old
 !.env.example
 !.env.production.example
+!.env.test.example
 
 # IDE & editor configuration
 /.vscode/

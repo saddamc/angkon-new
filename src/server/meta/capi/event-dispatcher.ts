@@ -7,6 +7,7 @@ import type { MetaCapiEventPayload, MetaCapiResponse } from "./types";
 import { MAX_RETRY_ATTEMPTS } from "./types";
 import { buildMetaUserData } from "./event-builder";
 import { calculateBackoffMs, queueMetaEventInLedger } from "./queue";
+import { resolveSiteUrlFromEnv, getServerConfig } from "@/server/env/config";
 
 const GRAPH_API_VERSION = "v22.0";
 
@@ -35,11 +36,7 @@ export async function executeMetaGraphApiPost(
     event_name: event.eventName,
     event_time: eventTime,
     event_id: event.eventId,
-    event_source_url:
-      event.eventSourceUrl ||
-      process.env.NEXT_PUBLIC_SITE_URL ||
-      process.env.SITE_URL ||
-      "https://www.angkon.net",
+    event_source_url: event.eventSourceUrl || resolveSiteUrlFromEnv(),
     action_source: event.actionSource || "website",
     user_data: buildMetaUserData(event.userData),
   };
@@ -102,7 +99,7 @@ export async function executeMetaGraphApiPost(
   }
 
   // Development & Preview: Suppress live events from production dataset unless test_event_code is provided
-  if (appEnv !== "production" && !testCode && process.env.ENABLE_PRODUCTION_META_EVENTS !== "true") {
+  if (appEnv !== "production" && !testCode && !getServerConfig().meta.enableProductionEvents) {
     return {
       ok: true,
       status: 200,

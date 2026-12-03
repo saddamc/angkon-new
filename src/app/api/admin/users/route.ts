@@ -1,12 +1,41 @@
-﻿import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+﻿import { NextResponse } from "next/server";
+import { z } from "zod";
 import { User } from "@/models/User";
 import { AdminAuditLog } from "@/models/AdminAuditLog";
-import { requireAdminSessionCore } from "@/server/auth/admin-auth";
 import { EMAIL_REGEX, hashPassword, normalizeEmail } from "@/server/auth/auth";
+import { withAdminRoute, parseJsonBody, Errors } from "@/server/http";
 import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
 
 const PHONE_REGEX = /^[0-9+\-\s()]{6,20}$/;
+
+const createAdminUserSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Name must be between 2 and 80 characters.")
+    .max(80, "Name must be between 2 and 80 characters."),
+  email: z
+    .string()
+    .transform((v) => normalizeEmail(v))
+    .refine((v) => EMAIL_REGEX.test(v), "Enter a valid email address."),
+  phone: z
+    .string()
+    .trim()
+    .optional()
+    .default("")
+    .refine((v) => !v || PHONE_REGEX.test(v), "Enter a valid phone number."),
+  password: z
+    .string()
+    .min(8, "Password must be between 8 and 128 characters.")
+    .max(128, "Password must be between 8 and 128 characters."),
+  role: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .optional()
+    .default("admin")
+    .refine((v) => v === "admin" || v === "superadmin", "Role must be admin or superadmin."),
+});
 
 interface AdminUserRow {
   id: string;
@@ -44,21 +73,9 @@ function toRow(user: {
   };
 }
 
-// GET /api/admin/users — list administrators (readable by any admin).
-export async function GET(request: NextRequest) {
-  const auth = await requireAdminSessionCore(request);
-  if (!auth.authorized) {
-    return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (auth.role !== "superadmin") {
-    return NextResponse.json(
-      { error: "Only a super administrator can view user access." },
-      { status: 403 }
-    );
-  }
-
-  try {
-    await connectToDatabase();
+// GET /api/admin/users — list administrators (super admin only).
+export const GET = withAdminRoute(
+  async (_request, auth) => {
     const users = await User.find({ role: { $in: ["admin", "superadmin"] } })
       .select("-password")
       .sort({ role: -1, createdAt: 1 })
@@ -66,85 +83,31 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(
       {
-        me: { role: auth.role || "admin", identifier: auth.user || "" },
+        me: { role: auth.role, identifier: auth.user },
         users: users.map(toRow),
       },
       { headers: { "Cache-Control": "no-store" } }
     );
-  } catch (err) {
-    console.error("Admin users list error:", err);
-    return NextResponse.json({ error: "Could not load administrators." }, { status: 503 });
-  }
-}
+  },
+  { superAdminOnly: true }
+);
 
 // POST /api/admin/users — create an administrator (super admin only).
-export async function POST(request: NextRequest) {
-  const auth = await requireAdminSessionCore(request);
-  if (!auth.authorized) {
-    return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (auth.role !== "superadmin") {
-    return NextResponse.json(
-      { error: "Only a super administrator can create administrator accounts." },
-      { status: 403 }
-    );
-  }
-
-  const ip = clientIp(request);
-  const limit = await rateLimit(`admin-user-create:ip:${hashIp(ip)}`, 20, 60 * 60, {
-    failClosed: true,
-  });
-  if (!limit.allowed) {
-    return createRateLimitResponse(limit, "Too many administrator accounts created. Please wait.");
-  }
-
-  try {
-    const body = (await request.json().catch(() => null)) as {
-      name?: string;
-      email?: string;
-      phone?: string;
-      password?: string;
-      role?: string;
-    } | null;
-    if (!body) {
-      return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+export const POST = withAdminRoute(
+  async (request, auth) => {
+    const ip = clientIp(request);
+    const limit = await rateLimit(`admin-user-create:ip:${hashIp(ip)}`, 20, 60 * 60, {
+      failClosed: true,
+    });
+    if (!limit.allowed) {
+      return createRateLimitResponse(limit, "Too many administrator accounts created. Please wait.");
     }
 
-    const name = String(body.name || "").trim();
-    const email = normalizeEmail(String(body.email || ""));
-    const phone = String(body.phone || "").trim();
-    const password = String(body.password || "");
-    const role = String(body.role || "admin").toLowerCase();
+    const { name, email, phone, password, role } = await parseJsonBody(request, createAdminUserSchema);
 
-    if (name.length < 2 || name.length > 80) {
-      return NextResponse.json(
-        { error: "Name must be between 2 and 80 characters." },
-        { status: 400 }
-      );
-    }
-    if (!EMAIL_REGEX.test(email)) {
-      return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
-    }
-    if (phone && !PHONE_REGEX.test(phone)) {
-      return NextResponse.json({ error: "Enter a valid phone number." }, { status: 400 });
-    }
-    if (password.length < 8 || password.length > 128) {
-      return NextResponse.json(
-        { error: "Password must be between 8 and 128 characters." },
-        { status: 400 }
-      );
-    }
-    if (role !== "admin" && role !== "superadmin") {
-      return NextResponse.json({ error: "Role must be admin or superadmin." }, { status: 400 });
-    }
-
-    await connectToDatabase();
     const existing = await User.findOne({ email }).select("_id").lean();
     if (existing) {
-      return NextResponse.json(
-        { error: "An account with that email already exists." },
-        { status: 409 }
-      );
+      throw Errors.conflict("An account with that email already exists.");
     }
 
     const created = await User.create({
@@ -159,31 +122,22 @@ export async function POST(request: NextRequest) {
       source: "admin",
     });
 
-    try {
-      await AdminAuditLog.create({
-        tenantId: auth.tenantId,
-        actor: auth.user || "admin",
-        action: "admin.user.create",
-        targetType: "admin",
-        targetId: email,
-        before: null,
-        after: { name, email, role },
-        ip,
-        userAgent: request.headers.get("user-agent") || "",
-      });
-    } catch (auditErr) {
-      console.warn("Admin audit log write failed:", auditErr);
-    }
+    await AdminAuditLog.create({
+      tenantId: auth.tenantId,
+      actor: auth.user,
+      action: "admin.user.create",
+      targetType: "admin",
+      targetId: email,
+      before: null,
+      after: { name, email, role },
+      ip,
+      userAgent: request.headers.get("user-agent") || "",
+    }).catch((auditErr) => console.warn("Admin audit log write failed:", auditErr));
 
     return NextResponse.json(
       { ok: true, user: toRow(created) },
       { status: 201, headers: { "Cache-Control": "no-store" } }
     );
-  } catch (err) {
-    console.error("Admin user create error:", err);
-    return NextResponse.json(
-      { error: "Could not create the administrator account." },
-      { status: 500 }
-    );
-  }
-}
+  },
+  { superAdminOnly: true }
+);

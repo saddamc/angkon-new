@@ -4,6 +4,7 @@ import {
   validateDatabaseConnection,
   getAppEnvironment,
 } from "../server/env/app-environment";
+import { getServerConfig } from "../server/env/config";
 import { isSrvResolutionError } from "./mongodb-dns";
 import {
   getSslcommerzCredentials,
@@ -11,7 +12,8 @@ import {
 } from "../server/payments/config/sslcommerz";
 import { getCourierModeConfig } from "../server/courier/core/courier-mode";
 
-const MONGODB_URI = process.env.MONGODB_URI || process.env.MONGODB_URL || process.env.DATABASE_URL;
+const { mongo: initialMongoConfig } = getServerConfig();
+const MONGODB_URI = initialMongoConfig.uri;
 
 if (!MONGODB_URI) {
   console.warn("MONGODB_URI, MONGODB_URL, or DATABASE_URL is not defined in environment variables.");
@@ -24,10 +26,7 @@ if (!MONGODB_URI) {
  * back to a public resolver. Set MONGODB_DNS_SERVERS=8.8.8.8,1.1.1.1 when that
  * happens. Leave it unset on Vercel unless a specific resolver is required.
  */
-const DNS_OVERRIDE = process.env.MONGODB_DNS_SERVERS?.trim();
-const DNS_OVERRIDE_SERVERS = DNS_OVERRIDE
-  ? DNS_OVERRIDE.split(/[,;]/).map((server) => server.trim()).filter(Boolean)
-  : [];
+const DNS_OVERRIDE_SERVERS = initialMongoConfig.dnsServers;
 const SYSTEM_DNS_SERVERS = dns.getServers();
 if (DNS_OVERRIDE_SERVERS.length > 0) {
   try {
@@ -111,14 +110,15 @@ async function connectMongoose(uri: string, opts: mongoose.ConnectOptions) {
       throw error;
     }
 
-    const fallbackServers = DNS_OVERRIDE
+    const hasDnsOverride = DNS_OVERRIDE_SERVERS.length > 0;
+    const fallbackServers = hasDnsOverride
       ? SYSTEM_DNS_SERVERS.length > 0
         ? SYSTEM_DNS_SERVERS
         : ["1.1.1.1", "8.8.8.8"]
       : ["8.8.8.8", "1.1.1.1"];
 
     console.warn(
-      DNS_OVERRIDE
+      hasDnsOverride
         ? "[MongoDB] SRV resolution failed with configured DNS; retrying with the system resolver."
         : "[MongoDB] SRV resolution failed with system DNS; retrying with public DNS resolvers."
     );
@@ -163,6 +163,32 @@ const DEFAULT_MAX_IDLE_TIME_MS = 30000;
 const DEFAULT_WAIT_QUEUE_TIMEOUT_MS = 5000;
 const DEFAULT_SERVER_SELECTION_TIMEOUT_MS = 10000;
 const DEFAULT_CONNECT_TIMEOUT_MS = 10000;
+
+function buildMongoPoolOptions() {
+  const { mongo } = getServerConfig({
+    ...process.env,
+    MONGODB_MAX_POOL_SIZE: process.env.MONGODB_MAX_POOL_SIZE || String(DEFAULT_MAX_POOL_SIZE),
+    MONGODB_MIN_POOL_SIZE: process.env.MONGODB_MIN_POOL_SIZE || String(DEFAULT_MIN_POOL_SIZE),
+    MONGODB_MAX_CONNECTING: process.env.MONGODB_MAX_CONNECTING || String(DEFAULT_MAX_CONNECTING),
+    MONGODB_MAX_IDLE_TIME_MS: process.env.MONGODB_MAX_IDLE_TIME_MS || String(DEFAULT_MAX_IDLE_TIME_MS),
+    MONGODB_WAIT_QUEUE_TIMEOUT_MS:
+      process.env.MONGODB_WAIT_QUEUE_TIMEOUT_MS || String(DEFAULT_WAIT_QUEUE_TIMEOUT_MS),
+    MONGODB_SERVER_SELECTION_TIMEOUT_MS:
+      process.env.MONGODB_SERVER_SELECTION_TIMEOUT_MS || String(DEFAULT_SERVER_SELECTION_TIMEOUT_MS),
+    MONGODB_CONNECT_TIMEOUT_MS:
+      process.env.MONGODB_CONNECT_TIMEOUT_MS || String(DEFAULT_CONNECT_TIMEOUT_MS),
+  });
+  return {
+    maxPoolSize: mongo.maxPoolSize,
+    minPoolSize: mongo.minPoolSize,
+    maxConnecting: mongo.maxConnecting,
+    maxIdleTimeMS: mongo.maxIdleTimeMS,
+    waitQueueTimeoutMS: mongo.waitQueueTimeoutMS,
+    serverSelectionTimeoutMS: mongo.serverSelectionTimeoutMS,
+    connectTimeoutMS: mongo.connectTimeoutMS,
+    autoIndex: mongo.autoIndex,
+  };
+}
 
 function attachTelemetryListeners(m: typeof mongoose) {
   if (cached.listenersAttached) return;
@@ -216,7 +242,7 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
   // One concise line: either the isolation notice or the active database.
   if (isolation.productionWarning) {
     console.warn(isolation.productionWarning);
-  } else if (process.env.NODE_ENV !== "test") {
+  } else if (getServerConfig().env.nodeEnv !== "test") {
     console.info(`[db] ${isolation.environment} → '${actualDb}'`);
   }
 
@@ -243,27 +269,9 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
   }
 
   // 4. Controlled connection pool settings optimized for Vercel Serverless & Atlas Free (M0)
-  const maxPoolSize = Number(process.env.MONGODB_MAX_POOL_SIZE || DEFAULT_MAX_POOL_SIZE);
-  const minPoolSize = Number(process.env.MONGODB_MIN_POOL_SIZE || DEFAULT_MIN_POOL_SIZE);
-  const maxConnecting = Number(process.env.MONGODB_MAX_CONNECTING || DEFAULT_MAX_CONNECTING);
-  const maxIdleTimeMS = Number(process.env.MONGODB_MAX_IDLE_TIME_MS || DEFAULT_MAX_IDLE_TIME_MS);
-  const waitQueueTimeoutMS = Number(process.env.MONGODB_WAIT_QUEUE_TIMEOUT_MS || DEFAULT_WAIT_QUEUE_TIMEOUT_MS);
-  const serverSelectionTimeoutMS = Number(
-    process.env.MONGODB_SERVER_SELECTION_TIMEOUT_MS || DEFAULT_SERVER_SELECTION_TIMEOUT_MS
-  );
-  const connectTimeoutMS = Number(process.env.MONGODB_CONNECT_TIMEOUT_MS || DEFAULT_CONNECT_TIMEOUT_MS);
-  const autoIndex = process.env.NODE_ENV !== "production";
-
   const opts: mongoose.ConnectOptions = {
     bufferCommands: false,
-    autoIndex,
-    maxPoolSize,
-    minPoolSize,
-    maxConnecting,
-    maxIdleTimeMS,
-    waitQueueTimeoutMS,
-    serverSelectionTimeoutMS,
-    connectTimeoutMS,
+    ...buildMongoPoolOptions(),
   };
 
   cached.promise = connectMongoose(uri, opts).then((m) => {
@@ -378,13 +386,14 @@ export function getDatabaseDiagnostics() {
     // Graceful fallback
   }
 
+  const runtimeEnv = getServerConfig().env;
   return {
     runtime: {
       nodeVersion: process.version,
-      runtime: process.env.NEXT_RUNTIME || "nodejs",
-      vercelEnv: process.env.VERCEL_ENV || getAppEnvironment(),
-      vercelRegion: process.env.VERCEL_REGION || "local",
-      isVercel: Boolean(process.env.VERCEL),
+      runtime: runtimeEnv.nextRuntime,
+      vercelEnv: runtimeEnv.vercelEnv,
+      vercelRegion: runtimeEnv.vercelRegion,
+      isVercel: runtimeEnv.isVercel,
       uptimeSeconds: Math.floor(process.uptime()),
       pid: process.pid,
     },
@@ -407,16 +416,7 @@ export function getDatabaseDiagnostics() {
       hasActivePromise: Boolean(cached.promise),
     },
     poolConfig: {
-      maxPoolSize: Number(process.env.MONGODB_MAX_POOL_SIZE || DEFAULT_MAX_POOL_SIZE),
-      minPoolSize: Number(process.env.MONGODB_MIN_POOL_SIZE || DEFAULT_MIN_POOL_SIZE),
-      maxConnecting: Number(process.env.MONGODB_MAX_CONNECTING || DEFAULT_MAX_CONNECTING),
-      maxIdleTimeMS: Number(process.env.MONGODB_MAX_IDLE_TIME_MS || DEFAULT_MAX_IDLE_TIME_MS),
-      waitQueueTimeoutMS: Number(process.env.MONGODB_WAIT_QUEUE_TIMEOUT_MS || DEFAULT_WAIT_QUEUE_TIMEOUT_MS),
-      serverSelectionTimeoutMS: Number(
-        process.env.MONGODB_SERVER_SELECTION_TIMEOUT_MS || DEFAULT_SERVER_SELECTION_TIMEOUT_MS
-      ),
-      connectTimeoutMS: Number(process.env.MONGODB_CONNECT_TIMEOUT_MS || DEFAULT_CONNECT_TIMEOUT_MS),
-      autoIndex: process.env.NODE_ENV !== "production",
+      ...buildMongoPoolOptions(),
       bufferCommands: false,
     },
     metrics: { ...cached.telemetry },

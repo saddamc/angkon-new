@@ -1,12 +1,14 @@
 import { v2 as cloudinary, UploadApiResponse, UploadApiErrorResponse } from "cloudinary";
 import { getAppEnvironment } from "@/server/env/app-environment";
+import { getServerConfig } from "@/server/env/config";
 import { isCloudinaryUrl } from "./cloudinary-delivery";
 
-// Initialize Cloudinary with environment variables
+// Initialize Cloudinary with centralized server config
+const initialCloudinary = getServerConfig().cloudinary;
 cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
+  cloud_name: initialCloudinary.cloudName,
+  api_key: initialCloudinary.apiKey,
+  api_secret: initialCloudinary.apiSecret,
   secure: true,
 });
 
@@ -230,7 +232,7 @@ export function extractPublicIdFromUrl(urlOrId: string): string {
   if (!urlOrId) return "";
   try {
     const isUrl = /^https?:\/\//i.test(urlOrId);
-    if (isUrl && !isCloudinaryUrl(urlOrId, process.env.NEXT_PUBLIC_CLOUDINARY_DELIVERY_DOMAIN)) {
+    if (isUrl && !isCloudinaryUrl(urlOrId, getServerConfig().cloudinary.deliveryDomain)) {
       // Never interpret an arbitrary remote URL as a Cloudinary public_id.
       return "";
     }
@@ -311,7 +313,7 @@ export async function deleteFromCloudinary(
   const isMockedNonProd =
     appEnv === "test" ||
     (appEnv !== "production" &&
-      process.env.ALLOW_PROD_CLOUDINARY_MUTATIONS !== "true" &&
+      !getServerConfig().cloudinary.allowProdMutations &&
       options.forceConfirmed !== true);
 
   if (isMockedNonProd) {
@@ -408,7 +410,7 @@ export async function deleteCloudinaryFolder(
   const isMockedNonProd =
     appEnv === "test" ||
     (appEnv !== "production" &&
-      process.env.ALLOW_PROD_CLOUDINARY_MUTATIONS !== "true" &&
+      !getServerConfig().cloudinary.allowProdMutations &&
       options.forceConfirmed !== true);
 
   if (isMockedNonProd) {

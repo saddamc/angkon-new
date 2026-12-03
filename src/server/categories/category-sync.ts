@@ -10,6 +10,7 @@ import {
 } from "@/lib/cloudinary";
 import { isCloudinaryUrl } from "@/lib/cloudinary-delivery";
 import { getAppEnvironment } from "@/server/env/app-environment";
+import { getPublicCloudinaryDeliveryDomain } from "@/lib/public-env";
 
 /**
  * Products store a copy of each category's name / slug / parent. When a category is renamed,
@@ -142,7 +143,7 @@ function resolvePrimaryCategoryAncestors(
 
 function isManagedCloudinaryImage(src: string | null | undefined): src is string {
   if (!src || !src.trim()) return false;
-  return isCloudinaryUrl(src, process.env.NEXT_PUBLIC_CLOUDINARY_DELIVERY_DOMAIN);
+  return isCloudinaryUrl(src, getPublicCloudinaryDeliveryDomain());
 }
 
 /**

@@ -8,6 +8,11 @@ import {
   maskSecret as maskSecretSecure,
 } from "@/lib/security/token-encryption";
 import type { PixelEventRecord } from "./events";
+import {
+  getServerConfig,
+  resolveEnvMetaToken,
+  resolveEnvPixelId,
+} from "@/server/env/config";
 
 export { DEFAULT_TENANT_ID };
 export const PIXEL_SETTINGS_KEY = "pixel";
@@ -69,8 +74,8 @@ export interface PublicAdminPixelSettings
 
 export const DEFAULT_PIXEL_SETTINGS: PixelSettings = {
   tenantId: DEFAULT_TENANT_ID,
-  enabled: Boolean(process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID),
-  pixelId: process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID?.trim() || "",
+  enabled: Boolean(resolveEnvPixelId()),
+  pixelId: resolveEnvPixelId(),
   testEventCode: "",
   domainVerificationToken: "",
   domainVerificationMethod: "dns_txt",
@@ -78,9 +83,9 @@ export const DEFAULT_PIXEL_SETTINGS: PixelSettings = {
   metaOwnershipVerifiedAt: "",
   metaOwnershipSource: "meta_business_manager",
   metaOwnershipConfirmedBy: "",
-  capiAccessToken: process.env.META_CAPI_ACCESS_TOKEN?.trim() || "",
+  capiAccessToken: getServerConfig().meta.capiAccessToken,
   marketingApiAccessToken: "",
-  adAccountId: process.env.META_AD_ACCOUNT_ID?.trim() || "",
+  adAccountId: getServerConfig().meta.adAccountId,
   trackPageView: true,
   trackViewContent: true,
   trackAddToCart: true,
@@ -296,22 +301,24 @@ export function normalizePixelSettings(raw: unknown, tenantId = DEFAULT_TENANT_I
   if (typeof source.pixelId === "string") {
     pixelId = source.pixelId.trim();
   }
+  const envPixelId = resolveEnvPixelId();
   const isMockPixel = /^dev_mock/i.test(pixelId);
-  if ((!pixelId || isMockPixel) && process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID) {
-    pixelId = process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID.trim();
+  if ((!pixelId || isMockPixel) && envPixelId) {
+    pixelId = envPixelId;
   }
 
   // Master tracking can only be active if a non-empty pixelId exists
   const enabled = pixelId
     ? typeof source.enabled === "boolean"
       ? source.enabled
-      : Boolean(process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID)
+      : Boolean(envPixelId)
     : false;
 
+  const envMeta = getServerConfig().meta;
   let adAccountId = typeof source.adAccountId === "string" ? source.adAccountId.trim() : "";
   const isMockAdAccount = /mock/i.test(adAccountId);
-  if ((!adAccountId || isMockAdAccount) && process.env.META_AD_ACCOUNT_ID) {
-    adAccountId = process.env.META_AD_ACCOUNT_ID.trim();
+  if ((!adAccountId || isMockAdAccount) && envMeta.adAccountId) {
+    adAccountId = envMeta.adAccountId;
   }
   if (adAccountId && !adAccountId.startsWith("act_") && /^\d+$/.test(adAccountId)) {
     adAccountId = `act_${adAccountId}`;
@@ -343,13 +350,11 @@ export function normalizePixelSettings(raw: unknown, tenantId = DEFAULT_TENANT_I
     capiAccessToken:
       typeof source.capiAccessToken === "string" && source.capiAccessToken.trim()
         ? decryptTokenString(source.capiAccessToken.trim())
-        : process.env.META_CAPI_ACCESS_TOKEN?.trim() || "",
+        : envMeta.capiAccessToken,
     marketingApiAccessToken:
       typeof source.marketingApiAccessToken === "string" && source.marketingApiAccessToken.trim()
         ? decryptTokenString(source.marketingApiAccessToken.trim())
-        : process.env.META_MARKETING_API_TOKEN?.trim() ||
-          process.env.META_ACCESS_TOKEN?.trim() ||
-          "",
+        : resolveEnvMetaToken(),
     adAccountId,
     trackPageView: source.trackPageView !== false,
     trackViewContent: source.trackViewContent !== false,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyResendWebhookSignature } from "@/lib/email/resend-webhook";
 import { applyResendWebhookEvent } from "@/server/email/email-outbox.service";
 import { rateLimit, createRateLimitResponse, clientIp, hashIp } from "@/server/security/rate-limit";
+import { getServerConfig } from "@/server/env/config";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest) {
     return createRateLimitResponse(limit, "Too many webhook requests.");
   }
 
-  const webhookSecret = (process.env.RESEND_WEBHOOK_SECRET || "").trim();
+  const webhookSecret = getServerConfig().email.resendWebhookSecret;
   if (!webhookSecret) {
     return NextResponse.json(
       { ok: false, error: "RESEND_WEBHOOK_SECRET is not configured." },

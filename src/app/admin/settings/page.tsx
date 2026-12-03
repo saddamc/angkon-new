@@ -23,8 +23,9 @@ import { PromoSettings } from "./promo-settings";
 import { ShippingSettings } from "./shipping-settings";
 import { CheckoutSettings } from "./checkout-settings";
 import { CourierSettings } from "./courier-settings";
+import { getPublicSiteUrl } from "@/lib/public-env";
 
-const STORE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://angkon.net";
+const STORE_URL = getPublicSiteUrl();
 
 const inputClass =
   "w-full rounded-xl border border-stone-200 bg-stone-50 pl-10 pr-4 py-2.5 text-[13px] text-stone-600 cursor-not-allowed";

@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { getServerConfig } from "@/server/env/config";
 
 export interface RedxWebhookPayload {
   tracking_id?: string;
@@ -25,7 +26,7 @@ export function verifyRedxWebhookSignature(args: {
   signature?: string | null;
   rawBody: string;
 }): RedxWebhookVerificationResult {
-  const secret = (args.secret || process.env.REDX_WEBHOOK_SECRET || "").trim();
+  const secret = (args.secret || getServerConfig().courier.redx.webhookSecret).trim();
 
   if (!secret) {
     return {

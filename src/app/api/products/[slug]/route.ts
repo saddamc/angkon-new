@@ -1,19 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDbProductBySlug } from "@/lib/db/products";
+import { withPublicRoute, Errors } from "@/server/http";
 
-export async function GET(
-  _request: NextRequest,
-  { params }: { params: Promise<{ slug: string }> },
-) {
-  try {
-    const { slug } = await params;
+const publicGet = withPublicRoute(
+  async (_request, context) => {
+    const slug = String(context.params?.slug || "").trim();
     if (!slug) {
-      return NextResponse.json({ error: "Missing product slug" }, { status: 400 });
+      throw Errors.badRequest("Missing product slug");
     }
 
     const product = await getDbProductBySlug(slug);
     if (!product) {
-      return NextResponse.json({ error: "Product not found" }, { status: 404 });
+      throw Errors.notFound("Product not found");
     }
 
     return NextResponse.json(product, {
@@ -21,8 +19,10 @@ export async function GET(
         "Cache-Control": "public, s-maxage=10, stale-while-revalidate=30",
       },
     });
-  } catch (error) {
-    console.error("API /products/[slug] error:", error);
-    return NextResponse.json({ error: "Failed to fetch product" }, { status: 500 });
-  }
+  },
+  { autoConnectDb: false, defaultErrorMessage: "Failed to fetch product" }
+);
+
+export async function GET(request: NextRequest, context: { params: Promise<{ slug: string }> }) {
+  return publicGet(request, context);
 }

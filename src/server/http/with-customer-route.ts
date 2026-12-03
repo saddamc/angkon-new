@@ -3,6 +3,13 @@ import { getSessionUserId } from "@/server/auth/auth";
 import { User, type IUser } from "@/models/User";
 import { connectToDatabase } from "@/lib/mongodb";
 import { mapErrorToResponse } from "./api-errors";
+import {
+  buildErrorRequestContext,
+  captureErrorResponse,
+  resolveRouteParams,
+  type RawRouteContext,
+  type WrappedRouteHandler,
+} from "./route-helpers";
 
 export interface CustomerRouteContext {
   userId?: string | null;
@@ -23,8 +30,9 @@ export type CustomerRouteHandler = (
 export function withCustomerRoute(
   handler: CustomerRouteHandler,
   options: CustomerRouteOptions = {}
-) {
-  return async (request: NextRequest, rawRouteContext: { params: Promise<Record<string, string | string[]>> }) => {
+): WrappedRouteHandler {
+  return async (request: NextRequest, rawRouteContext?: RawRouteContext) => {
+    const requestMeta = buildErrorRequestContext(request);
     try {
       if (options.autoConnectDb !== false) {
         await connectToDatabase();
@@ -38,15 +46,15 @@ export function withCustomerRoute(
       }
 
       if (options.requireAuth && (!userId || !user)) {
-        return NextResponse.json({ error: "Authentication required", code: "UNAUTHORIZED" }, { status: 401 });
+        const denied = NextResponse.json(
+          { error: "Authentication required", code: "UNAUTHORIZED" },
+          { status: 401 }
+        );
+        await captureErrorResponse(denied, requestMeta);
+        return denied;
       }
 
-      let params: Record<string, string | string[]> | undefined;
-      if (rawRouteContext?.params) {
-        params = rawRouteContext.params instanceof Promise
-          ? await rawRouteContext.params
-          : rawRouteContext.params;
-      }
+      const params = await resolveRouteParams(rawRouteContext);
 
       const context: CustomerRouteContext = {
         userId,
@@ -54,9 +62,11 @@ export function withCustomerRoute(
         params,
       };
 
-      return await handler(request, context);
+      const res = await handler(request, context);
+      await captureErrorResponse(res, requestMeta);
+      return res;
     } catch (error) {
-      return mapErrorToResponse(error);
+      return mapErrorToResponse(error, "Internal server error", requestMeta);
     }
   };
 }

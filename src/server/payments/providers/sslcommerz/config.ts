@@ -1,4 +1,5 @@
 ﻿import { getSslcommerzCredentials } from "@/server/payments/config/sslcommerz";
+import { getServerConfig } from "@/server/env/config";
 
 export interface SslcommerzConfig {
   storeId: string;
@@ -39,6 +40,6 @@ export function getSslcommerzConfig(): SslcommerzConfig {
     sessionUrl: `${baseUrl}/gwprocess/v4/api.php`,
     validationUrl: `${baseUrl}/validator/api/validationserverAPI.php`,
     queryUrl: `${baseUrl}/validator/api/merchantTransIDvalidationAPI.php`,
-    timeoutMs: Number(process.env.SSLCOMMERZ_TIMEOUT_MS) || 15000,
+    timeoutMs: getServerConfig().sslcommerz.timeoutMs,
   };
 }

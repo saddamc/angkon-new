@@ -1,69 +1,49 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
-import { connectToDatabase } from "@/lib/mongodb";
+import { z } from "zod";
 import { User } from "@/models/User";
 import { AdminAuditLog } from "@/models/AdminAuditLog";
-import { requireAdminSessionCore } from "@/server/auth/admin-auth";
 import { normalizeEmail } from "@/server/auth/auth";
+import { withAdminRoute, parseJsonBody, Errors } from "@/server/http";
 import { clientIp } from "@/server/security/rate-limit";
 
-// PATCH /api/admin/users/[id] — change role or suspend / reactivate an admin.
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const auth = await requireAdminSessionCore(request);
-  if (!auth.authorized) {
-    return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (auth.role !== "superadmin") {
-    return NextResponse.json(
-      { error: "Only a super administrator can change access." },
-      { status: 403 }
-    );
-  }
+const updateAdminUserSchema = z
+  .object({
+    role: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .refine((v) => v === "admin" || v === "superadmin", "Role must be admin or superadmin.")
+      .optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine((data) => data.role !== undefined || data.isActive !== undefined, {
+    message: "Nothing to update.",
+  });
 
-  try {
-    const { id } = await params;
+const adminPatch = withAdminRoute(
+  async (request, auth) => {
+    const id = String(auth.params?.id || "");
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return NextResponse.json({ error: "Invalid administrator id." }, { status: 400 });
+      throw Errors.badRequest("Invalid administrator id.");
     }
 
-    const body = (await request.json().catch(() => null)) as {
-      role?: string;
-      isActive?: boolean;
-    } | null;
-    if (!body) {
-      return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-    }
+    const { role: nextRole, isActive: nextActive } = await parseJsonBody(
+      request,
+      updateAdminUserSchema
+    );
 
-    const nextRole =
-      body.role === undefined ? undefined : String(body.role).toLowerCase();
-    const nextActive = body.isActive;
-
-    if (nextRole === undefined && nextActive === undefined) {
-      return NextResponse.json({ error: "Nothing to update." }, { status: 400 });
-    }
-    if (nextRole !== undefined && nextRole !== "admin" && nextRole !== "superadmin") {
-      return NextResponse.json({ error: "Role must be admin or superadmin." }, { status: 400 });
-    }
-
-    await connectToDatabase();
     const target = await User.findById(id).select("-password");
     if (!target || (target.role !== "admin" && target.role !== "superadmin")) {
-      return NextResponse.json({ error: "Administrator not found." }, { status: 404 });
+      throw Errors.notFound("Administrator not found.");
     }
 
     // An administrator cannot lock themselves out.
-    const me = String(auth.user || "").toLowerCase();
+    const me = auth.user.toLowerCase();
     const isSelf =
-      normalizeEmail(target.email) === me ||
-      String(target.name || "").toLowerCase() === me;
+      normalizeEmail(target.email) === me || String(target.name || "").toLowerCase() === me;
     if (isSelf && (nextRole !== undefined || nextActive === false)) {
-      return NextResponse.json(
-        { error: "You cannot change your own role or suspend your own account." },
-        { status: 400 }
-      );
+      throw Errors.badRequest("You cannot change your own role or suspend your own account.");
     }
 
     // Never allow the last active super admin to be demoted or suspended.
@@ -78,10 +58,7 @@ export async function PATCH(
         isActive: { $ne: false },
       });
       if (remaining === 0) {
-        return NextResponse.json(
-          { error: "At least one active super administrator must remain." },
-          { status: 400 }
-        );
+        throw Errors.badRequest("At least one active super administrator must remain.");
       }
     }
 
@@ -90,21 +67,17 @@ export async function PATCH(
     if (nextActive !== undefined) target.isActive = Boolean(nextActive);
     await target.save();
 
-    try {
-      await AdminAuditLog.create({
-        tenantId: auth.tenantId,
-        actor: auth.user || "admin",
-        action: "admin.user.update",
-        targetType: "admin",
-        targetId: target.email,
-        before,
-        after: { role: target.role, isActive: target.isActive !== false },
-        ip: clientIp(request),
-        userAgent: request.headers.get("user-agent") || "",
-      });
-    } catch (auditErr) {
-      console.warn("Admin audit log write failed:", auditErr);
-    }
+    await AdminAuditLog.create({
+      tenantId: auth.tenantId,
+      actor: auth.user,
+      action: "admin.user.update",
+      targetType: "admin",
+      targetId: target.email,
+      before,
+      after: { role: target.role, isActive: target.isActive !== false },
+      ip: clientIp(request),
+      userAgent: request.headers.get("user-agent") || "",
+    }).catch((auditErr) => console.warn("Admin audit log write failed:", auditErr));
 
     return NextResponse.json(
       {
@@ -123,8 +96,11 @@ export async function PATCH(
       },
       { headers: { "Cache-Control": "no-store" } }
     );
-  } catch (err) {
-    console.error("Admin user update error:", err);
-    return NextResponse.json({ error: "Could not update the administrator." }, { status: 500 });
-  }
+  },
+  { superAdminOnly: true }
+);
+
+// PATCH /api/admin/users/[id] — change role or suspend / reactivate an admin.
+export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  return adminPatch(request, context);
 }

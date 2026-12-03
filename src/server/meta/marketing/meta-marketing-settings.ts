@@ -7,6 +7,7 @@ import {
   decryptTokenString,
   maskSecret as maskSecretSecure,
 } from "@/lib/security/token-encryption";
+import { getServerConfig } from "@/server/env/config";
 
 export const META_MARKETING_SETTINGS_KEY = "meta_marketing";
 
@@ -121,12 +122,9 @@ export async function getMetaMarketingSettings(
     }).lean();
   }
 
-  const envAdAccount = normalizeAdAccountId(process.env.META_AD_ACCOUNT_ID || "");
-  const envToken = (
-    process.env.META_MARKETING_API_TOKEN ||
-    process.env.META_ACCESS_TOKEN ||
-    ""
-  ).trim();
+  const { meta } = getServerConfig();
+  const envAdAccount = normalizeAdAccountId(meta.adAccountId);
+  const envToken = meta.marketingApiToken;
 
   if (doc && doc.value) {
     const v = doc.value as Partial<MetaMarketingSettings>;

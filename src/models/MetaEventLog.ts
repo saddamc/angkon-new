@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import { getServerConfig } from "@/server/env/config";
 
 export type MetaEventSource = "browser" | "server" | "test_simulator";
 export type MetaEventStatus =
@@ -182,7 +183,7 @@ MetaEventLogSchema.index({
 
 // 5. Configurable retention TTL index: Automatically removes telemetry records after 90 days.
 // (Store financial orders in Order.ts are never affected by this TTL).
-const RETENTION_SECONDS = Number(process.env.META_EVENT_LOG_TTL_SECONDS) || 90 * 24 * 60 * 60; // 90 days
+const RETENTION_SECONDS = getServerConfig().meta.eventLogTtlSeconds; // 90 days default
 MetaEventLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: RETENTION_SECONDS });
 
 export const MetaEventLog: Model<IMetaEventLog> =

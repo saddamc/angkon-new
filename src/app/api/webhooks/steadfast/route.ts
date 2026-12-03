@@ -7,6 +7,7 @@ import { getCourierAdapter } from "@/server/courier";
 import { applyCourierStatus } from "@/server/courier/core/sync";
 import { mapSteadfastStatus } from "@/server/courier/providers/steadfast/utils";
 import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
+import { getServerConfig } from "@/server/env/config";
 
 export const dynamic = "force-dynamic";
 
@@ -40,11 +41,7 @@ export async function POST(request: NextRequest) {
   }
 
   const raw = await request.text();
-  const secret = (
-    process.env.STEADFAST_WEBHOOK_TOKEN ||
-    process.env.STEADFAST_WEBHOOK_SECRET ||
-    ""
-  ).trim();
+  const secret = getServerConfig().courier.steadfastWebhookToken;
 
   if (!secret) {
     return NextResponse.json(

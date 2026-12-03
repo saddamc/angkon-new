@@ -5,6 +5,7 @@ import { RootShell } from "@/components/layout/root-shell";
 import { getCategoryTree } from "@/lib/woocommerce/categories";
 import { FacebookPixel } from "@/components/analytics/facebook-pixel";
 import { getPixelSettings } from "@/server/meta/pixel/pixel-settings";
+import { getPublicSiteUrl } from "@/lib/public-env";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -20,7 +21,7 @@ const lato = Lato({
   display: "swap",
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.angkon.net";
+const siteUrl = getPublicSiteUrl("https://www.angkon.net");
 
 export async function generateMetadata(): Promise<Metadata> {
   const pixelSettings = await getPixelSettings().catch(() => null);

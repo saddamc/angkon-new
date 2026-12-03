@@ -1,55 +1,45 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import {
   getDurablePixelEvents,
   recordPixelEvent,
   clearPixelEvents,
   getPixelSettings,
 } from "@/server/meta/pixel/pixel-settings";
-import { requireSuperAdminSession } from "@/server/auth/admin-auth";
+import { withAdminRoute, parseJsonBody, parseSearchParams } from "@/server/http";
+import { resolveTelemetrySinceDate } from "@/server/meta/analytics-period";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest) {
-  try {
-    const auth = await requireSuperAdminSession(request);
-    if (!auth.authorized) {
-      return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+const eventsQuerySchema = z.object({
+  period: z.string().trim().optional().default(""),
+  days: z.coerce.number().finite().positive().optional(),
+});
 
-    const { searchParams } = new URL(request.url);
-    const period = (searchParams.get("period") || "").toLowerCase();
-    const now = new Date();
-    let since: Date | undefined;
+const recordEventBodySchema = z.object({
+  name: z.string().trim().min(1, "Missing event name"),
+  url: z.string().optional(),
+  parameters: z.record(z.string(), z.unknown()).optional(),
+  source: z.enum(["test_simulator", "server", "browser"]).optional(),
+  testEventCode: z.string().trim().optional(),
+  eventId: z.string().optional(),
+  status: z.enum(["delivered", "failed", "dispatched"]).optional(),
+  error: z.string().optional(),
+});
 
-    if (period === "today") {
-      since = new Date(now.getTime() - 24 * 3_600_000);
-    } else if (period === "7d") {
-      since = new Date(now);
-      since.setUTCDate(since.getUTCDate() - 7);
-      since.setUTCHours(0, 0, 0, 0);
-    } else if (period === "28d") {
-      since = new Date(now);
-      since.setUTCDate(since.getUTCDate() - 28);
-      since.setUTCHours(0, 0, 0, 0);
-    } else if (period === "month") {
-      since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    } else if (period === "year") {
-      since = new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
-    } else {
-      const daysParam = Number(searchParams.get("days"));
-      if (Number.isFinite(daysParam) && daysParam > 0) {
-        since = new Date(now.getTime() - Math.min(daysParam, 365) * 86_400_000);
-      }
-    }
+export const GET = withAdminRoute(
+  async (request: NextRequest, { tenantId }) => {
+    const { period: rawPeriod, days: daysParam } = parseSearchParams(request, eventsQuerySchema);
+    const since = resolveTelemetrySinceDate(rawPeriod, daysParam);
 
     const [settings, durable] = await Promise.all([
-      getPixelSettings(auth.tenantId),
-      getDurablePixelEvents(auth.tenantId, 250, since),
+      getPixelSettings(tenantId),
+      getDurablePixelEvents(tenantId, 250, since),
     ]);
 
     return NextResponse.json(
       {
-        tenantId: auth.tenantId,
+        tenantId,
         pixelId: settings.pixelId,
         enabled: settings.enabled,
         testEventCode: settings.testEventCode || "",
@@ -66,59 +56,40 @@ export async function GET(request: NextRequest) {
         headers: { "Cache-Control": "no-store, no-cache, must-revalidate" },
       }
     );
-  } catch (error) {
-    console.error("GET /api/admin/pixel/events error:", error);
-    return NextResponse.json({ error: "Failed to load events telemetry" }, { status: 500 });
-  }
-}
+  },
+  { superAdminOnly: true, requireMetaSuite: true, autoConnectDb: false, defaultErrorMessage: "Failed to load events telemetry" }
+);
 
-export async function POST(request: NextRequest) {
-  try {
-    const auth = await requireSuperAdminSession(request);
-    if (!auth.authorized) {
-      return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const body = await request.json();
-    if (!body?.name) {
-      return NextResponse.json({ error: "Missing event name" }, { status: 400 });
-    }
+export const POST = withAdminRoute(
+  async (request: NextRequest, { tenantId }) => {
+    const body = await parseJsonBody(request, recordEventBodySchema);
 
     const recorded = recordPixelEvent({
-      tenantId: auth.tenantId,
-      name: String(body.name),
-      url: String(body.url || "/"),
-      parameters: typeof body.parameters === "object" && body.parameters !== null ? body.parameters : {},
-      source: body.source === "test_simulator" ? "test_simulator" : body.source === "server" ? "server" : "browser",
-      testEventCode: body.testEventCode ? String(body.testEventCode).trim() : undefined,
+      tenantId,
+      name: body.name,
+      url: body.url || "/",
+      parameters: body.parameters ?? {},
+      source: body.source ?? "browser",
+      testEventCode: body.testEventCode || undefined,
       eventId:
         typeof body.eventId === "string"
           ? body.eventId
           : typeof body.parameters?.eventId === "string"
-          ? (body.parameters.eventId as string)
-          : undefined,
-      status: body.status === "delivered" ? "delivered" : body.status === "failed" ? "failed" : "dispatched",
-      error: typeof body.error === "string" ? body.error : undefined,
+            ? body.parameters.eventId
+            : undefined,
+      status: body.status ?? "dispatched",
+      error: body.error,
     });
 
     return NextResponse.json({ success: true, event: recorded });
-  } catch (error) {
-    console.error("POST /api/admin/pixel/events error:", error);
-    return NextResponse.json({ error: "Failed to log event" }, { status: 500 });
-  }
-}
+  },
+  { superAdminOnly: true, requireMetaSuite: true, autoConnectDb: false, defaultErrorMessage: "Failed to log event" }
+);
 
-export async function DELETE(request: NextRequest) {
-  try {
-    const auth = await requireSuperAdminSession(request);
-    if (!auth.authorized) {
-      return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    await clearPixelEvents(auth.tenantId);
+export const DELETE = withAdminRoute(
+  async (_request: NextRequest, { tenantId }) => {
+    await clearPixelEvents(tenantId);
     return NextResponse.json({ success: true, message: "Activity stream cleared" });
-  } catch (error) {
-    console.error("DELETE /api/admin/pixel/events error:", error);
-    return NextResponse.json({ error: "Failed to clear activity" }, { status: 500 });
-  }
-}
+  },
+  { superAdminOnly: true, requireMetaSuite: true, autoConnectDb: false, defaultErrorMessage: "Failed to clear activity" }
+);

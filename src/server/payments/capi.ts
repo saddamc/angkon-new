@@ -2,9 +2,7 @@
 import { Order } from "@/models/Order";
 import { sendMetaCapiEvent } from "@/server/meta/capi/meta-capi";
 import { isSslcommerzLive } from "@/server/payments/config/sslcommerz";
-
-const META_EVENT_SOURCE =
-  process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || "https://angkon.net";
+import { resolveSiteUrlFromEnv } from "@/server/env/config";
 
 /**
  * Sends the server-side Meta Purchase event at most once per order.
@@ -40,7 +38,7 @@ export async function sendVerifiedPurchaseCapi(
     await sendMetaCapiEvent({
       eventName: "Purchase",
       eventId: `order_${claimed.orderNumber}`,
-      eventSourceUrl: eventSourceUrl || `${META_EVENT_SOURCE}/checkout`,
+      eventSourceUrl: eventSourceUrl || `${resolveSiteUrlFromEnv()}/checkout`,
       userData: {
         email: customer.email,
         phone: customer.phone,

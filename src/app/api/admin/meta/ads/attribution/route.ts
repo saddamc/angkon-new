@@ -1,18 +1,13 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { getAttributionComparisonReport } from "@/server/meta/marketing/meta-ads";
-import { requireSuperAdminSession } from "@/server/auth/admin-auth";
 import { MetaAdReportingLevel } from "@/models/MetaAdReport";
+import { withAdminRoute } from "@/server/http";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest) {
-  try {
-    const auth = await requireSuperAdminSession(request);
-    if (!auth.authorized) {
-      return auth.response || NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { searchParams } = new URL(request.url);
+export const GET = withAdminRoute(
+  async (request: NextRequest, { tenantId }) => {
+    const searchParams = request.nextUrl.searchParams;
     const today = new Date().toISOString().slice(0, 10);
     const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
 
@@ -26,16 +21,19 @@ export async function GET(request: NextRequest) {
       since,
       until,
       level,
-      tenantId: auth.tenantId,
+      tenantId,
     });
 
     return NextResponse.json({
       ok: true,
-      tenantId: auth.tenantId,
+      tenantId,
       report,
     });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Error generating attribution comparison";
-    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+  },
+  {
+    superAdminOnly: true,
+    requireMetaSuite: true,
+    autoConnectDb: false,
+    defaultErrorMessage: "Error generating attribution comparison",
   }
-}
+);

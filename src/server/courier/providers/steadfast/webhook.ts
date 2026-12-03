@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { getServerConfig } from "@/server/env/config";
 
 export interface SteadfastWebhookAuthOptions {
   signature?: string | null;
@@ -27,12 +28,7 @@ export function safeTimingEqual(a: string, b: string): boolean {
 export function verifySteadfastWebhookCredentials(
   options: SteadfastWebhookAuthOptions
 ): { valid: boolean; reason?: string } {
-  const secret = (
-    options.secret ||
-    process.env.STEADFAST_WEBHOOK_TOKEN ||
-    process.env.STEADFAST_WEBHOOK_SECRET ||
-    ""
-  ).trim();
+  const secret = (options.secret || getServerConfig().courier.steadfastWebhookToken).trim();
 
   if (!secret) {
     return { valid: false, reason: "Steadfast webhook secret is not configured." };

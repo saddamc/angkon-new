@@ -1,30 +1,26 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { requireSuperAdminSession } from "@/server/auth/admin-auth";
+import { z } from "zod";
 import { executeMetaSync, MetaSyncType } from "@/server/jobs/meta-sync";
+import { withAdminRoute } from "@/server/http";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
-  try {
-    const auth = await requireSuperAdminSession(request);
-    if (!auth.authorized) {
-      return (
-        auth.response ||
-        NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 })
-      );
-    }
+const syncTriggerSchema = z.object({
+  syncType: z
+    .enum(["all", "events_reporting", "integrations", "assets", "emq_quality"])
+    .optional(),
+});
 
+export const POST = withAdminRoute(
+  async (request: NextRequest, { tenantId }) => {
     let syncType: MetaSyncType = "all";
-    try {
-      const body = await request.json();
-      if (body?.syncType) {
-        syncType = body.syncType;
-      }
-    } catch {
-      // no body, default to all
+    const rawBody = await request.json().catch(() => null);
+    const parsed = syncTriggerSchema.safeParse(rawBody);
+    if (parsed.success && parsed.data.syncType) {
+      syncType = parsed.data.syncType;
     }
 
-    const result = await executeMetaSync(auth.tenantId, syncType, { forceFresh: true });
+    const result = await executeMetaSync(tenantId, syncType, { forceFresh: true });
 
     return NextResponse.json(
       {
@@ -43,11 +39,11 @@ export async function POST(request: NextRequest) {
         status: result.ok ? 200 : result.status === "synchronizing" ? 409 : 502,
       }
     );
-  } catch (error) {
-    console.error("[Meta Sync Trigger] POST error:", error);
-    return NextResponse.json(
-      { ok: false, error: "Failed to trigger synchronization" },
-      { status: 500 }
-    );
+  },
+  {
+    superAdminOnly: true,
+    requireMetaSuite: true,
+    autoConnectDb: false,
+    defaultErrorMessage: "Failed to trigger synchronization",
   }
-}
+);

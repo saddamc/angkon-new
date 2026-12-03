@@ -1,8 +1,8 @@
-﻿import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
-import { requireAdminSessionCore } from "@/server/auth/admin-auth";
+﻿import { NextResponse } from "next/server";
 import { courierService, getCourierModeConfig } from "@/server/courier";
 import { getCourierSettings } from "@/server/courier/settings";
+import { getServerConfig } from "@/server/env/config";
+import { withAdminRoute } from "@/server/http";
 
 export const dynamic = "force-dynamic";
 
@@ -11,17 +11,10 @@ export const dynamic = "force-dynamic";
  * Returns live configuration status for supported couriers (Steadfast active, Pathao disabled),
  * Steadfast merchant balance, diagnostics summary, and non-secret preferences.
  */
-export async function GET(request: NextRequest) {
-  const auth = await requireAdminSessionCore(request);
-  if (!auth.authorized) {
-    return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    await connectToDatabase();
-    const settings = await getCourierSettings();
-    const modeConfig = getCourierModeConfig();
-    const providerList = courierService.getProviderStatuses(settings);
+export const GET = withAdminRoute(async () => {
+  const settings = await getCourierSettings();
+  const modeConfig = getCourierModeConfig();
+  const providerList = courierService.getProviderStatuses(settings);
     const steadfastAdapter = courierService.getAdapter("steadfast", {
       mode: modeConfig.isLive && modeConfig.hasCredentials ? "live" : "mock",
     });
@@ -96,11 +89,7 @@ export async function GET(request: NextRequest) {
         webhooks: {
           // The webhook route accepts STEADFAST_WEBHOOK_TOKEN or
           // STEADFAST_WEBHOOK_SECRET — the indicator must match both.
-          steadfast: Boolean(
-            (
-              process.env.STEADFAST_WEBHOOK_TOKEN || process.env.STEADFAST_WEBHOOK_SECRET || ""
-            ).trim()
-          ),
+          steadfast: Boolean(getServerConfig().courier.steadfastWebhookToken),
           pathao: false,
         },
         balances: {
@@ -114,11 +103,4 @@ export async function GET(request: NextRequest) {
       },
       { headers: { "Cache-Control": "no-store" } }
     );
-  } catch (error) {
-    console.error("GET /api/admin/couriers/overview error:", error);
-    return NextResponse.json(
-      { error: "Courier overview is unavailable." },
-      { status: 503 }
-    );
-  }
-}
+});

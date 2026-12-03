@@ -1,8 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { NextResponse } from "next/server";
 import { Order } from "@/models/Order";
 import { User } from "@/models/User";
-import { requireAdminSessionCore } from "@/server/auth/admin-auth";
+import { withAdminRoute } from "@/server/http";
 
 // GET /api/admin/customers — every customer (registered accounts + guest buyers),
 // merged by phone / email / account, with lifetime stats computed over ALL orders.
@@ -54,14 +53,8 @@ interface Group {
   }[];
 }
 
-export async function GET(request: NextRequest) {
-  const auth = await requireAdminSessionCore(request);
-  if (!auth.authorized) return auth.response;
-
-  try {
-    await connectToDatabase();
-
-    const [orders, users] = await Promise.all([
+export const GET = withAdminRoute(async () => {
+  const [orders, users] = await Promise.all([
       Order.find({})
         .select("orderNumber userId customer items total orderStatus paymentMethod paymentStatus createdAt")
         .sort({ createdAt: -1 })
@@ -201,14 +194,10 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    customers.sort((a, b) => b.totalSpent - a.totalSpent || b.totalOrders - a.totalOrders);
+  customers.sort((a, b) => b.totalSpent - a.totalSpent || b.totalOrders - a.totalOrders);
 
-    return NextResponse.json(
-      { customers, total: customers.length },
-      { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } },
-    );
-  } catch (err) {
-    console.error("Admin customers fetch error:", err);
-    return NextResponse.json({ error: "Failed to load customers." }, { status: 500 });
-  }
-}
+  return NextResponse.json(
+    { customers, total: customers.length },
+    { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+  );
+});

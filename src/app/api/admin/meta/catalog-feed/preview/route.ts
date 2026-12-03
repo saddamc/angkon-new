@@ -1,6 +1,7 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { requireSuperAdminSession } from "@/server/auth/admin-auth";
 import { GET as publicCatalogFeed } from "@/app/api/meta/catalog-feed/route";
+import { getServerConfig } from "@/server/env/config";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const feedKey = process.env.META_CATALOG_FEED_KEY?.trim();
+  const feedKey = getServerConfig().meta.catalogFeedKey;
   if (!feedKey) {
     return NextResponse.json(
       {

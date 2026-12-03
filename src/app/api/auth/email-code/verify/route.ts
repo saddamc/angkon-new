@@ -1,10 +1,19 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { EMAIL_REGEX, normalizeEmail, setSessionCookie } from "@/server/auth/auth";
 import { consumeEmailCode, isWellFormedCode } from "@/server/auth/email-code";
+import { withPublicRoute, parseJsonBody, Errors } from "@/server/http";
 import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
 import { publicUser } from "@/server/auth/account";
+
+const verifyEmailCodeSchema = z.object({
+  email: z.unknown().optional(),
+  code: z.unknown().optional(),
+  name: z.string().trim().max(80).optional(),
+  phone: z.string().trim().max(30).optional(),
+});
 
 /**
  * POST /api/auth/email-code/verify { email, code, name?, phone? }
@@ -12,14 +21,14 @@ import { publicUser } from "@/server/auth/account";
  *   1. mark (or create) their account as email-verified, and
  *   2. sign them in — the checkout then places the order as that account.
  */
-export async function POST(request: NextRequest) {
-  try {
-    const body = (await request.json()) as { email?: unknown; code?: unknown; name?: unknown; phone?: unknown };
+export const POST = withPublicRoute(
+  async (request: NextRequest) => {
+    const body = await parseJsonBody(request, verifyEmailCodeSchema);
     const email = normalizeEmail(body.email);
     const code = typeof body.code === "string" ? body.code.trim() : "";
 
     if (!email || !EMAIL_REGEX.test(email) || !isWellFormedCode(code)) {
-      return NextResponse.json({ error: "Enter the 6-digit code from your email." }, { status: 400 });
+      throw Errors.badRequest("Enter the 6-digit code from your email.");
     }
 
     const ip = clientIp(request);
@@ -37,29 +46,38 @@ export async function POST(request: NextRequest) {
 
     const check = await consumeEmailCode(email, code);
     if (check.status === "error") {
-      return NextResponse.json(
-        { error: "Our verification service is momentarily unavailable. Please try again in a moment." },
-        { status: 503 }
+      throw Errors.serviceUnavailable(
+        "Our verification service is momentarily unavailable. Please try again in a moment."
       );
     }
     if (check.status === "expired") {
-      return NextResponse.json({ error: "That code has expired. Request a new one.", code: "EXPIRED" }, { status: 400 });
+      return NextResponse.json(
+        { error: "That code has expired. Request a new one.", code: "EXPIRED" },
+        { status: 400 }
+      );
     }
     if (check.status === "locked") {
-      return NextResponse.json({ error: "Too many wrong codes. Request a new code.", code: "LOCKED" }, { status: 429 });
+      return NextResponse.json(
+        { error: "Too many wrong codes. Request a new code.", code: "LOCKED" },
+        { status: 429 }
+      );
     }
     if (check.status === "invalid") {
       const left = check.attemptsLeft;
       return NextResponse.json(
-        { error: `That code isn't correct. ${left} ${left === 1 ? "try" : "tries"} left.`, code: "INVALID", attemptsLeft: left },
-        { status: 400 },
+        {
+          error: `That code isn't correct. ${left} ${left === 1 ? "try" : "tries"} left.`,
+          code: "INVALID",
+          attemptsLeft: left,
+        },
+        { status: 400 }
       );
     }
 
     // ── Code is correct: verify / create the account and sign in ──
     await connectToDatabase();
-    const name = typeof body.name === "string" ? body.name.trim().slice(0, 80) : "";
-    const phone = typeof body.phone === "string" ? body.phone.trim().slice(0, 30) : "";
+    const name = body.name || "";
+    const phone = body.phone || "";
 
     let user = await User.findOne({ email });
     if (!user) {
@@ -95,9 +113,6 @@ export async function POST(request: NextRequest) {
     const response = NextResponse.json({ ok: true, user: publicUser(user) });
     setSessionCookie(response, { id: String(user._id), email: user.email, name: user.name, role: user.role });
     return response;
-  } catch (error) {
-    console.error("Email code verify error:", error);
-    const message = error instanceof Error ? error.message : "Verification failed. Please try again.";
-    return NextResponse.json({ error: message }, { status: 500 });
-  }
-}
+  },
+  { autoConnectDb: false, defaultErrorMessage: "Verification failed. Please try again." }
+);

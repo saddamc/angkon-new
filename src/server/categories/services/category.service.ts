@@ -12,6 +12,7 @@ import {
   buildCloudinaryFolderPath,
 } from "@/lib/cloudinary";
 import { isCloudinaryUrl } from "@/lib/cloudinary-delivery";
+import { getPublicCloudinaryDeliveryDomain } from "@/lib/public-env";
 import { getAllDbCategoriesIncludingInactive, invalidateCategoriesCache } from "@/lib/db/categories";
 import { cleanCategoryInput, slugifyCategory } from "../category-input";
 import { publishCatalogChange } from "@/lib/catalog-sync";
@@ -312,7 +313,7 @@ export async function deleteAdminCategoryHierarchy(
         if (Array.isArray(prod.images)) {
           for (const img of prod.images) {
             const src = typeof img === "string" ? img : img?.src;
-            if (src && typeof src === "string" && isCloudinaryUrl(src, process.env.NEXT_PUBLIC_CLOUDINARY_DELIVERY_DOMAIN)) {
+            if (src && typeof src === "string" && isCloudinaryUrl(src, getPublicCloudinaryDeliveryDomain())) {
               imageSrcs.add(src);
               const legacyFolder = extractProductFolderFromUrl(src, productIdentifiers);
               if (legacyFolder) emptyFoldersToClean.add(legacyFolder);
@@ -353,7 +354,7 @@ export async function deleteAdminCategoryHierarchy(
   }
 
   for (const cat of categoriesToDelete) {
-    if (cat.image?.src && isCloudinaryUrl(cat.image.src, process.env.NEXT_PUBLIC_CLOUDINARY_DELIVERY_DOMAIN)) {
+    if (cat.image?.src && isCloudinaryUrl(cat.image.src, getPublicCloudinaryDeliveryDomain())) {
       try {
         const [usedByRemainingProduct, usedByRemainingCat] = await Promise.all([
           Product.exists({ "images.src": cat.image.src }),

@@ -1,8 +1,7 @@
-﻿import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+﻿import { NextResponse } from "next/server";
+import { z } from "zod";
 import { Settings } from "@/models/Settings";
 import { AdminAuditLog } from "@/models/AdminAuditLog";
-import { requireSuperAdminSessionCore } from "@/server/auth/admin-auth";
 import { courierService } from "@/server/courier";
 import {
   COURIER_SETTINGS_KEY,
@@ -10,18 +9,16 @@ import {
   invalidateCourierSettingsCache,
   normalizeCourierSettings,
 } from "@/server/courier/settings";
+import { getServerConfig } from "@/server/env/config";
+import { withAdminRoute, parseJsonBody } from "@/server/http";
 import { clientIp } from "@/server/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest) {
-  const auth = await requireSuperAdminSessionCore(request);
-  if (!auth.authorized) {
-    return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+const courierSettingsSchema = z.record(z.string(), z.unknown());
 
-  try {
-    await connectToDatabase();
+export const GET = withAdminRoute(
+  async () => {
     const [settings, diagnostics] = await Promise.all([
       getCourierSettings(),
       courierService.getDiagnostics(),
@@ -34,11 +31,7 @@ export async function GET(request: NextRequest) {
         webhooks: {
           // The webhook route accepts STEADFAST_WEBHOOK_TOKEN or
           // STEADFAST_WEBHOOK_SECRET — the indicator must match both.
-          steadfast: Boolean(
-            (
-              process.env.STEADFAST_WEBHOOK_TOKEN || process.env.STEADFAST_WEBHOOK_SECRET || ""
-            ).trim()
-          ),
+          steadfast: Boolean(getServerConfig().courier.steadfastWebhookToken),
           pathao: false,
           redx: false,
         },
@@ -46,23 +39,15 @@ export async function GET(request: NextRequest) {
       },
       { headers: { "Cache-Control": "no-store" } }
     );
-  } catch (error) {
-    console.error("GET /api/admin/settings/courier error:", error);
-    return NextResponse.json({ error: "Could not load courier settings." }, { status: 503 });
-  }
-}
+  },
+  { superAdminOnly: true }
+);
 
-export async function PUT(request: NextRequest) {
-  const auth = await requireSuperAdminSessionCore(request);
-  if (!auth.authorized) {
-    return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    const body = await request.json().catch(() => ({}));
+export const PUT = withAdminRoute(
+  async (request, auth) => {
+    const body = await parseJsonBody(request, courierSettingsSchema);
     const normalized = normalizeCourierSettings(body);
 
-    await connectToDatabase();
     const existing = await Settings.findOne({ key: COURIER_SETTINGS_KEY }).lean();
 
     await Settings.findOneAndUpdate(
@@ -79,25 +64,19 @@ export async function PUT(request: NextRequest) {
 
     invalidateCourierSettingsCache();
 
-    try {
-      await AdminAuditLog.create({
-        tenantId: auth.tenantId,
-        actor: auth.user || "unknown",
-        action: "settings.courier.update",
-        targetType: "settings",
-        targetId: COURIER_SETTINGS_KEY,
-        before: (existing?.value as Record<string, unknown>) || null,
-        after: normalized as unknown as Record<string, unknown>,
-        ip: clientIp(request),
-        userAgent: request.headers.get("user-agent") || "",
-      });
-    } catch (auditErr) {
-      console.warn("Admin audit log write failed:", auditErr);
-    }
+    await AdminAuditLog.create({
+      tenantId: auth.tenantId,
+      actor: auth.user,
+      action: "settings.courier.update",
+      targetType: "settings",
+      targetId: COURIER_SETTINGS_KEY,
+      before: (existing?.value as Record<string, unknown>) || null,
+      after: normalized as unknown as Record<string, unknown>,
+      ip: clientIp(request),
+      userAgent: request.headers.get("user-agent") || "",
+    }).catch((auditErr) => console.warn("Admin audit log write failed:", auditErr));
 
     return NextResponse.json({ ok: true, settings: normalized });
-  } catch (error) {
-    console.error("PUT /api/admin/settings/courier error:", error);
-    return NextResponse.json({ error: "Could not save courier settings." }, { status: 500 });
-  }
-}
+  },
+  { superAdminOnly: true }
+);

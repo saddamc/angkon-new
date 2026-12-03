@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import { getServerConfig } from "@/server/env/config";
 
 export interface ICategoryImage {
   id?: number | string;
@@ -63,7 +64,7 @@ const CategorySchema = new Schema<ICategory>(
 
 // In development, hot reload keeps the first compiled model alive, so a schema change (e.g. a newly
 // added field) would be silently ignored until the server restarts. Rebuild the model each reload.
-if (process.env.NODE_ENV !== "production" && mongoose.models.Category) {
+if (!getServerConfig().env.nodeEnvIsProduction && mongoose.models.Category) {
   delete mongoose.models.Category;
 }
 

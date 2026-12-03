@@ -41,8 +41,9 @@ import {
   sendDesktopNotification,
   requestDesktopNotificationPermission,
 } from "@/lib/sound-alert";
+import { isPublicMetaRoutesEnabled } from "@/lib/public-env";
 
-const isMetaEnabled = process.env.NEXT_PUBLIC_DISABLE_META_ROUTES !== "true";
+const isMetaEnabled = isPublicMetaRoutesEnabled();
 
 interface NavItem {
   href: string;

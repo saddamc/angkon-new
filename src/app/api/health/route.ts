@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getServerConfig } from "@/server/env/config";
 
 /**
  * Liveness endpoint for the container orchestrator.
@@ -70,7 +71,7 @@ export async function GET(request: Request) {
   // Report the port that actually handled this request. Production contract:
   // port: 3000. This keeps local development on :3001 honest as well.
   const requestUrl = new URL(request.url);
-  const port = Number(requestUrl.port) || Number(process.env.PORT) || 3000;
+  const port = Number(requestUrl.port) || getServerConfig().env.port;
   const wantDb = requestUrl.searchParams.get("db") === "1";
 
   const db = wantDb ? await checkDatabase() : undefined;

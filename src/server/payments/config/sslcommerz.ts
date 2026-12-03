@@ -8,6 +8,7 @@
 
 import { getJwtSecret } from "@/lib/env";
 import { getAppEnvironment, type AppEnvironment } from "@/server/env/app-environment";
+import { getServerConfig, resolveSiteUrlFromEnv } from "@/server/env/config";
 import {
   createTrackingToken,
   verifyTrackingToken,
@@ -38,20 +39,14 @@ export interface SslcommerzCredentials {
  * as a fallback so existing deployments keep working.
  */
 export function getSslcommerzCredentials(): SslcommerzCredentials {
-  const live =
-    process.env.SSLCOMMERZ_IS_LIVE?.trim().toLowerCase() === "true" ||
-    process.env.SSLCOMMERZ_MODE?.trim().toLowerCase() === "live";
+  const { sslcommerz } = getServerConfig();
+  const live = sslcommerz.isLiveFlag || sslcommerz.mode === "live";
 
-  const scopedId = live
-    ? process.env.SSLCOMMERZ_LIVE_STORE_ID?.trim()
-    : process.env.SSLCOMMERZ_SANDBOX_STORE_ID?.trim();
-  const scopedPassword = live
-    ? process.env.SSLCOMMERZ_LIVE_STORE_PASSWORD?.trim()
-    : process.env.SSLCOMMERZ_SANDBOX_STORE_PASSWORD?.trim();
+  const scopedId = live ? sslcommerz.liveStoreId : sslcommerz.sandboxStoreId;
+  const scopedPassword = live ? sslcommerz.liveStorePassword : sslcommerz.sandboxStorePassword;
 
-  const storeId = scopedId || process.env.SSLCOMMERZ_STORE_ID?.trim() || "";
-  const storePassword =
-    scopedPassword || process.env.SSLCOMMERZ_STORE_PASSWORD?.trim() || "";
+  const storeId = scopedId || sslcommerz.storeId;
+  const storePassword = scopedPassword || sslcommerz.storePassword;
 
   return {
     mode: live ? "live" : "sandbox",
@@ -151,11 +146,11 @@ export function getSupportedOnlineChannels(
   if (!isOnlinePaymentAvailableForEnvironment(env, customCreds)) {
     return [];
   }
-  const raw = process.env.SSLCOMMERZ_SUPPORTED_CHANNELS?.trim();
-  if (!raw) return [];
+  const channels = getServerConfig().sslcommerz.supportedChannels;
+  if (channels.length === 0) return [];
   const allowed = new Set<string>(VALID_ONLINE_CHANNELS);
   const seen = new Set<SupportedOnlineChannel>();
-  for (const part of raw.split(",")) {
+  for (const part of channels) {
     const clean = part.trim().toLowerCase();
     if (allowed.has(clean)) {
       seen.add(clean as SupportedOnlineChannel);
@@ -177,14 +172,8 @@ const LOCALHOST_PATTERN = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)
  */
 export function getPaymentCallbackBaseUrl(envOverride?: AppEnvironment): string {
   const appEnv = envOverride || getAppEnvironment();
-  const raw =
-    process.env.PAYMENT_CALLBACK_BASE_URL?.trim() ||
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    process.env.SITE_URL?.trim() ||
-    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-    process.env.NEXT_PUBLIC_BASE_URL?.trim() ||
-    process.env.NEXTAUTH_URL?.trim() ||
-    "";
+  const { urls } = getServerConfig();
+  const raw = urls.explicitCallbackBaseUrl || resolveSiteUrlFromEnv(process.env, "");
 
   if (appEnv === "production") {
     const prodUrl = (raw || "https://angkon.net").replace(/\/+$/, "");
@@ -222,7 +211,7 @@ export function getPaymentCallbackBaseUrl(envOverride?: AppEnvironment): string 
  */
 export function getPaymentIpnBaseUrl(envOverride?: AppEnvironment): string {
   const appEnv = envOverride || getAppEnvironment();
-  const explicitIpn = process.env.PAYMENT_IPN_BASE_URL?.trim().replace(/\/+$/, "");
+  const explicitIpn = getServerConfig().urls.ipnBaseUrl;
   const base = explicitIpn || getPaymentCallbackBaseUrl(appEnv);
 
   if ((appEnv === "production" || appEnv === "preview") && LOCALHOST_PATTERN.test(base)) {

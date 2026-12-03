@@ -13,6 +13,8 @@ import { User } from "@/models/User";
 import { verifyPassword } from "@/server/auth/auth";
 import { RateLimitBucket } from "@/models/RateLimitBucket";
 import { getJwtSecret } from "@/lib/env";
+import { getServerConfig } from "@/server/env/config";
+import { isInfrastructureError, recordError } from "@/server/observability/error-buffer";
 
 /** Constant-time string comparison to prevent timing side-channel attacks */
 function timingSafeEqualStr(a: string, b: string): boolean {
@@ -171,6 +173,15 @@ export async function POST(request: NextRequest) {
           scope: "admin_login",
           account: hashedIdentifier,
         });
+        recordError({
+          timestamp: new Date().toISOString(),
+          method: "POST",
+          url: "/api/admin/login",
+          statusCode: 503,
+          message: "Rate-limit store unavailable (MongoDB degraded)",
+          code: "RATE_LIMIT_STORE_UNAVAILABLE",
+          severity: "CRITICAL",
+        });
         return NextResponse.json(
           {
             error:
@@ -231,6 +242,16 @@ export async function POST(request: NextRequest) {
       }
     } catch (dbErr) {
       console.error("Admin DB auth check error:", dbErr);
+      recordError({
+        timestamp: new Date().toISOString(),
+        method: "POST",
+        url: "/api/admin/login",
+        statusCode: isInfrastructureError(dbErr) ? 503 : 500,
+        message: dbErr instanceof Error ? dbErr.message : "Admin DB auth check error",
+        code: isInfrastructureError(dbErr) ? "DATABASE_UNAVAILABLE" : "ADMIN_AUTH_DB_ERROR",
+        stack: dbErr instanceof Error ? dbErr.stack : undefined,
+        severity: isInfrastructureError(dbErr) ? "CRITICAL" : "ERROR",
+      });
     }
 
     if (!authenticatedAdmin) {
@@ -263,7 +284,8 @@ export async function POST(request: NextRequest) {
       // ignore
     }
 
-    const primaryTenant = process.env.PRIMARY_TENANT_ID?.trim() || "angkon-main";
+    const { env: envCfg } = getServerConfig();
+    const primaryTenant = envCfg.primaryTenantId;
     const token = await sign(
       {
         sub: authenticatedAdmin.sub,
@@ -287,13 +309,23 @@ export async function POST(request: NextRequest) {
     // HttpOnly cookie — not accessible from JS (XSS-safe)
     response.cookies.set("nb_admin_token", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: envCfg.nodeEnvIsProduction,
       sameSite: "lax",
       maxAge: 60 * 60 * 8, // 8 hours
       path: "/",
     });
     return response;
-  } catch {
+  } catch (err) {
+    recordError({
+      timestamp: new Date().toISOString(),
+      method: "POST",
+      url: "/api/admin/login",
+      statusCode: 500,
+      message: err instanceof Error ? err.message : "Login failed",
+      code: "INTERNAL_ERROR",
+      stack: err instanceof Error ? err.stack : undefined,
+      severity: "ERROR",
+    });
     return NextResponse.json({ error: "Login failed" }, { status: 500 });
   }
 }

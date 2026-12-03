@@ -1,6 +1,7 @@
 import { normalizeMetaContentId, normalizeMetaContentIds } from "@/lib/meta-product-id";
+import { getPublicPixelId } from "@/lib/public-env";
 
-export const FB_PIXEL_ID = process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID?.trim() || "";
+export const FB_PIXEL_ID = getPublicPixelId();
 
 declare global {
   interface Window {

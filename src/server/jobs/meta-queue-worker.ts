@@ -1,6 +1,8 @@
 ﻿import { drainMetaCapiQueue } from "@/server/meta/capi/meta-capi";
 import { isTransientDatabaseError } from "@/lib/mongodb-dns";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
+import { recordBackgroundError } from "@/server/observability/error-buffer";
+import { getServerConfig } from "@/server/env/config";
 
 const WORKER_INTERVAL_MS = 60 * 1000; // 60 seconds
 let isWorkerRunning = false;
@@ -25,6 +27,7 @@ export async function runMetaQueueDrainPass(tenantId = DEFAULT_TENANT_ID): Promi
   } catch (err) {
     if (!isTransientDatabaseError(err)) {
       console.warn("[Meta Queue Worker] Error during scheduled queue drain pass:", err);
+      recordBackgroundError("meta-queue-worker", err, "ERROR", "META_QUEUE_DRAIN_FAILED");
     }
   } finally {
     isWorkerRunning = false;
@@ -42,7 +45,7 @@ export function startMetaQueueWorker(tenantId = DEFAULT_TENANT_ID): void {
 
   // In Vercel serverless environments or when explicitly disabled for multi-replica
   // scaling (where an external cron job or dedicated worker container drains the queue):
-  if (process.env.VERCEL || process.env.DISABLE_IN_PROCESS_WORKERS === "true") {
+  if (process.env.VERCEL || getServerConfig().env.disableInProcessWorkers) {
     return;
   }
 

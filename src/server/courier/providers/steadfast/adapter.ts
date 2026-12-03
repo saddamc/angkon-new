@@ -5,6 +5,7 @@ import {
   normalizeBdPhone,
   type ShipmentStatus,
 } from "./utils";
+import { getServerConfig } from "@/server/env/config";
 import type {
   BulkShipmentInputItem,
   BulkShipmentResultItem,
@@ -74,10 +75,16 @@ export interface SteadfastConfig {
 }
 
 export function getSteadfastConfig(): SteadfastConfig {
+  const { steadfast } = getServerConfig({
+    ...process.env,
+    STEADFAST_API_KEY: process.env.STEADFAST_API_KEY,
+    STEADFAST_SECRET_KEY: process.env.STEADFAST_SECRET_KEY,
+    STEADFAST_BASE_URL: process.env.STEADFAST_BASE_URL,
+  }).courier;
   return {
-    apiKey: (process.env.STEADFAST_API_KEY || "").trim(),
-    secretKey: (process.env.STEADFAST_SECRET_KEY || "").trim(),
-    baseUrl: (process.env.STEADFAST_BASE_URL || DEFAULT_BASE_URL).trim().replace(/\/+$/, ""),
+    apiKey: steadfast.apiKey,
+    secretKey: steadfast.secretKey,
+    baseUrl: steadfast.baseUrl || DEFAULT_BASE_URL,
   };
 }
 

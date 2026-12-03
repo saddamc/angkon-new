@@ -1,25 +1,29 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getDbProducts, type DbProductQuery } from "@/lib/db/products";
+import { withPublicRoute, parseSearchParams } from "@/server/http";
 
-export async function GET(request: NextRequest) {
-  try {
-    const { searchParams } = request.nextUrl;
-    const page = parseInt(searchParams.get("page") ?? "1", 10);
-    const perPage = parseInt(searchParams.get("perPage") ?? "12", 10);
-    const search = searchParams.get("search") || undefined;
-    const category = searchParams.get("category") || undefined;
-    const onSale = searchParams.get("onSale") === "true";
-    const orderby = (searchParams.get("orderby") as DbProductQuery["orderby"]) || undefined;
-    const order = (searchParams.get("order") as DbProductQuery["order"]) || undefined;
+const productsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).optional().default(1),
+  perPage: z.coerce.number().int().min(1).max(200).optional().default(12),
+  search: z.string().trim().optional(),
+  category: z.string().trim().optional(),
+  onSale: z.string().optional(),
+  orderby: z.string().optional(),
+  order: z.string().optional(),
+});
 
+export const GET = withPublicRoute(
+  async (request) => {
+    const query = parseSearchParams(request, productsQuerySchema);
     const products = await getDbProducts({
-      page,
-      perPage,
-      search,
-      category,
-      onSale,
-      orderby,
-      order,
+      page: query.page,
+      perPage: query.perPage,
+      search: query.search || undefined,
+      category: query.category || undefined,
+      onSale: query.onSale === "true",
+      orderby: (query.orderby as DbProductQuery["orderby"]) || undefined,
+      order: (query.order as DbProductQuery["order"]) || undefined,
     });
 
     return NextResponse.json(products, {
@@ -27,8 +31,6 @@ export async function GET(request: NextRequest) {
         "Cache-Control": "public, max-age=15, s-maxage=60, stale-while-revalidate=300",
       },
     });
-  } catch (error) {
-    console.error("API /products error:", error);
-    return NextResponse.json([], { status: 500 });
-  }
-}
+  },
+  { autoConnectDb: false, defaultErrorMessage: "Failed to fetch products" }
+);

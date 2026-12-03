@@ -1,11 +1,12 @@
 import crypto from "crypto";
+import { getServerConfig } from "@/server/env/config";
 
 export function verifyEcourierWebhookSignature(args: {
   secret?: string | null;
   signature?: string | null;
   rawBody: string;
 }): { valid: boolean; reason?: string } {
-  const secret = (args.secret || process.env.ECOURIER_WEBHOOK_SECRET || "").trim();
+  const secret = (args.secret || getServerConfig().courier.ecourier.webhookSecret).trim();
 
   if (!secret) {
     return {

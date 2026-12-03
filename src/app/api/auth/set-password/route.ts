@@ -1,8 +1,10 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { getSessionUserId, hashPassword, validatePassword, verifyPassword } from "@/server/auth/auth";
 import { publicUser } from "@/server/auth/account";
+import { withPublicRoute, parseJsonBody, Errors } from "@/server/http";
 import {
   clientIp,
   hashIp,
@@ -11,14 +13,19 @@ import {
   createRateLimitResponse,
 } from "@/server/security/rate-limit";
 
+const setPasswordBodySchema = z.object({
+  password: z.unknown(),
+  currentPassword: z.string().optional(),
+});
+
 /**
  * POST /api/auth/set-password { password, currentPassword? }
- * - Account has a password → currentPassword is required (change password).
- * - Account has none (created at checkout) → the password is saved but the email stays
+ * - Account has a password -> currentPassword is required (change password).
+ * - Account has none (created at checkout) -> the password is saved but the email stays
  *   unverified until the customer follows the emailed verification link.
  */
-export async function POST(request: NextRequest) {
-  try {
+export const POST = withPublicRoute(
+  async (request: NextRequest) => {
     const ip = clientIp(request);
     const limit = await rateLimitProgressive(`auth-set-password:ip:${hashIp(ip)}`, 10, 15 * 60, {
       failClosed: true,
@@ -34,35 +41,33 @@ export async function POST(request: NextRequest) {
 
     const userId = getSessionUserId(request);
     if (!userId) {
-      return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+      throw Errors.unauthorized("Please sign in first.");
     }
 
-    const body = await request.json();
+    const body = await parseJsonBody(request, setPasswordBodySchema);
     const passwordError = validatePassword(body.password);
     if (passwordError) {
-      return NextResponse.json({ error: passwordError }, { status: 400 });
+      throw Errors.badRequest(passwordError);
     }
 
     await connectToDatabase();
     const user = await User.findById(userId);
     if (!user) {
-      return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+      throw Errors.unauthorized("Please sign in first.");
     }
 
     if (user.password) {
       if (typeof body.currentPassword !== "string" || !verifyPassword(body.currentPassword, user.password)) {
-        return NextResponse.json({ error: "Your current password is incorrect." }, { status: 400 });
+        throw Errors.badRequest("Your current password is incorrect.");
       }
     }
 
     // Setting a password never proves ownership of the email. Marking the account verified here
     // would let anyone who typed a stranger's address at checkout claim it as "verified", defeating
     // every verified-email ownership check. Only the emailed link/code may verify the address.
-    user.password = hashPassword(body.password);
+    user.password = hashPassword(body.password as string);
     await user.save();
     return NextResponse.json({ ok: true, user: publicUser(user) });
-  } catch (error) {
-    console.error("Set password error:", error);
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
-  }
-}
+  },
+  { autoConnectDb: false, defaultErrorMessage: "Something went wrong. Please try again." }
+);

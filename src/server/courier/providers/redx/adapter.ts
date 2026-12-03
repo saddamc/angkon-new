@@ -9,17 +9,19 @@ import type {
 import type { RedxConfig, RedxAreaItem } from "./types";
 import { REDX_CAPABILITIES } from "./types";
 import { mapRedxStatus } from "./mapper";
+import { getServerConfig } from "@/server/env/config";
 
 const DEFAULT_BASE_URL = "https://openapi.redx.com.bd/v1.0.0-beta";
 const TIMEOUT_MS = 12_000;
 
 export function getRedxConfig(): RedxConfig {
+  const { apiToken, baseUrl, areaId, areaName, pickupStoreId } = getServerConfig().courier.redx;
   return {
-    token: (process.env.REDX_API_TOKEN || "").trim(),
-    baseUrl: (process.env.REDX_BASE_URL || DEFAULT_BASE_URL).trim().replace(/\/+$/, ""),
-    defaultAreaId: (process.env.REDX_AREA_ID || "").trim(),
-    defaultAreaName: (process.env.REDX_AREA_NAME || "").trim(),
-    pickupStoreId: (process.env.REDX_PICKUP_STORE_ID || "").trim(),
+    token: apiToken,
+    baseUrl: baseUrl || DEFAULT_BASE_URL,
+    defaultAreaId: areaId,
+    defaultAreaName: areaName,
+    pickupStoreId,
   };
 }
 

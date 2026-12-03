@@ -1,34 +1,38 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { z } from "zod";
 import { MetaEventLog } from "@/models/MetaEventLog";
 import { sendMetaCapiEvent, MetaCapiEventPayload } from "@/server/meta/capi/meta-capi";
-import { requireSuperAdminSession } from "@/server/auth/admin-auth";
+import { Errors, withAdminRoute } from "@/server/http";
 
 export const dynamic = "force-dynamic";
+
+const retryBodySchema = z
+  .object({
+    logId: z.string().trim().optional(),
+    eventId: z.string().trim().optional(),
+  })
+  .transform((b) => ({
+    logId: b.logId || undefined,
+    eventId: b.eventId || undefined,
+  }));
 
 /**
  * Admin action to manually trigger a retry for a failed or retrying CAPI event.
  * Re-uses the existing log record and its original eventId to guarantee idempotency.
  */
-export async function POST(request: NextRequest) {
-  try {
-    const auth = await requireSuperAdminSession(request);
-    if (!auth.authorized) {
-      return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const body = await request.json().catch(() => null);
-    const logId = body?.logId ? String(body.logId).trim() : undefined;
-    const eventId = body?.eventId ? String(body.eventId).trim() : undefined;
+export const POST = withAdminRoute(
+  async (request: NextRequest, { tenantId }) => {
+    const rawBody = await request.json().catch(() => ({}));
+    const parsed = retryBodySchema.safeParse(rawBody);
+    const logId = parsed.success ? parsed.data.logId : undefined;
+    const eventId = parsed.success ? parsed.data.eventId : undefined;
 
     if (!logId && !eventId) {
-      return NextResponse.json({ error: "Missing logId or eventId" }, { status: 400 });
+      throw Errors.badRequest("Missing logId or eventId");
     }
 
-    await connectToDatabase();
-
     const query: Record<string, unknown> = {
-      tenantId: auth.tenantId,
+      tenantId,
       source: "server",
     };
     if (logId) query._id = logId;
@@ -40,10 +44,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (doc.status === "processing") {
-      return NextResponse.json(
-        { error: "Event is currently being processed by another worker lease." },
-        { status: 409 }
-      );
+      throw Errors.conflict("Event is currently being processed by another worker lease.");
     }
 
     const payload: MetaCapiEventPayload = {
@@ -54,12 +55,11 @@ export async function POST(request: NextRequest) {
       actionSource: "website",
       customData: doc.parameters as unknown as MetaCapiEventPayload["customData"],
       testEventCode: doc.testEventCode,
-      tenantId: auth.tenantId,
+      tenantId,
     };
 
     // Execute delivery attempt using original eventId
-    const response = await sendMetaCapiEvent(payload, undefined, undefined, auth.tenantId);
-
+    const response = await sendMetaCapiEvent(payload, undefined, undefined, tenantId);
     const updatedDoc = await MetaEventLog.findById(doc._id).lean();
 
     return NextResponse.json({
@@ -70,8 +70,10 @@ export async function POST(request: NextRequest) {
       error: response.error,
       event: updatedDoc,
     });
-  } catch (error) {
-    console.error("POST /api/admin/meta/capi/retry error:", error);
-    return NextResponse.json({ error: "Failed to retry event dispatch" }, { status: 500 });
+  },
+  {
+    superAdminOnly: true,
+    requireMetaSuite: true,
+    defaultErrorMessage: "Failed to retry event dispatch",
   }
-}
+);

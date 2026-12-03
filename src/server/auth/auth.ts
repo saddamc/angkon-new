@@ -4,6 +4,7 @@ import type { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { User, IUser } from "@/models/User";
 import { getJwtSecret } from "@/lib/env";
+import { getServerConfig, resolveSiteUrlFromEnv } from "@/server/env/config";
 
 export const AUTH_COOKIE_NAME = "angkon_user_token";
 
@@ -139,7 +140,7 @@ export function setSessionCookie(
 ): void {
   response.cookies.set(AUTH_COOKIE_NAME, createAuthToken(user), {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: getServerConfig().env.nodeEnvIsProduction,
     sameSite: "lax",
     maxAge: SESSION_MAX_AGE_SECONDS,
     path: "/",
@@ -192,8 +193,8 @@ export function normalizeEmail(value: unknown): string {
 
 /** Public base URL for links in emails. Prefer an explicit env var in production. */
 export function getSiteUrl(request?: NextRequest): string {
-  const fromEnv = process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL;
-  if (fromEnv) return fromEnv.replace(/\/$/, "");
+  const fromEnv = resolveSiteUrlFromEnv(process.env, "");
+  if (fromEnv) return fromEnv;
   if (request) {
     // The dev server binds to 0.0.0.0, which browsers can't open — prefer the
     // host the visitor actually used (also correct behind Vercel's proxy).
@@ -219,7 +220,7 @@ export function getSiteUrl(request?: NextRequest): string {
  * configure that same verified domain (including its www alias).
  */
 export function getEmailSiteUrl(): string {
-  const configured = process.env.EMAIL_SITE_URL?.trim();
+  const configured = getServerConfig().urls.emailSiteUrl;
   if (configured) {
     try {
       const url = new URL(configured);

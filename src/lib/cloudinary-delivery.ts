@@ -1,4 +1,5 @@
 import { normalizeKnownCloudinaryProductUrl } from "./cloudinary-tawakkal-assets";
+import { getPublicCloudinaryCloudName } from "./public-env";
 
 const KNOWN_CUSTOM_DELIVERY_DOMAINS = new Set([
   "img.angkon.net",
@@ -54,8 +55,8 @@ export function buildCloudinaryDeliveryUrl(
     let prefix = customDomain ? "" : sourcePrefix;
     if (!customDomain && !prefix) {
       const cloudName =
-        process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME?.trim() ||
-        process.env.CLOUDINARY_CLOUD_NAME?.trim();
+        getPublicCloudinaryCloudName() ||
+        (typeof window === "undefined" ? process.env.CLOUDINARY_CLOUD_NAME?.trim() : "");
       if (!cloudName) return normalized;
       prefix = `/${cloudName}`;
     }

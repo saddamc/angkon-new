@@ -1,11 +1,8 @@
+import { getPublicSiteUrl } from "@/lib/public-env";
+
 /** Public storefront origin (not WordPress / admin host). */
 export function getStorefrontOrigin(): string {
-  const fromEnv =
-    typeof process !== "undefined"
-      ? process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "")
-      : undefined;
-  if (fromEnv) return fromEnv;
-  return "https://angkon.net";
+  return getPublicSiteUrl();
 }
 
 /** URL-friendly slug from product name for /products/{slug} URLs. */

@@ -52,18 +52,43 @@ test("environment isolation: explicit APP_ENVIRONMENT and database mappings", as
   assert.equal(parsed.sanitizedUri.includes("pass"), false);
 });
 
-test("environment isolation: non-production connecting to 'angkon' succeeds with security warning and never leaks credentials", async () => {
+test("environment isolation: non-production isolates away from 'angkon' unless ALLOW_PRODUCTION_DB_ACCESS=true", async () => {
   const { validateDatabaseConnection } = await import("../src/server/env/app-environment.ts");
 
   const prodUri = "mongodb+srv://user:secret@cluster0.sdaudkh.mongodb.net/angkon?retryWrites=true";
+  const prevAllowProd = process.env.ALLOW_PRODUCTION_DB_ACCESS;
+  const prevDevUri = process.env.DATABASE_URL_DEV;
 
-  for (const env of ["development", "preview", "test"] as const) {
-    const res = validateDatabaseConnection(prodUri, env);
-    assert.equal(res.valid, true);
-    assert.equal(res.actualDatabase, "angkon");
-    assert.equal(res.isProductionDatabase, true);
-    assert.match(res.productionWarning || "", /ACTIVE DATABASE IS PRODUCTION/);
-    assert.equal((res.sanitizedHost || "").includes("secret"), false, "Credentials must never leak");
+  try {
+    delete process.env.DATABASE_URL_DEV;
+
+    delete process.env.ALLOW_PRODUCTION_DB_ACCESS;
+    for (const [env, expectedDb] of [
+      ["development", "angkon_dev"],
+      ["preview", "angkon_preview"],
+      ["test", "angkon_test"],
+    ] as const) {
+      const isolated = validateDatabaseConnection(prodUri, env);
+      assert.equal(isolated.valid, true);
+      assert.equal(isolated.actualDatabase, expectedDb);
+      assert.equal(isolated.isProductionDatabase, false);
+      assert.equal((isolated.sanitizedHost || "").includes("secret"), false, "Credentials must never leak");
+    }
+
+    process.env.ALLOW_PRODUCTION_DB_ACCESS = "true";
+    for (const env of ["development", "preview", "test"] as const) {
+      const res = validateDatabaseConnection(prodUri, env);
+      assert.equal(res.valid, true);
+      assert.equal(res.actualDatabase, "angkon");
+      assert.equal(res.isProductionDatabase, true);
+      assert.match(res.productionWarning || "", /ALLOW_PRODUCTION_DB_ACCESS=true/);
+      assert.equal((res.sanitizedHost || "").includes("secret"), false, "Credentials must never leak");
+    }
+  } finally {
+    if (prevAllowProd === undefined) delete process.env.ALLOW_PRODUCTION_DB_ACCESS;
+    else process.env.ALLOW_PRODUCTION_DB_ACCESS = prevAllowProd;
+    if (prevDevUri === undefined) delete process.env.DATABASE_URL_DEV;
+    else process.env.DATABASE_URL_DEV = prevDevUri;
   }
 });
 
@@ -75,7 +100,7 @@ test("environment isolation: production allows any database configured in DATABA
   assert.equal(devRes.valid, true);
   assert.equal(devRes.actualDatabase, "angkon_dev");
   assert.equal(devRes.isProductionDatabase, false);
-  assert.match(devRes.productionWarning || "", /manually configured via DATABASE_URL/);
+  assert.match(devRes.productionWarning || "", /manually configured to 'angkon_dev' instead of 'angkon'/);
 
   const customUri = "mongodb+srv://user:secret@cluster0.sdaudkh.mongodb.net/angkon_v2_custom?retryWrites=true";
   const customRes = validateDatabaseConnection(customUri, "production");
@@ -165,20 +190,28 @@ test("courier safety: non-production forces mock mode and disables live bookings
   assert.equal(isLocalTestOrder("ANG-887618-237", { phone: "01700000000" }), true);
 });
 
+const configModule = fs.readFileSync("src/server/env/config.ts", "utf8");
+const metaDispatcherModule = fs.existsSync("src/server/meta/capi/event-dispatcher.ts")
+  ? fs.readFileSync("src/server/meta/capi/event-dispatcher.ts", "utf8")
+  : metaCapiModule;
+
 test("external side-effects: emails suppressed in non-production", () => {
   assert.ok(emailModule.includes("appEnv !== \"production\""));
-  assert.ok(emailModule.includes("ENABLE_REAL_EMAIL"));
+  assert.ok(configModule.includes("ENABLE_REAL_EMAIL") && emailModule.includes("enableRealEmail"));
   assert.ok(emailModule.includes("Non-production email delivery suppressed"));
 });
 
 test("external side-effects: Cloudinary deletions blocked in non-production", () => {
   assert.ok(cloudinaryModule.includes("appEnv !== \"production\""));
-  assert.ok(cloudinaryModule.includes("ALLOW_PROD_CLOUDINARY_MUTATIONS"));
+  assert.ok(configModule.includes("ALLOW_PROD_CLOUDINARY_MUTATIONS") && cloudinaryModule.includes("allowProdMutations"));
   assert.ok(cloudinaryModule.includes("safely mocked"));
 });
 
 test("external side-effects: Meta CAPI events protected without test code", () => {
-  assert.ok(metaCapiModule.includes("appEnv !== \"production\""));
-  assert.ok(metaCapiModule.includes("testCode"));
-  assert.ok(metaCapiModule.includes("ENABLE_PRODUCTION_META_EVENTS"));
+  assert.ok(metaDispatcherModule.includes("appEnv !== \"production\""));
+  assert.ok(metaDispatcherModule.includes("testCode"));
+  assert.ok(
+    configModule.includes("ENABLE_PRODUCTION_META_EVENTS") &&
+      metaDispatcherModule.includes("enableProductionEvents")
+  );
 });

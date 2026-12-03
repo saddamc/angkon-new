@@ -1,103 +1,94 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { requireSuperAdminSession } from "@/server/auth/admin-auth";
-import { connectToDatabase } from "@/lib/mongodb";
 import { MetaAdImportJob } from "@/models/MetaAdImportJob";
 import {
   createAndRunAdImportJob,
   resumeAdImportJob,
 } from "@/server/meta/marketing/meta-marketing-api";
 import { MetaAdReportingLevel } from "@/models/MetaAdReport";
+import { withAdminRoute } from "@/server/http";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest) {
-  try {
-    const auth = await requireSuperAdminSession(request);
-    if (!auth.authorized) {
-      return auth.response || NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-    }
-
-    await connectToDatabase();
-    const jobs = await MetaAdImportJob.find({ tenantId: auth.tenantId })
+export const GET = withAdminRoute(
+  async (_request: NextRequest, { tenantId }) => {
+    const jobs = await MetaAdImportJob.find({ tenantId })
       .sort({ createdAt: -1 })
       .limit(10)
       .lean();
 
     return NextResponse.json({
       ok: true,
-      tenantId: auth.tenantId,
+      tenantId,
       jobs,
     });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Error listing sync jobs";
-    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+  },
+  {
+    superAdminOnly: true,
+    requireMetaSuite: true,
+    defaultErrorMessage: "Error listing sync jobs",
   }
-}
+);
 
-export async function POST(request: NextRequest) {
-  try {
-    const auth = await requireSuperAdminSession(request);
-    if (!auth.authorized) {
-      return auth.response || NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-    }
+export const POST = withAdminRoute(
+  async (request: NextRequest, { tenantId }) => {
+    try {
+      const body = await request.json().catch(() => ({}));
+      const { action, jobId, since, until, level } = body;
 
-    const body = await request.json().catch(() => ({}));
-    const { action, jobId, since, until, level } = body;
+      if (action === "resume" && jobId) {
+        const job = await resumeAdImportJob(jobId);
+        return NextResponse.json({
+          ok: true,
+          tenantId,
+          message: `Job ${jobId} status is now ${job.status}.`,
+          job,
+        });
+      }
 
-    if (action === "resume" && jobId) {
-      const job = await resumeAdImportJob(jobId);
+      const today = new Date().toISOString().slice(0, 10);
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+
+      const sinceDate = since || thirtyDaysAgo;
+      const untilDate = until || today;
+      const targetLevel: MetaAdReportingLevel = level || "campaign";
+
+      const job = await createAndRunAdImportJob({
+        since: sinceDate,
+        until: untilDate,
+        level: targetLevel,
+        tenantId,
+      });
+
       return NextResponse.json({
         ok: true,
-        tenantId: auth.tenantId,
-        message: `Job ${jobId} status is now ${job.status}.`,
+        tenantId,
+        message: `Sync job ${job.jobId} completed with status: ${job.status}.`,
         job,
       });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Error running sync job";
+      return NextResponse.json({ ok: false, error: message }, { status: 400 });
     }
-
-    const today = new Date().toISOString().slice(0, 10);
-    const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-
-    const sinceDate = since || thirtyDaysAgo;
-    const untilDate = until || today;
-    const targetLevel: MetaAdReportingLevel = level || "campaign";
-
-    const job = await createAndRunAdImportJob({
-      since: sinceDate,
-      until: untilDate,
-      level: targetLevel,
-      tenantId: auth.tenantId,
-    });
-
-    return NextResponse.json({
-      ok: true,
-      tenantId: auth.tenantId,
-      message: `Sync job ${job.jobId} completed with status: ${job.status}.`,
-      job,
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Error running sync job";
-    return NextResponse.json({ ok: false, error: message }, { status: 400 });
+  },
+  {
+    superAdminOnly: true,
+    requireMetaSuite: true,
+    autoConnectDb: false,
+    defaultErrorMessage: "Error running sync job",
   }
-}
+);
 
-export async function DELETE(request: NextRequest) {
-  try {
-    const auth = await requireSuperAdminSession(request);
-    if (!auth.authorized) {
-      return auth.response || NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { searchParams } = new URL(request.url);
+export const DELETE = withAdminRoute(
+  async (request: NextRequest, { tenantId }) => {
+    const searchParams = request.nextUrl.searchParams;
     const jobId = searchParams.get("jobId");
     const status = searchParams.get("status");
 
-    await connectToDatabase();
-
     if (jobId) {
-      const res = await MetaAdImportJob.deleteOne({ tenantId: auth.tenantId, jobId });
+      const res = await MetaAdImportJob.deleteOne({ tenantId, jobId });
       return NextResponse.json({
         ok: true,
-        tenantId: auth.tenantId,
+        tenantId,
         message: `Deleted job ${jobId}`,
         deletedCount: res.deletedCount,
       });
@@ -105,12 +96,12 @@ export async function DELETE(request: NextRequest) {
 
     if (status === "failed") {
       const res = await MetaAdImportJob.deleteMany({
-        tenantId: auth.tenantId,
+        tenantId,
         status: "failed",
       });
       return NextResponse.json({
         ok: true,
-        tenantId: auth.tenantId,
+        tenantId,
         message: `Cleared ${res.deletedCount} failed sync job(s).`,
         deletedCount: res.deletedCount,
       });
@@ -120,9 +111,10 @@ export async function DELETE(request: NextRequest) {
       { ok: false, error: "Specify jobId or status=failed to delete." },
       { status: 400 }
     );
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Error deleting sync jobs";
-    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+  },
+  {
+    superAdminOnly: true,
+    requireMetaSuite: true,
+    defaultErrorMessage: "Error deleting sync jobs",
   }
-}
-
+);

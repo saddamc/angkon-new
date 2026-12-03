@@ -6,6 +6,7 @@ import {
 } from "@/models/MetaCatalogConfig";
 import { callMetaGraphApi, MetaGraphApiError } from "@/lib/integrations/meta/client";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
+import { getServerConfig } from "@/server/env/config";
 
 export interface CatalogConnectionVerificationResult {
   ok: boolean;
@@ -29,13 +30,14 @@ export async function getOrInitCatalogConfig(
 ): Promise<IMetaCatalogConfig> {
   const safeTenant = tenantId?.trim() || DEFAULT_TENANT_ID;
 
+  const defaultGraphVersion = getServerConfig().meta.graphApiVersion;
   try {
     await connectToDatabase();
     let config = await MetaCatalogConfig.findOne({ tenantId: safeTenant });
     if (!config) {
       config = await MetaCatalogConfig.create({
         tenantId: safeTenant,
-        graphApiVersion: process.env.META_GRAPH_API_VERSION || "v22.0",
+        graphApiVersion: defaultGraphVersion,
       });
     }
     return config;
@@ -43,7 +45,7 @@ export async function getOrInitCatalogConfig(
     if (!inMemoryConfigs.has(safeTenant)) {
       const memDoc = new MetaCatalogConfig({
         tenantId: safeTenant,
-        graphApiVersion: process.env.META_GRAPH_API_VERSION || "v22.0",
+        graphApiVersion: defaultGraphVersion,
       });
       memDoc.save = async function () {
         return this;

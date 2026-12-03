@@ -1,32 +1,36 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
+import { z } from "zod";
 import { calculateShipping } from "@/lib/shipping";
 import { getProductDeliveryRates, getShippingSettings } from "@/server/settings/shipping";
+import { withPublicRoute, parseJsonBody } from "@/server/http";
 
 const MAX_ITEMS = 100;
+
+const shippingQuoteSchema = z.object({
+  district: z.string().trim().max(80).optional().default(""),
+  city: z.string().trim().max(80).optional().default(""),
+  discount: z.coerce.number().finite().min(0).optional().default(0),
+  items: z
+    .array(
+      z.object({
+        productId: z.coerce.number().int().min(0).optional().default(0),
+        price: z.coerce.number().finite().min(0).optional().default(0),
+        quantity: z.coerce.number().int().min(1).optional().default(1),
+      })
+    )
+    .max(MAX_ITEMS)
+    .optional()
+    .default([]),
+});
 
 /**
  * POST /api/shipping/quote { district?: string, items: [{ productId, price, quantity }] }
  * Public and read-only. Uses exactly the same rule as order creation, so the
  * delivery fee a customer sees in the cart / checkout is the fee they are charged.
  */
-export async function POST(request: NextRequest) {
-  try {
-    const body = (await request.json()) as { district?: unknown; city?: unknown; discount?: unknown; items?: unknown };
-    const district = typeof body.district === "string" ? body.district.trim().slice(0, 80) : "";
-    const city = typeof body.city === "string" ? body.city.trim().slice(0, 80) : "";
-    const discount = Math.max(0, Number(body.discount) || 0);
-    const rawItems = Array.isArray(body.items) ? body.items.slice(0, MAX_ITEMS) : [];
-
-    const items = rawItems.map((item) => {
-      const i = (item ?? {}) as Record<string, unknown>;
-      const price = Number(i.price);
-      const quantity = Math.max(1, Math.floor(Number(i.quantity)) || 1);
-      return {
-        productId: Number(i.productId) || 0,
-        price: Number.isFinite(price) && price > 0 ? price : 0,
-        quantity,
-      };
-    });
+export const POST = withPublicRoute(
+  async (request) => {
+    const { district, city, discount, items } = await parseJsonBody(request, shippingQuoteSchema);
 
     const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
     const [settings, rates] = await Promise.all([
@@ -45,9 +49,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(
       { quote, subtotal },
-      { headers: { "Cache-Control": "private, no-transform" } },
+      { headers: { "Cache-Control": "private, no-transform" } }
     );
-  } catch {
-    return NextResponse.json({ error: "Could not calculate delivery." }, { status: 400 });
-  }
-}
+  },
+  { autoConnectDb: false, defaultErrorMessage: "Could not calculate delivery." }
+);

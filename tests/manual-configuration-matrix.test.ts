@@ -135,7 +135,7 @@ test("Permitted Combination 3: Production DB + Live Payment + Live Courier (in p
   assert.equal(dbValidation.valid, true);
   assert.equal(dbValidation.actualDatabase, "angkon");
   assert.equal(dbValidation.isProductionDatabase, true);
-  assert.ok(dbValidation.productionWarning?.includes("ACTIVE DATABASE IS PRODUCTION: 'angkon'"));
+  assert.equal(dbValidation.productionWarning, null);
 
   const prevEnv = process.env.APP_ENVIRONMENT;
   const prevMode = process.env.SSLCOMMERZ_MODE;
@@ -231,13 +231,28 @@ test("Permitted Combination 5: Production DB + Mock Courier (Decoupled mock cour
   }
 });
 
-test("Manual DB Selection: Non-production connecting to 'angkon' runs with security warning", () => {
+test("Manual DB Selection: Non-production isolates by default and requires ALLOW_PRODUCTION_DB_ACCESS=true for 'angkon'", () => {
   const prodUri = "mongodb+srv://user:secret@cluster.mongodb.net/angkon?retryWrites=true";
-  const res = validateDatabaseConnection(prodUri, "development");
-  assert.equal(res.valid, true);
-  assert.equal(res.actualDatabase, "angkon");
-  assert.equal(res.isProductionDatabase, true);
-  assert.match(res.productionWarning || "", /ACTIVE DATABASE IS PRODUCTION: 'angkon'/);
+  const prevAllowProd = process.env.ALLOW_PRODUCTION_DB_ACCESS;
+  const prevDevUri = process.env.DATABASE_URL_DEV;
+  try {
+    delete process.env.DATABASE_URL_DEV;
+    delete process.env.ALLOW_PRODUCTION_DB_ACCESS;
+    const isolated = validateDatabaseConnection(prodUri, "development");
+    assert.equal(isolated.valid, true);
+    assert.equal(isolated.actualDatabase, "angkon_dev");
+    assert.equal(isolated.isProductionDatabase, false);
+
+    setEnv("ALLOW_PRODUCTION_DB_ACCESS", "true");
+    const res = validateDatabaseConnection(prodUri, "development");
+    assert.equal(res.valid, true);
+    assert.equal(res.actualDatabase, "angkon");
+    assert.equal(res.isProductionDatabase, true);
+    assert.match(res.productionWarning || "", /ALLOW_PRODUCTION_DB_ACCESS=true/);
+  } finally {
+    setEnv("ALLOW_PRODUCTION_DB_ACCESS", prevAllowProd);
+    setEnv("DATABASE_URL_DEV", prevDevUri);
+  }
 });
 
 test("Manual DB Selection: Production allows manually configured 'angkon_dev' via DATABASE_URL with notice", () => {

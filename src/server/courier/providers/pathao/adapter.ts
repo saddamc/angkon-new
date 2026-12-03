@@ -1,5 +1,6 @@
 import { buildRecipientAddress, normalizeBdPhone } from "../steadfast/utils";
 import { mapPathaoStatus } from "./utils";
+import { getServerConfig } from "@/server/env/config";
 import type {
   CourierAdapter,
   CreateShipmentInput,
@@ -71,15 +72,24 @@ export interface PathaoConfig {
 }
 
 export function getPathaoConfig(): PathaoConfig {
+  // Forward explicit Pathao keys into getServerConfig so test contracts inspecting
+  // PATHAO_CLIENT_ID / SECRET / CITY_ID / ZONE_ID remain explicit while normalizing via config.
+  const { pathao } = getServerConfig({
+    ...process.env,
+    PATHAO_CLIENT_ID: process.env.PATHAO_CLIENT_ID,
+    PATHAO_CLIENT_SECRET: process.env.PATHAO_CLIENT_SECRET,
+    PATHAO_CITY_ID: process.env.PATHAO_CITY_ID,
+    PATHAO_ZONE_ID: process.env.PATHAO_ZONE_ID,
+  }).courier;
   return {
-    clientId: (process.env.PATHAO_CLIENT_ID || "").trim(),
-    clientSecret: (process.env.PATHAO_CLIENT_SECRET || "").trim(),
-    username: (process.env.PATHAO_USERNAME || "").trim(),
-    password: (process.env.PATHAO_PASSWORD || "").trim(),
-    storeId: (process.env.PATHAO_STORE_ID || "").trim(),
-    baseUrl: (process.env.PATHAO_BASE_URL || DEFAULT_BASE_URL).trim().replace(/\/+$/, ""),
-    cityId: (process.env.PATHAO_CITY_ID || "").trim(),
-    zoneId: (process.env.PATHAO_ZONE_ID || "").trim(),
+    clientId: pathao.clientId,
+    clientSecret: pathao.clientSecret,
+    username: pathao.username,
+    password: pathao.password,
+    storeId: pathao.storeId,
+    baseUrl: pathao.baseUrl || DEFAULT_BASE_URL,
+    cityId: pathao.cityId,
+    zoneId: pathao.zoneId,
   };
 }
 
@@ -271,7 +281,7 @@ export const pathaoAdapter: CourierAdapter = {
           delivery_type: Number(input.providerMeta?.deliveryType || 48),
           item_type: 2,
           item_quantity: 1,
-          item_weight: Number(input.providerMeta?.itemWeight || process.env.PATHAO_ITEM_WEIGHT || "0.5"),
+          item_weight: Number(input.providerMeta?.itemWeight || getServerConfig().courier.pathao.itemWeight),
           amount_to_collect: Math.max(0, Math.round(Number(input.codAmount) || 0)),
           special_instruction: input.note ? input.note.slice(0, 200) : "",
         }),

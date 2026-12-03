@@ -13,7 +13,7 @@
  * 5. Local test orders are blocked from accidental live booking.
  */
 
-import { getAppEnvironment } from "@/server/env/app-environment";
+import { getServerConfig } from "@/server/env/config";
 
 export type CourierMode = "mock" | "live";
 
@@ -30,24 +30,16 @@ export interface CourierModeConfig {
  * Returns the effective courier operating mode and safety gates.
  */
 export function getCourierModeConfig(): CourierModeConfig {
-  const apiKey = (process.env.STEADFAST_API_KEY || "").trim();
-  const secretKey = (process.env.STEADFAST_SECRET_KEY || "").trim();
-  const hasCredentials = Boolean(apiKey && secretKey);
+  const { env, courier } = getServerConfig();
+  const hasCredentials = Boolean(courier.steadfast.apiKey && courier.steadfast.secretKey);
 
-  const rawMode = (process.env.COURIER_MODE || "").trim().toLowerCase();
-  const liveBookingEnabled = (process.env.STEADFAST_LIVE_BOOKING_ENABLED || "").trim().toLowerCase() === "true";
-
-  // Automated test runners (node --test, vitest, jest) MUST default to mock unless explicitly testing adapter
-  const isTestRunner = process.env.NODE_ENV === "test" || Boolean(process.env.VITEST) || Boolean(process.env.JEST_WORKER_ID);
-
-  // Parse the escape hatch strictly. A raw truthiness check treated
-  // `FORCE_LIVE_COURIER_TEST=false` as enabled, which silently disabled the
-  // non-production mock guard — the exact opposite of what the flag means.
-  const forceLiveCourierTest =
-    (process.env.FORCE_LIVE_COURIER_TEST || "").trim().toLowerCase() === "true";
+  const rawMode = courier.mode;
+  const liveBookingEnabled = courier.steadfastLiveBookingEnabled;
+  const isTestRunner = env.isTestRunner;
+  const forceLiveCourierTest = courier.forceLiveCourierTest;
 
   // Strict Environment Isolation: Non-production environments MUST NEVER use live booking
-  const appEnv = getAppEnvironment();
+  const appEnv = env.appEnv;
   if (appEnv !== "production" && !forceLiveCourierTest) {
     return {
       mode: "mock",

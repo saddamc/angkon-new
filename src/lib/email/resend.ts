@@ -5,6 +5,7 @@ import {
   getAdminOrderEmailHtml,
 } from "./templates";
 import { getAppEnvironment } from "@/server/env/app-environment";
+import { getServerConfig } from "@/server/env/config";
 
 const RESEND_API_URL = "https://api.resend.com/emails";
 
@@ -137,11 +138,12 @@ export async function sendEmail({
 
   let recipients = Array.isArray(to) ? to : [to];
   let emailSubject = subject;
-  const realEmailEnabled = sanitizeEnvValue(process.env.ENABLE_REAL_EMAIL).toLowerCase() === "true";
+  const emailCfg = getServerConfig().email;
+  const realEmailEnabled = emailCfg.enableRealEmail;
 
   // Development & Preview: Prevent accidental customer emails unless explicitly enabled
   if (appEnv !== "production" && !realEmailEnabled) {
-    const safeRedirect = sanitizeEnvValue(process.env.SAFE_TEST_EMAIL);
+    const safeRedirect = sanitizeEnvValue(emailCfg.safeTestEmail);
     if (!safeRedirect) {
       console.info(
         `[Email Mock (${appEnv})] Non-production email delivery suppressed. To: ${recipients.join(", ")} | Subject: "${subject}"`
@@ -152,19 +154,18 @@ export async function sendEmail({
     emailSubject = `[${appEnv.toUpperCase()} TEST - For: ${Array.isArray(to) ? to.join(",") : to}] ${subject}`;
   }
 
-  const apiKey = sanitizeEnvValue(process.env.RESEND_API_KEY);
+  const apiKey = sanitizeEnvValue(emailCfg.resendApiKey);
 
   if (!apiKey) {
     console.warn("⚠️ RESEND_API_KEY is not defined in environment variables. Email skipped.");
     return { success: false, isTransient: true, error: "Missing RESEND_API_KEY" };
   }
 
-  // Use a human-replyable address by default. A no-reply sender reduces trust
-  // and prevents customers from replying when they need order support.
-  const sender = sanitizeEnvValue(from || process.env.EMAIL_FROM) || "ANGKON Orders <orders@angkon.net>";
+  // Use a human-replyable address by default; reply-to comes from centralized config (EMAIL_REPLY_TO).
+  const sender = sanitizeEnvValue(from || emailCfg.from) || "ANGKON Orders <orders@angkon.net>";
   const rawReplyTo = Array.isArray(replyTo)
     ? replyTo.map((r) => sanitizeEnvValue(r)).filter(Boolean)
-    : sanitizeEnvValue(replyTo || process.env.EMAIL_REPLY_TO);
+    : sanitizeEnvValue(replyTo || emailCfg.replyTo);
   const configuredReplyTo =
     Array.isArray(rawReplyTo) ? (rawReplyTo.length ? rawReplyTo : undefined) : rawReplyTo || undefined;
 
@@ -273,7 +274,7 @@ export async function sendOrderConfirmationEmails(
 
 /** Where new-order alerts go: the comma-separated `ADMIN_EMAIL` env var (valid addresses only). */
 export function getOrderNotificationEmails(): string[] {
-  return (process.env.ADMIN_EMAIL || "")
+  return getServerConfig().email.adminEmail
     .split(",")
     .map((e) => e.trim())
     .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));

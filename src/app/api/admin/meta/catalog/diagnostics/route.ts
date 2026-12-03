@@ -1,22 +1,17 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { requireSuperAdminSession } from "@/server/auth/admin-auth";
 import {
   getCatalogFeedDiagnostics,
   getMetaCatalogSettings,
   getPublicMetaCatalogSettings,
   probeProductionFeed,
 } from "@/server/meta/catalog/meta-catalog";
+import { withAdminRoute } from "@/server/http";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET(request: NextRequest) {
-  try {
-    const auth = await requireSuperAdminSession(request);
-    if (!auth.authorized) {
-      return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
+export const GET = withAdminRoute(
+  async (request: NextRequest, { tenantId }) => {
     const probeRequested = ["1", "true", "yes"].includes(
       (request.nextUrl.searchParams.get("probe") || "").toLowerCase()
     );
@@ -25,7 +20,7 @@ export async function GET(request: NextRequest) {
       getCatalogFeedDiagnostics({
         requestOrigin: request.nextUrl.origin,
       }),
-      getMetaCatalogSettings(auth.tenantId),
+      getMetaCatalogSettings(tenantId),
     ]);
 
     const production = probeRequested
@@ -59,14 +54,11 @@ export async function GET(request: NextRequest) {
       },
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
     );
-  } catch (error) {
-    console.error("GET /api/admin/meta/catalog/diagnostics error:", error);
-    return NextResponse.json(
-      {
-        error: "Failed to generate catalog diagnostics",
-        detail: error instanceof Error ? error.message : "Unknown error",
-      },
-      { status: 500 }
-    );
+  },
+  {
+    superAdminOnly: true,
+    requireMetaSuite: true,
+    autoConnectDb: false,
+    defaultErrorMessage: "Failed to generate catalog diagnostics",
   }
-}
+);

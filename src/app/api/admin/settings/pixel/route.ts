@@ -1,20 +1,25 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
+import { z } from "zod";
 import {
   getPixelSettings,
   savePixelSettings,
   getPublicAdminPixelSettings,
   getDurablePixelEvents,
-  PixelSettings,
+  type PixelSettings,
 } from "@/server/meta/pixel/pixel-settings";
-import { requireSuperAdminSession } from "@/server/auth/admin-auth";
+import { withAdminRoute, parseJsonBody, Errors } from "@/server/http";
 
-export async function GET(request: NextRequest) {
-  try {
-    const auth = await requireSuperAdminSession(request);
-    if (!auth.authorized) {
-      return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+const pixelSettingsUpdateSchema = z
+  .object({
+    pixelId: z.string().optional(),
+    adAccountId: z.string().optional(),
+    capiAccessToken: z.string().optional(),
+    enabled: z.boolean().optional(),
+  })
+  .passthrough();
 
+export const GET = withAdminRoute(
+  async (_request, auth) => {
     const settings = await getPixelSettings(auth.tenantId);
     const durable = await getDurablePixelEvents(auth.tenantId, 100);
     const safeSettings = getPublicAdminPixelSettings(settings, durable.events);
@@ -22,27 +27,19 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(safeSettings, {
       headers: { "Cache-Control": "no-store, no-cache, must-revalidate" },
     });
-  } catch (error) {
-    console.error("GET /api/admin/settings/pixel error:", error);
-    return NextResponse.json({ error: "Failed to load pixel settings" }, { status: 500 });
-  }
-}
+  },
+  { superAdminOnly: true, requireMetaSuite: true, autoConnectDb: false }
+);
 
-export async function POST(request: NextRequest) {
-  try {
-    const auth = await requireSuperAdminSession(request);
-    if (!auth.authorized) {
-      return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const body = (await request.json()) as Partial<PixelSettings>;
+export const POST = withAdminRoute(
+  async (request, auth) => {
+    const body = (await parseJsonBody(request, pixelSettingsUpdateSchema)) as Partial<PixelSettings>;
 
     if (body.pixelId !== undefined) {
       const cleanId = String(body.pixelId).trim();
       if (cleanId && !/^\d{10,25}$/.test(cleanId)) {
-        return NextResponse.json(
-          { error: "Invalid Meta Pixel / Dataset ID. Pixel IDs consist of 10 to 25 numeric digits." },
-          { status: 400 }
+        throw Errors.badRequest(
+          "Invalid Meta Pixel / Dataset ID. Pixel IDs consist of 10 to 25 numeric digits."
         );
       }
     }
@@ -50,22 +47,22 @@ export async function POST(request: NextRequest) {
     if (body.adAccountId !== undefined) {
       const cleanAdAcc = String(body.adAccountId).trim();
       if (cleanAdAcc && !/^(act_)?\d{6,25}$/.test(cleanAdAcc)) {
-        return NextResponse.json(
-          { error: "Invalid Meta Ad Account ID. Format should be numeric or act_123456789." },
-          { status: 400 }
+        throw Errors.badRequest(
+          "Invalid Meta Ad Account ID. Format should be numeric or act_123456789."
         );
       }
     }
 
     if (body.capiAccessToken !== undefined) {
       const cleanToken = String(body.capiAccessToken).trim();
-      if (cleanToken && (cleanToken.startsWith("{") || cleanToken.startsWith("[") || cleanToken.includes('"event_name"'))) {
-        return NextResponse.json(
-          {
-            error:
-              "Invalid Conversions API Access Token. You pasted sample JSON payload data instead of a Meta Access Token. Meta tokens start with 'EAA' (generated in Meta Events Manager > Settings > Conversions API).",
-          },
-          { status: 400 }
+      if (
+        cleanToken &&
+        (cleanToken.startsWith("{") ||
+          cleanToken.startsWith("[") ||
+          cleanToken.includes('"event_name"'))
+      ) {
+        throw Errors.badRequest(
+          "Invalid Conversions API Access Token. You pasted sample JSON payload data instead of a Meta Access Token. Meta tokens start with 'EAA' (generated in Meta Events Manager > Settings > Conversions API)."
         );
       }
     }
@@ -73,13 +70,10 @@ export async function POST(request: NextRequest) {
     // Guard: Prevent turning on tracking when pixelId is missing or cleared
     const current = await getPixelSettings(auth.tenantId);
     const effectivePixelId =
-      body.pixelId !== undefined ? String(body.pixelId).trim() : (current.pixelId?.trim() || "");
+      body.pixelId !== undefined ? String(body.pixelId).trim() : current.pixelId?.trim() || "";
 
     if (body.enabled === true && !effectivePixelId) {
-      return NextResponse.json(
-        { error: "Cannot enable tracking without a valid Meta Pixel / Dataset ID." },
-        { status: 400 }
-      );
+      throw Errors.badRequest("Cannot enable tracking without a valid Meta Pixel / Dataset ID.");
     }
 
     const saved = await savePixelSettings(body, auth.tenantId);
@@ -87,8 +81,6 @@ export async function POST(request: NextRequest) {
     const safeSettings = getPublicAdminPixelSettings(saved, durable.events);
 
     return NextResponse.json({ success: true, settings: safeSettings });
-  } catch (error) {
-    console.error("POST /api/admin/settings/pixel error:", error);
-    return NextResponse.json({ error: "Failed to save pixel settings" }, { status: 500 });
-  }
-}
+  },
+  { superAdminOnly: true, requireMetaSuite: true, autoConnectDb: false }
+);

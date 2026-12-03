@@ -1,33 +1,25 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { requireSuperAdminSession } from "@/server/auth/admin-auth";
 import { checkFeedImportStatus } from "@/server/meta/catalog/meta-feed-monitoring";
+import { withAdminRoute } from "@/server/http";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest) {
-  try {
-    const auth = await requireSuperAdminSession(request);
-    if (!auth.authorized) {
-      return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const result = await checkFeedImportStatus({
-      tenantId: auth.tenantId,
-    });
+const handleImportStatus = withAdminRoute(
+  async (_request: NextRequest, { tenantId }) => {
+    const result = await checkFeedImportStatus({ tenantId });
 
     return NextResponse.json(result, {
       status: result.ok ? 200 : 400,
       headers: { "Cache-Control": "no-store, no-cache, must-revalidate" },
     });
-  } catch (error) {
-    console.error("GET /api/admin/meta/catalog/import-status error:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch feed import status" },
-      { status: 500 }
-    );
+  },
+  {
+    superAdminOnly: true,
+    requireMetaSuite: true,
+    autoConnectDb: false,
+    defaultErrorMessage: "Failed to fetch feed import status",
   }
-}
+);
 
-export async function POST(request: NextRequest) {
-  return GET(request);
-}
+export const GET = handleImportStatus;
+export const POST = handleImportStatus;

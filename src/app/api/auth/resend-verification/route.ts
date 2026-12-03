@@ -3,11 +3,12 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { getSessionUserId } from "@/server/auth/auth";
 import { canSendVerification, issueVerificationEmail } from "@/server/auth/account";
+import { withPublicRoute, Errors } from "@/server/http";
 import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
 
 /** POST /api/auth/resend-verification — signed-in customer asks for a new link. */
-export async function POST(request: NextRequest) {
-  try {
+export const POST = withPublicRoute(
+  async (request: NextRequest) => {
     const ipLimit = await rateLimit(
       `auth-resend-verify:ip:${hashIp(clientIp(request))}`,
       10,
@@ -23,21 +24,20 @@ export async function POST(request: NextRequest) {
 
     const userId = getSessionUserId(request);
     if (!userId) {
-      return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+      throw Errors.unauthorized("Please sign in first.");
     }
 
     await connectToDatabase();
     const user = await User.findById(userId);
     if (!user) {
-      return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+      throw Errors.unauthorized("Please sign in first.");
     }
     if (user.emailVerified) {
       return NextResponse.json({ ok: true, alreadyVerified: true });
     }
     if (!canSendVerification(user)) {
-      return NextResponse.json(
-        { error: "A link was sent less than a minute ago. Please wait a moment and check your inbox and spam folder." },
-        { status: 429 },
+      throw Errors.rateLimited(
+        "A link was sent less than a minute ago. Please wait a moment and check your inbox and spam folder."
       );
     }
 
@@ -48,11 +48,9 @@ export async function POST(request: NextRequest) {
         result.error === "Missing RESEND_API_KEY"
           ? "Email service not configured (RESEND_API_KEY is missing in production environment variables)."
           : result.error || "We couldn't send the email right now. Please try again shortly.";
-      return NextResponse.json({ error: errMsg }, { status: 503 });
+      throw Errors.serviceUnavailable(errMsg);
     }
     return NextResponse.json({ ok: true });
-  } catch (error) {
-    console.error("Resend verification error:", error);
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
-  }
-}
+  },
+  { autoConnectDb: false, defaultErrorMessage: "Something went wrong. Please try again." }
+);

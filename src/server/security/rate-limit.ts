@@ -3,7 +3,9 @@ import crypto from "crypto";
 import { connectToDatabase } from "@/lib/mongodb";
 import { RateLimitBucket } from "@/models/RateLimitBucket";
 import { getJwtSecret } from "@/lib/env";
+import { getServerConfig } from "@/server/env/config";
 import { securityLog } from "./security-log";
+import { isInfrastructureError, recordError } from "@/server/observability/error-buffer";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -77,14 +79,14 @@ export function hashIp(ip: string): string {
   const normalized = (ip || "unknown").trim().toLowerCase();
   if (normalized === "unknown" || !normalized) return "unknown";
   try {
-    const secret = process.env.RATE_LIMIT_HMAC_SECRET || getJwtSecret();
+    const secret = getServerConfig().security.rateLimitHmacSecret || getJwtSecret();
     return crypto.createHmac("sha256", secret).update(normalized).digest("hex").slice(0, 16);
   } catch {
     return crypto.createHash("sha256").update(normalized).digest("hex").slice(0, 16);
   }
 }
 
-import { clientIp as resolveCanonicalClientIp, isValidIp as validateIp } from "./client-ip";
+import { clientIp as resolveCanonicalClientIp } from "./client-ip";
 export { isValidIp } from "./client-ip";
 
 /**
@@ -137,8 +139,24 @@ function buildDegradedRateLimitResult(
   windowStart: Date,
   windowEndMs: number,
   expiresAt: Date,
-  failClosed?: boolean
+  failClosed?: boolean,
+  storeError?: unknown
 ): RateLimitResult {
+  const infra = isInfrastructureError(storeError);
+  recordError({
+    timestamp: new Date(nowMs).toISOString(),
+    method: "RATE_LIMIT",
+    url: scope,
+    statusCode: failClosed ? 503 : 500,
+    message:
+      storeError instanceof Error
+        ? storeError.message.slice(0, 200)
+        : "Rate-limit store unavailable",
+    code: failClosed ? "RATE_LIMIT_STORE_UNAVAILABLE" : "RATE_LIMIT_STORE_ERROR",
+    stack: storeError instanceof Error ? storeError.stack : undefined,
+    severity: infra || failClosed ? "CRITICAL" : "ERROR",
+  });
+
   if (failClosed) {
     securityLog("rate_limit.degraded_fail_closed", { scope });
     return {
@@ -285,7 +303,8 @@ export async function rateLimit(
       windowStart,
       windowEndMs,
       expiresAt,
-      options.failClosed
+      options.failClosed,
+      error
     );
   }
 }
@@ -428,7 +447,8 @@ export async function rateLimitProgressive(
       windowStart,
       windowEndMs,
       defaultExpiresAt,
-      options.failClosed
+      options.failClosed,
+      error
     );
   }
 }

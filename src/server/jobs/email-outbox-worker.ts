@@ -1,5 +1,6 @@
 import { drainEmailDeliveryOutbox } from "@/server/email/email-outbox.service";
 import { isTransientDatabaseError } from "@/lib/mongodb-dns";
+import { getServerConfig } from "@/server/env/config";
 
 const WORKER_INTERVAL_MS = 60 * 1000;
 let isRunning = false;
@@ -26,7 +27,8 @@ export async function runEmailOutboxDrainPass(): Promise<void> {
 
 export function startEmailOutboxWorker(): void {
   if (workerTimer) return;
-  if (process.env.VERCEL || process.env.DISABLE_IN_PROCESS_WORKERS === "true") {
+  const { isVercel, disableInProcessWorkers } = getServerConfig().env;
+  if (isVercel || disableInProcessWorkers) {
     return;
   }
 

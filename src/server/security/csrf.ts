@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { getServerConfig } from "@/server/env/config";
 
 /**
  * CSRF / cross-origin guard for browser-originated state-changing requests.
@@ -31,8 +32,7 @@ function normalizeHost(value: string): string {
 }
 
 function trustedOrigins(): string[] {
-  return (process.env.CSRF_TRUSTED_ORIGINS || "")
-    .split(",")
+  return getServerConfig().security.csrfTrustedOrigins
     .map((entry) => normalizeHost(entry))
     .filter(Boolean);
 }

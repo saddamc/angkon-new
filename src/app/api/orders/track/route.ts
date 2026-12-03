@@ -1,8 +1,8 @@
-﻿import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+﻿import { NextResponse } from "next/server";
 import { Order } from "@/models/Order";
 import { Shipment } from "@/models/Shipment";
 import { getCourierTrackingUrl } from "@/server/courier/core/tracking";
+import { withPublicRoute } from "@/server/http";
 import { clientIp, rateLimit } from "@/server/security/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -24,10 +24,9 @@ function maskName(name: string): string {
     .join(" ");
 }
 
-export async function GET(req: NextRequest) {
-  try {
+export const GET = withPublicRoute(
+  async (req) => {
     const ip = clientIp(req);
-    // 30 track attempts per 10 minutes per IP
     const rl = await rateLimit(`order-track:${ip}`, 30, 600);
     if (!rl.allowed) {
       return NextResponse.json(
@@ -36,7 +35,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const { searchParams } = new URL(req.url);
+    const { searchParams } = req.nextUrl;
     const orderNumber = (searchParams.get("orderNumber") || "").trim();
     const phone = (searchParams.get("phone") || "").trim();
 
@@ -55,13 +54,31 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    await connectToDatabase();
-
-    // Look up by exact order number (case-insensitive)
     const escapedOrderNumber = orderNumber.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const order = await Order.findOne({
+    const order = (await Order.findOne({
       orderNumber: { $regex: new RegExp(`^${escapedOrderNumber}$`, "i") },
-    }).lean() as any;
+    }).lean()) as {
+      _id?: unknown;
+      orderNumber?: string;
+      createdAt?: Date | string;
+      orderStatus?: string;
+      status?: string;
+      paymentStatus?: string;
+      paymentMethod?: string;
+      shipmentStatus?: string;
+      courier?: string;
+      trackingCode?: string;
+      consignmentId?: string;
+      courierIsMock?: boolean;
+      courierOperatingMode?: string;
+      total?: number;
+      paidAmount?: number;
+      billing?: { phone?: string; first_name?: string; last_name?: string; city?: string };
+      shipping?: { phone?: string; city?: string };
+      customer?: { phone?: string; fullName?: string };
+      items?: Array<{ name?: string; title?: string; quantity?: number; price?: number; total?: number; image?: { src?: string } | string }>;
+      line_items?: Array<{ name?: string; title?: string; quantity?: number; price?: number; total?: number; image?: { src?: string } | string }>;
+    } | null;
 
     if (!order) {
       return NextResponse.json(
@@ -70,7 +87,6 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Verify phone matches billing or shipping phone
     const billingPhone = normalizePhone(order.billing?.phone || "");
     const shippingPhone = normalizePhone(order.shipping?.phone || "");
     const customerPhone = normalizePhone(order.customer?.phone || "");
@@ -87,15 +103,23 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Retrieve active shipment if exists
-    let activeShipment: any = null;
+    interface TrackedShipment {
+      provider?: string;
+      status?: string;
+      trackingCode?: string;
+      consignmentId?: string;
+      events?: Array<{ status?: string; note?: string; at?: Date | string }>;
+    }
+
+    let activeShipment: TrackedShipment | null = null;
+
     if (order._id) {
-      activeShipment = await Shipment.findOne({
+      activeShipment = (await Shipment.findOne({
         orderId: order._id,
         status: { $ne: "cancelled" },
       })
         .sort({ createdAt: -1 })
-        .lean();
+        .lean()) as TrackedShipment | null;
     }
 
     const fullName =
@@ -111,23 +135,21 @@ export async function GET(req: NextRequest) {
 
     const isMock = Boolean(
       order.courierIsMock ||
-      order.courierOperatingMode === "mock" ||
-      (order.trackingCode && order.trackingCode.startsWith("MOCK-"))
+        order.courierOperatingMode === "mock" ||
+        (order.trackingCode && order.trackingCode.startsWith("MOCK-"))
     );
 
-    // Filter line items for public display (name, quantity, price, image)
     const rawItems = order.items || order.line_items || [];
-    const items = rawItems.map((it: any) => ({
+    const items = rawItems.map((it) => ({
       name: it.name || it.title || "Product item",
       quantity: Number(it.quantity || 1),
       price: Number(it.price || it.total || 0),
-      image: it.image?.src || it.image || null,
+      image: typeof it.image === "object" && it.image ? it.image.src || null : it.image || null,
     }));
 
     const total = Number(order.total || 0);
     const paidAmount = Number(order.paidAmount || (order.paymentStatus === "paid" ? total : 0));
-    const outstandingCod =
-      order.paymentStatus === "paid" ? 0 : Math.max(0, total - paidAmount);
+    const outstandingCod = order.paymentStatus === "paid" ? 0 : Math.max(0, total - paidAmount);
 
     return NextResponse.json({
       ok: true,
@@ -153,18 +175,13 @@ export async function GET(req: NextRequest) {
           outstandingCod,
         },
         items,
-        events: (activeShipment?.events || []).map((ev: any) => ({
+        events: (activeShipment?.events || []).map((ev) => ({
           status: ev.status,
           note: ev.note,
           at: ev.at,
         })),
       },
     });
-  } catch (error: any) {
-    console.error("[Order Tracking API Error]:", error);
-    return NextResponse.json(
-      { ok: false, error: "An unexpected error occurred while tracking your order." },
-      { status: 500 }
-    );
-  }
-}
+  },
+  { defaultErrorMessage: "An unexpected error occurred while tracking your order." }
+);

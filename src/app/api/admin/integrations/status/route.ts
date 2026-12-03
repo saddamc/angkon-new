@@ -1,5 +1,7 @@
-﻿import { NextRequest, NextResponse } from "next/server";
-import { requireSuperAdminSessionCore } from "@/server/auth/admin-auth";
+﻿import { NextResponse } from "next/server";
+import { isMetaSuiteEnabled } from "@/server/auth/admin-auth";
+import { getServerConfig } from "@/server/env/config";
+import { withAdminRoute } from "@/server/http";
 import {
   getProviderConfigSummary,
   getCourierModeConfig,
@@ -29,15 +31,11 @@ interface IntegrationCard {
 }
 
 // GET /api/admin/integrations/status — configuration state only. Never secrets.
-export async function GET(request: NextRequest) {
-  const auth = await requireSuperAdminSessionCore(request);
-  if (!auth.authorized) {
-    return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const providers = getProviderConfigSummary();
-  const courierMode = getCourierModeConfig();
-  const canConfigure = true;
+export const GET = withAdminRoute(
+  async (_request, auth) => {
+    const providers = getProviderConfigSummary();
+    const courierMode = getCourierModeConfig();
+    const canConfigure = true;
 
   const sslConfigured = isSslcommerzConfigured();
   const sslLive = isSslcommerzLive();
@@ -50,26 +48,21 @@ export async function GET(request: NextRequest) {
     pixelSettings = null;
   }
 
-  const envPixelId = (
-    process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID ||
-    process.env.NEXT_PUBLIC_META_PIXEL_ID ||
-    process.env.META_PIXEL_ID ||
-    ""
-  ).trim();
+  const cfg = getServerConfig();
+  const envPixelId = cfg.meta.pixelId;
   const dbPixelId = (pixelSettings?.pixelId || "").trim();
   const isMockPixel = dbPixelId.startsWith("DEV_MOCK_");
   const pixelId = (!isMockPixel && dbPixelId) || envPixelId || dbPixelId;
   const capiToken =
-    Boolean((process.env.META_CAPI_ACCESS_TOKEN || "").trim()) ||
+    Boolean(cfg.meta.capiAccessToken) ||
     Boolean((pixelSettings?.capiAccessToken || "").trim());
-  const resendKey = (process.env.RESEND_API_KEY || "").trim();
-  const emailFrom = (process.env.EMAIL_FROM || "").trim();
+  const resendKey = cfg.email.resendApiKey;
+  const emailFrom = cfg.email.from;
   const cloudinary =
-    Boolean((process.env.CLOUDINARY_CLOUD_NAME || "").trim()) &&
-    Boolean((process.env.CLOUDINARY_API_KEY || "").trim());
-  const databaseUrl = Boolean((process.env.DATABASE_URL || "").trim());
-  const cronSecret = Boolean((process.env.CRON_SECRET || "").trim());
-  const metaSuiteEnabled = process.env.NEXT_PUBLIC_DISABLE_META_ROUTES !== "true";
+    Boolean(cfg.cloudinary.cloudName) && Boolean(cfg.cloudinary.apiKey);
+  const databaseUrl = Boolean(cfg.mongo.uri);
+  const cronSecret = Boolean(cfg.security.rawCronSecret);
+  const metaSuiteEnabled = isMetaSuiteEnabled();
 
   const integrations: IntegrationCard[] = [
     {
@@ -235,8 +228,10 @@ export async function GET(request: NextRequest) {
     ).length,
   };
 
-  return NextResponse.json(
-    { integrations, summary },
-    { headers: { "Cache-Control": "no-store" } }
-  );
-}
+    return NextResponse.json(
+      { integrations, summary },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  },
+  { superAdminOnly: true, autoConnectDb: false }
+);

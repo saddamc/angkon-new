@@ -26,6 +26,7 @@ import { MetaSyncSnapshot } from "@/models/MetaSyncSnapshot";
 import { Settings } from "@/models/Settings";
 import { Product } from "@/models/Product";
 import { maskSecret, encryptTokenString, decryptTokenString } from "@/lib/security/token-encryption";
+import { getServerConfig } from "@/server/env/config";
 
 export { buildCatalogVisibilityFilter };
 
@@ -73,10 +74,11 @@ export async function getAggregatedMetaSettings(tenantId: string) {
     bizDoc = await Settings.findOne({ key: "meta_business" }).lean();
   }
   const bizValue = (bizDoc?.value as Record<string, unknown>) || {};
+  const { meta: envMeta } = getServerConfig();
   const businessName = String(bizValue.businessName || "ANGKON");
-  const businessId = String(bizValue.businessId || process.env.META_BUSINESS_ID || "");
-  const appId = String(bizValue.appId || process.env.META_APP_ID || "");
-  let rawAppSecret = String(bizValue.appSecret || process.env.META_APP_SECRET || "");
+  const businessId = String(bizValue.businessId || envMeta.businessId);
+  const appId = String(bizValue.appId || envMeta.appId);
+  let rawAppSecret = String(bizValue.appSecret || envMeta.appSecret);
   if (rawAppSecret) {
     rawAppSecret = decryptTokenString(rawAppSecret);
   }
@@ -91,7 +93,7 @@ export async function getAggregatedMetaSettings(tenantId: string) {
 
   // Feed access is intentionally disabled until an operator supplies a secret.
   // Never expose or rely on a source-controlled fallback key.
-  const feedKey = String(process.env.META_CATALOG_FEED_KEY || "").trim();
+  const feedKey = envMeta.catalogFeedKey;
 
   return {
     ok: true,

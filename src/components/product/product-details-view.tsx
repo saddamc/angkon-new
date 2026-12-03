@@ -8,16 +8,14 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Copy,
-  Maximize,
-  Minimize,
   Ruler,
   Search,
   ShoppingBag,
   Truck,
-  X,
 } from "lucide-react";
 import { QuantitySelector } from "@/components/product/quantity-selector";
+import { ProductShareStrip } from "@/components/product/product-share-strip";
+import { ProductImageLightbox } from "@/components/product/product-image-lightbox";
 import {
   ReadyToWearSizeGuideModal,
   ReadyToWearSizeGuideContent,
@@ -30,85 +28,6 @@ import { fixPlainTextTablesAndLists } from "@/utils/rich-text";
 import { saveRecentlyViewed } from "@/utils/recently-viewed";
 import { trackViewContent, trackAddToCart, generateEventId } from "@/lib/fpixel";
 import { resolveColorStyle, getColorDisplayName } from "@/utils/color-swatches";
-
-/* ── ShareStrip ─────────────────────────────────────────────────────── */
-
-function ShareStrip({ title }: { title: string }) {
-  const [copied, setCopied] = useState(false);
-
-  const getUrl = () =>
-    typeof window !== "undefined" ? window.location.href : "";
-
-  const open = (href: string) => window.open(href, "_blank", "noopener,noreferrer,width=600,height=500");
-
-  const share = (type: string) => {
-    const url = encodeURIComponent(getUrl());
-    const text = encodeURIComponent(title);
-    const map: Record<string, string> = {
-      facebook: `https://www.facebook.com/sharer/sharer.php?u=${url}`,
-      twitter: `https://twitter.com/intent/tweet?url=${url}&text=${text}`,
-      linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${url}`,
-      whatsapp: `https://wa.me/?text=${text}%20${url}`,
-      telegram: `https://t.me/share/url?url=${url}&text=${text}`,
-      email: `mailto:?subject=${text}&body=Check%20out%20this%20product%3A%20${url}`,
-    };
-    if (map[type]) open(map[type]);
-  };
-
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(getUrl());
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      /* ignore */
-    }
-  };
-
-  const BTN_BASE = "flex h-9 w-9 items-center justify-center rounded-full text-white transition hover:scale-110 active:scale-95 shadow-sm";
-
-  return (
-    <div>
-      <p className="mb-2 text-[11px] font-bold uppercase tracking-widest text-white/70">Share</p>
-      <div className="flex items-center gap-2">
-        {/* Facebook */}
-        <button type="button" onClick={() => share("facebook")} aria-label="Share on Facebook" className={`${BTN_BASE} bg-[#1877F2]`}>
-          <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
-        </button>
-        {/* Twitter / X */}
-        <button type="button" onClick={() => share("twitter")} aria-label="Share on X (Twitter)" className={`${BTN_BASE} bg-[#1DA1F2]`}>
-          <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-        </button>
-        {/* WhatsApp */}
-        <button type="button" onClick={() => share("whatsapp")} aria-label="Share on WhatsApp" className={`${BTN_BASE} bg-[#25D366]`}>
-          <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></svg>
-        </button>
-        {/* Telegram */}
-        <button type="button" onClick={() => share("telegram")} aria-label="Share on Telegram" className={`${BTN_BASE} bg-[#229ED9]`}>
-          <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
-        </button>
-        {/* Copy link */}
-        <button
-          type="button"
-          onClick={copyLink}
-          aria-label="Copy link"
-          className={`${BTN_BASE} border transition ${
-            copied
-              ? "border-emerald-500 bg-emerald-500 text-white shadow-emerald-200"
-              : "border-[#E1B76F]/30 bg-[#42070e] text-white/90 hover:border-[#E1B76F] hover:text-[#E1B76F]"
-          }`}
-          title={copied ? "Link Copied!" : "Copy Link"}
-        >
-          {copied ? (
-            <Check className="h-4 w-4 text-white" />
-          ) : (
-            <Copy className="h-4 w-4 text-white/90" />
-          )}
-        </button>
-      </div>
-    </div>
-  );
-}
 
 /* ── Helpers ────────────────────────────────────────────────────────── */
 
@@ -165,43 +84,11 @@ export function ProductDetailsView({
   const [zoomPos, setZoomPos] = useState({ x: 50, y: 50 });
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
-  const [lightboxFullscreen, setLightboxFullscreen] = useState(false);
-  const [lightboxZoomed, setLightboxZoomed] = useState(false);
 
   const openLightbox = useCallback((index?: number) => {
     setLightboxIndex(typeof index === "number" ? index : activeImage);
-    setLightboxZoomed(false);
     setLightboxOpen(true);
   }, [activeImage]);
-
-  const toggleBrowserFullscreen = useCallback(() => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
-      setLightboxFullscreen(true);
-    } else {
-      if (document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
-      }
-      setLightboxFullscreen(false);
-    }
-  }, []);
-
-  const closeLightbox = useCallback(() => {
-    if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen().catch(() => {});
-    }
-    setLightboxFullscreen(false);
-    setLightboxZoomed(false);
-    setLightboxOpen(false);
-  }, []);
-
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      setLightboxFullscreen(!!document.fullscreenElement);
-    };
-    document.addEventListener("fullscreenchange", handleFullscreenChange);
-    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
-  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -222,28 +109,6 @@ export function ProductDetailsView({
       });
     }
   }, [product]);
-
-  // Lock body scroll and enable keyboard navigation when Lightbox is open
-  useEffect(() => {
-    if (!lightboxOpen) return;
-    document.body.style.overflow = "hidden";
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        closeLightbox();
-      } else if (e.key === "ArrowLeft") {
-        setLightboxZoomed(false);
-        setLightboxIndex((prev) => (prev > 0 ? prev - 1 : (product.images.length || 1) - 1));
-      } else if (e.key === "ArrowRight") {
-        setLightboxZoomed(false);
-        setLightboxIndex((prev) => (prev < (product.images.length || 1) - 1 ? prev + 1 : 0));
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.body.style.overflow = "";
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [lightboxOpen, product.images.length, closeLightbox]);
 
   const insideFee = parseInt(product.meta_data?.slice().reverse().find(m => m.key === "_delivery_inside")?.value || "60");
   const outsideFee = parseInt(product.meta_data?.slice().reverse().find(m => m.key === "_delivery_outside")?.value || "120");
@@ -917,7 +782,7 @@ export function ProductDetailsView({
 
             {/* Share Strip */}
             <div className="border-t border-[#E1B76F]/20 mt-5 pt-4">
-              <ShareStrip title={product.name} />
+              <ProductShareStrip title={product.name} />
             </div>
           </div>
         </div>
@@ -1078,158 +943,16 @@ export function ProductDetailsView({
         </div>
       )}
 
-      {/* ── PhotoSwipe Style Lightbox Modal (Matches Image 1 & Image 2) ── */}
-      {lightboxOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Image lightbox"
-          className={`fixed inset-0 z-[100] flex items-center justify-center transition-colors duration-200 select-none ${
-            lightboxFullscreen ? "bg-black" : "bg-black/85 backdrop-blur-[2px]"
-          }`}
-          onClick={closeLightbox}
-        >
-          {/* Top Bar: Counter & Controls */}
-          <div className="absolute top-0 left-0 right-0 z-[110] flex h-12 items-center justify-between px-3 sm:px-6">
-            {/* Top-Left: Counter (Matches Image 1 & 2) */}
-            <div className="text-[13px] font-normal tracking-wide text-white/90">
-              {lightboxIndex + 1} / {images.length}
-            </div>
-
-            {/* Top-Right: Zoom, Fullscreen, Close */}
-            <div className="flex items-center gap-1 sm:gap-2">
-              {/* Zoom In / Out */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setLightboxZoomed(!lightboxZoomed);
-                }}
-                className="flex h-10 w-10 items-center justify-center rounded text-white/80 transition hover:bg-white/10 hover:text-white cursor-pointer"
-                title={lightboxZoomed ? "Zoom out" : "Zoom in"}
-                aria-label="Toggle zoom"
-              >
-                <Search className="h-4.5 w-4.5 stroke-[2]" />
-              </button>
-
-              {/* Fullscreen Toggle */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleBrowserFullscreen();
-                }}
-                className="flex h-10 w-10 items-center justify-center rounded text-white/80 transition hover:bg-white/10 hover:text-white cursor-pointer"
-                title={lightboxFullscreen ? "Exit full screen" : "Toggle full screen"}
-                aria-label="Toggle full screen"
-              >
-                {lightboxFullscreen ? (
-                  <Minimize className="h-4.5 w-4.5 stroke-[2]" />
-                ) : (
-                  <Maximize className="h-4.5 w-4.5 stroke-[2]" />
-                )}
-              </button>
-
-              {/* Close Button */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  closeLightbox();
-                }}
-                className="flex h-10 w-10 items-center justify-center rounded text-white/80 transition hover:bg-white/10 hover:text-white cursor-pointer"
-                title="Close"
-                aria-label="Close"
-              >
-                <X className="h-5 w-5 stroke-[2]" />
-              </button>
-            </div>
-          </div>
-
-          {/* Left Arrow (Flush to edge matching PhotoSwipe) */}
-          {images.length > 1 && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setLightboxZoomed(false);
-                setLightboxIndex((prev) => (prev > 0 ? prev - 1 : images.length - 1));
-              }}
-              className="absolute left-0 top-1/2 -translate-y-1/2 z-[110] flex h-24 w-12 items-center justify-center text-white/70 hover:text-white hover:bg-white/5 transition cursor-pointer"
-              aria-label="Previous image"
-            >
-              <ChevronLeft className="h-8 w-8 stroke-[1.5]" />
-            </button>
-          )}
-
-          {/* Main Image Container */}
-          <div
-            className={`relative flex items-center justify-center transition-all duration-200 ${
-              lightboxFullscreen
-                ? "h-[94vh] w-[94vw]"
-                : "h-[88vh] max-h-[88vh] w-[88vw] max-w-[88vw]"
-            }`}
-            onClick={(e) => {
-              e.stopPropagation();
-              setLightboxZoomed(!lightboxZoomed);
-            }}
-          >
-            <div
-              className={`relative w-full h-full transition-transform duration-200 select-none ${
-                lightboxZoomed ? "scale-[1.65] cursor-zoom-out" : "scale-100 cursor-zoom-in"
-              }`}
-            >
-              {images.map((img, i) => {
-                const isCurrent = lightboxIndex === i;
-                const isAdjacent =
-                  Math.abs(lightboxIndex - i) === 1 ||
-                  (lightboxIndex === 0 && i === images.length - 1) ||
-                  (lightboxIndex === images.length - 1 && i === 0);
-                if (!isCurrent && !isAdjacent) return null;
-
-                const resolved = resolveImageSrc(img.src);
-                return (
-                  <div
-                    key={img.id ?? i}
-                    className={`absolute inset-0 transition-opacity duration-200 ease-in-out ${
-                      isCurrent
-                        ? "opacity-100 z-10 pointer-events-auto"
-                        : "opacity-0 z-0 pointer-events-none"
-                    }`}
-                  >
-                    <Image
-                      src={resolved}
-                      alt={img.alt || `${product.name} Lightbox View ${i + 1}`}
-                      fill
-                      className="object-contain"
-                      priority={isCurrent}
-                      loading={isCurrent ? undefined : "lazy"}
-                      sizes="100vw"
-                      onError={() => markImageFailed(img.src)}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Right Arrow (Flush to edge matching PhotoSwipe) */}
-          {images.length > 1 && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setLightboxZoomed(false);
-                setLightboxIndex((prev) => (prev < images.length - 1 ? prev + 1 : 0));
-              }}
-              className="absolute right-0 top-1/2 -translate-y-1/2 z-[110] flex h-24 w-12 items-center justify-center text-white/70 hover:text-white hover:bg-white/5 transition cursor-pointer"
-              aria-label="Next image"
-            >
-              <ChevronRight className="h-8 w-8 stroke-[1.5]" />
-            </button>
-          )}
-        </div>
-      )}
+      {/* ── PhotoSwipe Style Lightbox Modal ── */}
+      <ProductImageLightbox
+        isOpen={lightboxOpen}
+        initialIndex={lightboxIndex}
+        images={images}
+        productName={product.name}
+        resolveImageSrc={resolveImageSrc}
+        markImageFailed={markImageFailed}
+        onClose={() => setLightboxOpen(false)}
+      />
 
       {/* ── Ready-to-Wear Size Guide Modal ── */}
       <ReadyToWearSizeGuideModal

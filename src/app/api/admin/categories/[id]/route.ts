@@ -6,6 +6,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { Category } from "@/models/Category";
 import { deleteFromCloudinary } from "@/lib/cloudinary";
 import { isCloudinaryUrl } from "@/lib/cloudinary-delivery";
+import { getPublicCloudinaryDeliveryDomain } from "@/lib/public-env";
 import { publishCatalogChange } from "@/lib/catalog-sync";
 import {
   syncCloudinaryAssetFoldersForCategories,
@@ -80,7 +81,7 @@ export async function PATCH(
       updated &&
       input.image !== undefined &&
       oldCategory.image?.src &&
-      isCloudinaryUrl(oldCategory.image.src, process.env.NEXT_PUBLIC_CLOUDINARY_DELIVERY_DOMAIN)
+      isCloudinaryUrl(oldCategory.image.src, getPublicCloudinaryDeliveryDomain())
     ) {
       const newImgSrc = input.image?.src;
       if (!newImgSrc || newImgSrc !== oldCategory.image.src) {

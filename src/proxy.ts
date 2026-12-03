@@ -2,13 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { isSameOriginRequest, needsCsrfProtection } from "./server/security/csrf";
 import { securityLog } from "./server/security/security-log";
 
-const JWT_SECRET = process.env.JWT_SECRET?.trim() || "";
-
 // ── Verify HMAC-SHA256 token ──────────────────────────────────────────────────
 async function verifyToken(token: string): Promise<Record<string, unknown> | null> {
   try {
     const parts = token.split(".");
     if (parts.length !== 3) return null;
+    const JWT_SECRET = process.env.JWT_SECRET?.trim() || "";
     if (!JWT_SECRET) return null;
     const [header, body, sig] = parts;
     const data = `${header}.${body}`;

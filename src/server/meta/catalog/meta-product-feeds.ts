@@ -7,6 +7,7 @@ import { callMetaGraphApi, MetaGraphApiError } from "@/lib/integrations/meta/cli
 import { getOrInitCatalogConfig } from "./meta-catalog-connection";
 import { getMetaCatalogSettings } from "./meta-catalog";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
+import { getServerConfig } from "@/server/env/config";
 
 export interface RegisterProductFeedOptions {
   tenantId?: string;
@@ -30,9 +31,9 @@ export interface RegisterProductFeedResult {
 function resolveProductionFeedUrl(customUrl?: string): string {
   if (customUrl && customUrl.trim()) return customUrl.trim();
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.angkon.net";
-  const baseUrl = siteUrl.replace(/\/+$/, "");
-  const feedKey = process.env.META_CATALOG_FEED_KEY?.trim() || "";
+  const { urls, meta } = getServerConfig();
+  const baseUrl = urls.siteUrl;
+  const feedKey = meta.catalogFeedKey;
 
   if (feedKey) {
     return `${baseUrl}/api/meta/catalog-feed?feed_key=${encodeURIComponent(feedKey)}`;

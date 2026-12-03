@@ -1,3 +1,5 @@
+import { getServerConfig } from "@/server/env/config";
+
 export const MAX_PAYMENT_ATTEMPTS = 5;
 
 export const PAYMENT_CONSTANTS = {
@@ -13,10 +15,7 @@ export const PAYMENT_CONSTANTS = {
 
   // Maximum lifespan of an unresolved session before being marked expired.
   // Configurable through PAYMENT_SESSION_TTL_MINUTES (default 240 minutes).
-  SESSION_EXPIRATION_HOURS:
-    Number(process.env.PAYMENT_SESSION_TTL_MINUTES) > 0
-      ? Number(process.env.PAYMENT_SESSION_TTL_MINUTES) / 60
-      : 4,
+  SESSION_EXPIRATION_HOURS: getServerConfig().sslcommerz.sessionTtlMinutes / 60,
 
   // Tolerance in BDT for currency floating-point comparisons
   AMOUNT_TOLERANCE_BDT: 0.01,

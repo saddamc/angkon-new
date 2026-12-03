@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { DEV_ENCRYPTION_FALLBACK, getServerConfig } from "@/server/env/config";
 
 const SALT = "angkon-meta-token-salt-2026";
 const ALGORITHM = "aes-256-gcm";
@@ -26,18 +27,16 @@ export function deriveKeyFromSecret(secret: string): Buffer {
  * 4. Resilient server-side fallback
  */
 export function getMasterKey(): Buffer {
-  const secret =
-    process.env.META_TOKEN_ENCRYPTION_KEY?.trim() ||
-    process.env.ENCRYPTION_KEY?.trim() ||
-    process.env.JWT_SECRET?.trim();
+  const { security, env } = getServerConfig();
+  const secret = security.encryptionSecret;
 
   if (!secret) {
-    if (process.env.NODE_ENV === "production") {
+    if (env.nodeEnvIsProduction) {
       throw new Error(
         "META_TOKEN_ENCRYPTION_KEY, ENCRYPTION_KEY or JWT_SECRET is required in production."
       );
     }
-    return deriveKeyFromSecret("angkon_local_dev_only_encryption_key_change_me");
+    return deriveKeyFromSecret(DEV_ENCRYPTION_FALLBACK);
   }
 
   return deriveKeyFromSecret(secret);
@@ -48,19 +47,14 @@ export function getMasterKey(): Buffer {
  * Sourced from comma- or semicolon-separated META_TOKEN_ROTATION_KEYS.
  */
 export function getRotationKeys(): Buffer[] {
-  const rotationStr = process.env.META_TOKEN_ROTATION_KEYS || "";
-  const secrets = rotationStr
-    .split(/[,;]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const { security } = getServerConfig();
+  const secrets = security.tokenRotationKeys;
 
   // Legacy decryption keys only. New tokens are encrypted with getMasterKey();
   // these keep older DB values readable until the token migration re-encrypts
   // them. Remove them after running /api/admin/meta/security/migrate-tokens.
   const fallbacks = [
-    process.env.META_TOKEN_ENCRYPTION_KEY,
-    process.env.ENCRYPTION_KEY,
-    process.env.JWT_SECRET,
+    security.encryptionSecret,
     "35c6873774cfc2f4ca50ec33e8035e8db6f326a0c13c452527c57c5439dadbabc29b834bc77365846171055743c5d1d38c7d5a078c88b7b691199f57d78bdb92",
     "angkon_secure_jwt_secret_2026",
     "angkon_catalog_secret_key_2026_fallback",

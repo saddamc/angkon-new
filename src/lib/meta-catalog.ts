@@ -1,5 +1,6 @@
 import { normalizeMetaProductId } from "./meta-product-id";
 import { buildCloudinaryDeliveryUrl, isCloudinaryUrl } from "./cloudinary-delivery";
+import { getPublicCloudinaryDeliveryDomain } from "./public-env";
 
 /** Meta Commerce catalog transport and validation helpers. */
 export const META_CATALOG_CURRENCY = "BDT";
@@ -714,8 +715,8 @@ export function buildFeedProduct(
     : [];
   const validImages: string[] = [];
   const customImageDomain =
-    process.env.META_CATALOG_IMAGE_DOMAIN?.trim() ||
-    process.env.NEXT_PUBLIC_CLOUDINARY_DELIVERY_DOMAIN?.trim();
+    (typeof window === "undefined" ? process.env.META_CATALOG_IMAGE_DOMAIN?.trim() : "") ||
+    getPublicCloudinaryDeliveryDomain();
   for (const source of imageSources) {
     let resolvedSource = source;
     if (isCloudinaryUrl(resolvedSource, customImageDomain)) {

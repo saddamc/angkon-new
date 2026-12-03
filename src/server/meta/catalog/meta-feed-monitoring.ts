@@ -9,6 +9,7 @@ import { getMetaCatalogSettings } from "./meta-catalog";
 import { getMetaMarketingSettings } from "../marketing/meta-marketing-settings";
 import { getPixelSettings } from "../pixel/pixel-settings";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
+import { resolveEnvMetaToken } from "@/server/env/config";
 
 export interface MetaUploadBatchSession {
   id: string;
@@ -70,9 +71,7 @@ export async function checkFeedImportStatus(options: {
       catalogSettings?.catalogApiToken?.trim() ||
       marketingSettings?.accessToken?.trim() ||
       pixelSettings?.capiAccessToken?.trim() ||
-      process.env.META_CATALOG_API_TOKEN?.trim() ||
-      process.env.META_ACCESS_TOKEN?.trim() ||
-      "";
+      resolveEnvMetaToken();
   }
 
   if (!feedId) {

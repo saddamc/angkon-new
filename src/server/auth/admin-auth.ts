@@ -8,6 +8,7 @@ import {
   DEFAULT_TENANT_ID,
 } from "./tenant";
 import { getJwtSecret } from "@/lib/env";
+import { isMetaSuiteEnabledFromEnv } from "@/server/env/config";
 
 /** Constant-time string comparison to prevent timing side-channel attacks */
 function timingSafeEqualStr(a: string, b: string): boolean {
@@ -24,10 +25,7 @@ function timingSafeEqualStr(a: string, b: string): boolean {
  * but can be explicitly disabled via private server environment variables.
  */
 export function isMetaSuiteEnabled(): boolean {
-  if (process.env.DISABLE_META_SUITE === "true") return false;
-  if (process.env.ENABLE_META_SUITE === "false") return false;
-  if (process.env.NEXT_PUBLIC_DISABLE_META_ROUTES === "true") return false;
-  return true;
+  return isMetaSuiteEnabledFromEnv();
 }
 
 export interface VerifiedAdminToken {

@@ -1,5 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { requireSuperAdminSession } from "@/server/auth/admin-auth";
+import { z } from "zod";
 import {
   getMetaCatalogSettings,
   getPublicMetaCatalogSettings,
@@ -9,8 +9,15 @@ import {
 } from "@/server/meta/catalog/meta-catalog";
 import { getOrInitCatalogConfig } from "@/server/meta/catalog/meta-catalog-connection";
 import { buildFeedUrl, resolveProductionBaseUrl, resolvePublicBaseUrl } from "@/lib/meta-catalog";
+import { parseJsonBody, withAdminRoute, Errors } from "@/server/http";
 
 export const dynamic = "force-dynamic";
+
+const catalogSettingsBodySchema = z.object({
+  catalogId: z.string().optional(),
+  businessId: z.string().optional(),
+  catalogApiToken: z.string().optional(),
+});
 
 function buildFeedInfo(request: NextRequest) {
   const env = process.env;
@@ -36,14 +43,9 @@ function buildFeedInfo(request: NextRequest) {
   };
 }
 
-export async function GET(request: NextRequest) {
-  try {
-    const auth = await requireSuperAdminSession(request);
-    if (!auth.authorized) {
-      return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const settings = await getMetaCatalogSettings(auth.tenantId);
+export const GET = withAdminRoute(
+  async (request: NextRequest, { tenantId }) => {
+    const settings = await getMetaCatalogSettings(tenantId);
 
     return NextResponse.json(
       {
@@ -52,30 +54,24 @@ export async function GET(request: NextRequest) {
       },
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
     );
-  } catch (error) {
-    console.error("GET /api/admin/meta/catalog/settings error:", error);
-    return NextResponse.json({ error: "Failed to load catalog settings" }, { status: 500 });
+  },
+  {
+    superAdminOnly: true,
+    requireMetaSuite: true,
+    autoConnectDb: false,
+    defaultErrorMessage: "Failed to load catalog settings",
   }
-}
+);
 
-export async function POST(request: NextRequest) {
-  try {
-    const auth = await requireSuperAdminSession(request);
-    if (!auth.authorized) {
-      return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const body = (await request.json()) as Partial<MetaCatalogSettings>;
+export const POST = withAdminRoute(
+  async (request: NextRequest, { tenantId }) => {
+    const body = await parseJsonBody(request, catalogSettingsBodySchema);
 
     if (body.catalogId !== undefined) {
       const catalogId = normalizeMetaCatalogId(body.catalogId);
       if (catalogId && !/^\d{5,25}$/.test(catalogId)) {
-        return NextResponse.json(
-          {
-            error:
-              "Invalid Meta Catalog ID. Use the numeric catalog ID shown in Commerce Manager (5 to 25 digits).",
-          },
-          { status: 400 }
+        throw Errors.badRequest(
+          "Invalid Meta Catalog ID. Use the numeric catalog ID shown in Commerce Manager (5 to 25 digits)."
         );
       }
     }
@@ -83,10 +79,7 @@ export async function POST(request: NextRequest) {
     if (body.businessId !== undefined) {
       const businessId = String(body.businessId).trim();
       if (businessId && !/^\d{5,25}$/.test(businessId)) {
-        return NextResponse.json(
-          { error: "Invalid Meta Business ID. Business IDs are numeric (5 to 25 digits)." },
-          { status: 400 }
-        );
+        throw Errors.badRequest("Invalid Meta Business ID. Business IDs are numeric (5 to 25 digits).");
       }
     }
 
@@ -94,10 +87,7 @@ export async function POST(request: NextRequest) {
       const token = body.catalogApiToken.trim();
       const isMaskedPlaceholder = token.includes("••••") || token.includes("***");
       if (token && !isMaskedPlaceholder && token.length < 10) {
-        return NextResponse.json(
-          { error: "Catalog API access token is too short to be a valid Meta credential." },
-          { status: 400 }
-        );
+        throw Errors.badRequest("Catalog API access token is too short to be a valid Meta credential.");
       }
     }
 
@@ -111,11 +101,11 @@ export async function POST(request: NextRequest) {
       updates.catalogApiToken = body.catalogApiToken;
     }
 
-    const saved = await saveMetaCatalogSettings(updates, auth.tenantId);
+    const saved = await saveMetaCatalogSettings(updates, tenantId);
 
     // Keep dedicated MetaCatalogConfig model in sync with encrypted credentials
     try {
-      const config = await getOrInitCatalogConfig(auth.tenantId);
+      const config = await getOrInitCatalogConfig(tenantId);
       if (updates.catalogId !== undefined) config.catalogId = normalizeMetaCatalogId(updates.catalogId);
       if (updates.businessId !== undefined) config.businessId = String(updates.businessId).trim();
       if (
@@ -135,8 +125,11 @@ export async function POST(request: NextRequest) {
       settings: getPublicMetaCatalogSettings(saved),
       feed: buildFeedInfo(request),
     });
-  } catch (error) {
-    console.error("POST /api/admin/meta/catalog/settings error:", error);
-    return NextResponse.json({ error: "Failed to save catalog settings" }, { status: 500 });
+  },
+  {
+    superAdminOnly: true,
+    requireMetaSuite: true,
+    autoConnectDb: false,
+    defaultErrorMessage: "Failed to save catalog settings",
   }
-}
+);

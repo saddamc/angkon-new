@@ -9,6 +9,7 @@ import {
   buildCategoryFolderPath,
   extractPublicIdFromUrl,
 } from "@/lib/cloudinary";
+import { getServerConfig } from "@/server/env/config";
 
 /**
  * POST /api/admin/upload
@@ -22,11 +23,7 @@ export async function POST(request: NextRequest) {
     return auth.response;
   }
 
-  if (
-    !process.env.CLOUDINARY_CLOUD_NAME ||
-    !process.env.CLOUDINARY_API_KEY ||
-    !process.env.CLOUDINARY_API_SECRET
-  ) {
+  if (!getServerConfig().cloudinary.configured) {
     return NextResponse.json(
       { error: "Cloudinary credentials not configured in environment" },
       { status: 503 }
@@ -185,11 +182,7 @@ export async function DELETE(request: NextRequest) {
     return auth.response;
   }
 
-  if (
-    !process.env.CLOUDINARY_CLOUD_NAME ||
-    !process.env.CLOUDINARY_API_KEY ||
-    !process.env.CLOUDINARY_API_SECRET
-  ) {
+  if (!getServerConfig().cloudinary.configured) {
     return NextResponse.json(
       { error: "Cloudinary credentials not configured in environment" },
       { status: 503 }

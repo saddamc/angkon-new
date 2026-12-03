@@ -4,6 +4,7 @@ import { MetaEventLog } from "@/models/MetaEventLog";
 import { getPixelSettings, DEFAULT_TENANT_ID } from "@/server/meta/pixel/pixel-settings";
 import { sendMetaCapiEvent, extractClientIp } from "@/server/meta/capi/meta-capi";
 import { clientIp, hashIp, rateLimitProgressive, createRateLimitResponse } from "@/server/security/rate-limit";
+import { getServerConfig } from "@/server/env/config";
 
 export const dynamic = "force-dynamic";
 
@@ -254,7 +255,7 @@ export async function POST(request: NextRequest) {
         maxAge: 90 * 24 * 60 * 60,
         path: "/",
         sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
+        secure: getServerConfig().env.nodeEnvIsProduction,
       });
     }
 

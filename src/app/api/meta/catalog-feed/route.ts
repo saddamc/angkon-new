@@ -3,6 +3,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { Product } from "@/models/Product";
 import { generateMetaCatalogFeed } from "@/lib/integrations/meta";
 import { buildCatalogVisibilityFilter } from "@/server/meta/catalog/meta-catalog";
+import { getServerConfig } from "@/server/env/config";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -31,7 +32,7 @@ function extractProvidedKey(request: NextRequest): string {
 }
 
 function isKeyAuthorized(providedKey: string): boolean {
-  const expectedKey = process.env.META_CATALOG_FEED_KEY?.trim();
+  const expectedKey = getServerConfig().meta.catalogFeedKey;
 
   // If a dedicated feed key is configured in env, strictly require matching
   if (expectedKey) {
@@ -39,7 +40,7 @@ function isKeyAuthorized(providedKey: string): boolean {
   }
 
   // In non-production environments without a configured key, allow access for testing/preview
-  if (process.env.NODE_ENV !== "production") {
+  if (!getServerConfig().env.nodeEnvIsProduction) {
     return true;
   }
 
@@ -165,8 +166,7 @@ export async function GET(request: NextRequest) {
   const page = parsePositiveInteger(searchParams.get("page"));
   const perPage = parsePositiveInteger(searchParams.get("per_page"));
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.angkon.net";
-  const baseUrl = siteUrl.replace(/\/+$/, "");
+  const baseUrl = getServerConfig().urls.siteUrl;
 
   try {
     const queryResult = await queryEligibleProducts();
@@ -179,7 +179,7 @@ export async function GET(request: NextRequest) {
       feedUrl: `${baseUrl}/api/meta/catalog-feed`,
       page,
       perPage,
-      allowLocalHttp: process.env.NODE_ENV !== "production",
+      allowLocalHttp: !getServerConfig().env.nodeEnvIsProduction,
     });
 
     if (format === "json") {

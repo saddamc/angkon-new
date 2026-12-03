@@ -1,5 +1,6 @@
 import { isIP } from "node:net";
 import type { NextRequest } from "next/server";
+import { getServerConfig } from "@/server/env/config";
 
 // Cloudflare official IPv4 ranges (https://www.cloudflare.com/ips-v4)
 const CLOUDFLARE_IPV4_CIDRS = [
@@ -192,8 +193,8 @@ export function clientIp(
 ): string {
   if (!request) return "unknown";
 
-  const trustProxy =
-    process.env.TRUST_PROXY_HEADERS?.trim().toLowerCase() !== "false";
+  const { trustProxyHeaders: trustProxy, trustCloudflareIpHeader: explicitTrustCloudflare } =
+    getServerConfig().security;
 
   if (!trustProxy) {
     // If reverse proxy headers are explicitly untrusted, only use NextRequest.ip socket address if valid
@@ -202,9 +203,6 @@ export function clientIp(
     }
     return "unknown";
   }
-
-  const explicitTrustCloudflare =
-    process.env.TRUST_CLOUDFLARE_IP_HEADER?.trim().toLowerCase() === "true";
 
   const cfIp = getHeaderValue(request, "cf-connecting-ip");
   const cfRay = getHeaderValue(request, "cf-ray");

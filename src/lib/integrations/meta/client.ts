@@ -1,4 +1,5 @@
 import { redactTokens } from "@/lib/security/token-encryption";
+import { getServerConfig } from "@/server/env/config";
 
 export const DEFAULT_META_GRAPH_VERSION = "v22.0";
 export const META_GRAPH_BASE_URL = "https://graph.facebook.com";
@@ -142,7 +143,7 @@ export async function callMetaGraphApi<T>(
 ): Promise<MetaGraphApiResponse<T>> {
   const method = options.method || "GET";
   const apiVersion =
-    options.apiVersion || process.env.META_GRAPH_API_VERSION || DEFAULT_META_GRAPH_VERSION;
+    options.apiVersion || getServerConfig().meta.graphApiVersion || DEFAULT_META_GRAPH_VERSION;
   const timeoutMs = options.timeoutMs || 15_000;
   const maxRetries = options.maxRetries !== undefined ? options.maxRetries : 3;
   const fetchClient = options.fetchFn || fetch;

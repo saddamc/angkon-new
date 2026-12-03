@@ -1,9 +1,7 @@
 import type { NextRequest } from "next/server";
+import { getServerConfig } from "@/server/env/config";
 
-export const DEFAULT_TENANT_ID =
-  process.env.PRIMARY_TENANT_ID?.trim() ||
-  process.env.TENANT_ID?.trim() ||
-  "angkon-main";
+export const DEFAULT_TENANT_ID = getServerConfig().env.tenantId;
 
 /**
  * Validates a tenant identifier string.

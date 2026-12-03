@@ -4,8 +4,8 @@ import { normalizeKnownCloudinaryProductUrl } from "./cloudinary-tawakkal-assets
 import {
   buildCloudinaryDeliveryUrl,
   isCloudinaryUrl,
-  normalizeDeliveryDomain,
 } from "./cloudinary-delivery";
+import { getPublicCloudinaryDeliveryDomain } from "./public-env";
 
 export { buildCloudinaryDeliveryUrl, isCloudinaryUrl, normalizeDeliveryDomain } from "./cloudinary-delivery";
 
@@ -44,7 +44,7 @@ export default function imageLoader({ src, width, quality }: LoaderArgs): string
   const isRemote = /^https?:\/\//i.test(normalizedSrc);
   const isLocalhost = /localhost|127\.0\.0\.1|192\.168\.|10\.\d+\./.test(normalizedSrc);
 
-  const customDomainEnv = process.env.NEXT_PUBLIC_CLOUDINARY_DELIVERY_DOMAIN;
+  const customDomainEnv = getPublicCloudinaryDeliveryDomain();
 
   // Cloudinary images: use native Cloudinary on-the-fly resizing and auto-format (WebP/AVIF)
   if (isCloudinaryUrl(normalizedSrc, customDomainEnv)) {

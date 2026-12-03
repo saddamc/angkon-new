@@ -1,12 +1,13 @@
 ﻿import { NextResponse } from "next/server";
 import { getPixelSettings, DEFAULT_TENANT_ID } from "@/server/meta/pixel/pixel-settings";
+import { withPublicRoute } from "@/server/http";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  try {
+export const GET = withPublicRoute(
+  async () => {
     const settings = await getPixelSettings(DEFAULT_TENANT_ID);
-    const activePixelId = settings.enabled ? (settings.pixelId || "") : "";
+    const activePixelId = settings.enabled ? settings.pixelId || "" : "";
 
     return NextResponse.json(
       {
@@ -36,14 +37,6 @@ export async function GET() {
         },
       }
     );
-  } catch (error) {
-    console.error("GET /api/pixel/config error:", error);
-    return NextResponse.json(
-      { enabled: false, pixelId: null, events: {} },
-      {
-        status: 500,
-        headers: { "Cache-Control": "no-store, no-cache, must-revalidate" },
-      }
-    );
-  }
-}
+  },
+  { autoConnectDb: false, defaultErrorMessage: "Failed to load pixel configuration." }
+);

@@ -1,36 +1,41 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { drainMetaCapiQueue } from "@/server/meta/capi/meta-capi";
 import { requireSuperAdminSession } from "@/server/auth/admin-auth";
-import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
+import { parseSearchParams, withPublicRoute } from "@/server/http";
+import { authorizeCronOrAdmin } from "@/server/security/cron-auth";
 
 export const dynamic = "force-dynamic";
+
+const drainQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).optional().default(15),
+});
 
 /**
  * Scheduled / Administrative endpoint for processing queued & retrying CAPI events.
  * Accepts:
- * - Superadmin session (via requireSuperAdminSession)
- * - Cron runner Authorization header matching process.env.CRON_SECRET
+ * - Cron runner Authorization header matching CRON_SECRET
+ * - Superadmin session (via requireSuperAdminSession, enforcing Meta Suite tenant checks)
  */
-export async function POST(request: NextRequest) {
-  try {
-    const authHeader = request.headers.get("authorization");
-    const cronSecret = process.env.CRON_SECRET?.trim();
-    const isCronAuthorized =
-      cronSecret && authHeader && authHeader.trim() === `Bearer ${cronSecret}`;
+export const POST = withPublicRoute(
+  async (request: NextRequest) => {
+    const cronAuth = await authorizeCronOrAdmin(request, {
+      allowAdminCookie: false,
+      allowQuerySecret: false,
+    });
 
-    let tenantId = DEFAULT_TENANT_ID;
-
-    if (!isCronAuthorized) {
-      const auth = await requireSuperAdminSession(request);
-      if (!auth.authorized) {
-        return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    let tenantId: string;
+    if (cronAuth.authorized) {
+      tenantId = cronAuth.tenantId;
+    } else {
+      const adminAuth = await requireSuperAdminSession(request);
+      if (!adminAuth.authorized) {
+        return adminAuth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       }
-      tenantId = auth.tenantId;
+      tenantId = adminAuth.tenantId;
     }
 
-    const searchParams = request.nextUrl.searchParams;
-    const limit = Math.min(Math.max(parseInt(searchParams.get("limit") || "15", 10), 1), 50);
-
+    const { limit } = parseSearchParams(request, drainQuerySchema);
     const result = await drainMetaCapiQueue(tenantId, limit);
 
     return NextResponse.json({
@@ -38,8 +43,6 @@ export async function POST(request: NextRequest) {
       tenantId,
       ...result,
     });
-  } catch (error) {
-    console.error("POST /api/admin/meta/capi/drain error:", error);
-    return NextResponse.json({ error: "Failed to process queue" }, { status: 500 });
-  }
-}
+  },
+  { autoConnectDb: false, defaultErrorMessage: "Failed to process queue" }
+);

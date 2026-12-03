@@ -1,5 +1,6 @@
 import { buildRecipientAddress, normalizeBdPhone } from "../steadfast/utils";
 import { mapEcourierStatus } from "./utils";
+import { getServerConfig } from "@/server/env/config";
 import type {
   CourierAdapter,
   CreateShipmentInput,
@@ -35,11 +36,12 @@ export interface EcourierConfig {
 }
 
 export function getEcourierConfig(): EcourierConfig {
+  const { apiKey, apiSecret, userId, baseUrl } = getServerConfig().courier.ecourier;
   return {
-    apiKey: (process.env.ECOURIER_API_KEY || "").trim(),
-    apiSecret: (process.env.ECOURIER_API_SECRET || "").trim(),
-    userId: (process.env.ECOURIER_USER_ID || "").trim(),
-    baseUrl: (process.env.ECOURIER_BASE_URL || DEFAULT_BASE_URL).trim().replace(/\/+$/, ""),
+    apiKey,
+    apiSecret,
+    userId,
+    baseUrl: baseUrl || DEFAULT_BASE_URL,
   };
 }
 
@@ -120,7 +122,7 @@ export const ecourierAdapter: CourierAdapter = {
           recipient_area: "Dhaka",
           recipient_thana: "Dhaka",
           recipient_address: address,
-          package_code: process.env.ECOURIER_PACKAGE_CODE || "#2416",
+          package_code: getServerConfig().courier.ecourier.packageCode,
           product_price: codAmount,
           payment_method: codAmount > 0 ? "COD" : "MPAY",
           product_id: input.orderNumber,

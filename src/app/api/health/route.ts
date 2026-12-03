@@ -3,27 +3,88 @@ import { NextResponse } from "next/server";
 /**
  * Liveness endpoint for the container orchestrator.
  *
- * Keep this independent from MongoDB and external services: a deployment
- * platform needs to know that the HTTP server is accepting traffic before it
- * can safely route requests to the instance.
+ * `GET /api/health` stays independent from MongoDB and external services: a
+ * deployment platform needs to know that the HTTP server is accepting traffic
+ * before it can safely route requests to the instance (a database outage must
+ * never block a rolling deploy).
+ *
+ * `GET /api/health?db=1` additionally checks the database and answers 503 when
+ * it is unreachable, so you can see from a browser why the storefront fell back
+ * to the static catalog. The response never contains credentials, connection
+ * strings or host names — only a reason code and the driver's error class.
  */
 export const dynamic = "force-dynamic";
 
-export function GET(request: Request) {
+const DB_CHECK_TIMEOUT_MS = 8000;
+
+type DbReason =
+  | "auth_failed"
+  | "dns_resolution_failed"
+  | "timeout"
+  | "network_error"
+  | "missing_or_invalid_config"
+  | "cooldown_after_failure"
+  | "unknown";
+
+function classifyDbError(error: unknown): DbReason {
+  const text = error instanceof Error ? `${error.name} ${error.message}` : String(error);
+  if (/auth|authentication|bad auth|unauthorized|SCRAM/i.test(text)) return "auth_failed";
+  if (/querySrv|queryTxt|ENOTFOUND|EAI_AGAIN|ESERVFAIL|EREFUSED/i.test(text)) return "dns_resolution_failed";
+  if (/MONGODB_CONNECTION_COOLDOWN/.test(text)) return "cooldown_after_failure";
+  if (/timed out|timeout|ETIMEDOUT|ServerSelection/i.test(text)) return "timeout";
+  if (/ECONNREFUSED|ECONNRESET|MongoNetwork|socket|TLS|SSL/i.test(text)) return "network_error";
+  if (/Missing database configuration|Conflicting database|Invalid APP_ENVIRONMENT|Invalid .*URI|parse/i.test(text)) {
+    return "missing_or_invalid_config";
+  }
+  return "unknown";
+}
+
+async function checkDatabase() {
+  const started = Date.now();
+  try {
+    const { connectToDatabase } = await import("@/lib/mongodb");
+    const ping = (async () => {
+      const m = await connectToDatabase();
+      await m.connection.db!.admin().ping();
+      return m.connection.db!.databaseName;
+    })();
+    const timeout = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("health db check timed out")), DB_CHECK_TIMEOUT_MS)
+    );
+    const database = await Promise.race([ping, timeout]);
+    return { ok: true as const, database, latencyMs: Date.now() - started };
+  } catch (error) {
+    const reason = classifyDbError(error);
+    // Full detail goes to the server log only (Coolify → Logs), never to the public response.
+    console.error(`[health] database check failed (${reason}):`, error);
+    return {
+      ok: false as const,
+      reason,
+      errorName: error instanceof Error ? error.name : "Error",
+      latencyMs: Date.now() - started,
+    };
+  }
+}
+
+export async function GET(request: Request) {
   // Report the port that actually handled this request. Production contract:
   // port: 3000. This keeps local development on :3001 honest as well.
   const requestUrl = new URL(request.url);
   const port = Number(requestUrl.port) || Number(process.env.PORT) || 3000;
+  const wantDb = requestUrl.searchParams.get("db") === "1";
+
+  const db = wantDb ? await checkDatabase() : undefined;
 
   return NextResponse.json(
     {
-      status: "ok",
+      status: db && !db.ok ? "degraded" : "ok",
       uptime: process.uptime(),
       timestamp: new Date().toISOString(),
       port,
+      ...(db ? { db } : {}),
     },
     {
-      status: 200,
+      status: db && !db.ok ? 503 : 200,
       headers: {
         "Cache-Control": "no-store, max-age=0",
       },

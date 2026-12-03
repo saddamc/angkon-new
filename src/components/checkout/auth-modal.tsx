@@ -660,60 +660,6 @@ export function AuthModal({
           </form>
         )}
 
-        {/* ── Social Login inside modal (keeps checkout form clean!) ── */}
-        {view !== "forgot" && (
-          <div className="mt-6 pt-5 border-t border-[#EFE5DF] text-center">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#77716E] mb-3">
-              Or connect securely with
-            </p>
-            <div className="flex items-center justify-center gap-3">
-              {/* Facebook Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  // Direct to social provider or friendly prompt
-                  setError("Social sign-in will connect to your account.");
-                }}
-                className="flex items-center gap-2 h-10 px-4 rounded-xl bg-[#1877F2] text-white text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-2xs"
-              >
-                <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
-                  <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-                </svg>
-                <span>Facebook</span>
-              </button>
-
-              {/* Google Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  setError("Google sign-in will connect to your account.");
-                }}
-                className="flex items-center gap-2 h-10 px-4 rounded-xl border border-[#E9DCD5] bg-white text-[#271719] text-xs font-semibold hover:bg-[#FAF7F3] transition cursor-pointer shadow-2xs"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24">
-                  <path
-                    fill="#4285F4"
-                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.15z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.26v3.13C3.25 21.31 7.31 24 12 24z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.6H1.26C.46 8.2.01 10.04.01 12c0 1.96.45 3.8 1.25 5.4l4.02-3.13z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.25 2.69 1.26 6.6l4.02 3.13c.95-2.83 3.6-4.98 6.72-4.98z"
-                  />
-                </svg>
-                <span>Google</span>
-              </button>
-            </div>
-          </div>
-        )}
-
         {/* Modal Footer helper */}
         <p className="mt-5 text-[11px] text-center text-[#77716E] leading-relaxed">
           Your personal details are encrypted and securely authenticated with Angkon&apos;s privacy standard.

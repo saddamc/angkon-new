@@ -269,28 +269,63 @@ export function validateDatabaseConnection(
   }
 
   const actualDatabase = parsed.databaseName;
-  const isProductionDatabase = actualDatabase === "angkon";
 
-  // Direct manual database selection: whatever valid database the operator
-  // configures in DATABASE_URL is honored in every environment without blocking.
-  // When 'angkon' is active, emit a prominent security warning banner.
+  // Non-production servers are isolated by default: they use their own database
+  // (DATABASE_URL_DEV when set, otherwise the environment map on the same
+  // cluster). Reading/writing live customer data from development, preview or
+  // test requires an explicit ALLOW_PRODUCTION_DB_ACCESS=true opt-in.
+  const allowProductionAccess =
+    process.env.ALLOW_PRODUCTION_DB_ACCESS?.trim().toLowerCase() === "true";
+
+  let effectiveUri = rawUri;
+  let effectiveParsed = parsed;
+  if (env !== "production" && !allowProductionAccess) {
+    const devUri = process.env.DATABASE_URL_DEV?.trim();
+    if (devUri) {
+      try {
+        effectiveParsed = parseMongoUri(devUri);
+        effectiveUri = devUri;
+      } catch (err) {
+        return {
+          valid: false,
+          environment: env,
+          expectedDatabase,
+          actualDatabase,
+          isProductionDatabase: actualDatabase === "angkon",
+          productionWarning: null,
+          sanitizedHost: parsed.host,
+          uri: "",
+          error: `DATABASE_URL_DEV is invalid: ${(err as Error).message}`,
+        };
+      }
+    } else if (actualDatabase === "angkon") {
+      const isolatedDb = ENVIRONMENT_DATABASE_MAP[env];
+      effectiveUri = rawUri.replace(/\/([^/?]+)(\?|$)/, `/${isolatedDb}$2`);
+      effectiveParsed = parseMongoUri(effectiveUri);
+    }
+  }
+
+  const effectiveDatabase = effectiveParsed.databaseName;
+  const isProductionDatabase = effectiveDatabase === "angkon";
+
+  // One concise, accurate notice — no banner walls, no invented flag values.
   const productionWarning = isProductionDatabase
     ? env === "production"
-      ? "⚠️ [SECURITY WARNING] ACTIVE DATABASE IS PRODUCTION: 'angkon'. Any modifications affect real production data!"
-      : `⚠️ [SECURITY WARNING] ACTIVE DATABASE IS PRODUCTION: 'angkon' running under '${env}' environment.`
+      ? null
+      : `[db] ${env} is using PRODUCTION data ('angkon') via ALLOW_PRODUCTION_DB_ACCESS=true.`
     : env === "production"
-      ? `⚠️ [NOTICE] Production environment is manually configured via DATABASE_URL to use '${actualDatabase}' instead of 'angkon'.`
+      ? `[db] production is manually configured to '${effectiveDatabase}' instead of 'angkon'.`
       : null;
 
   return {
     valid: true,
     environment: env,
     expectedDatabase,
-    actualDatabase,
+    actualDatabase: effectiveDatabase,
     isProductionDatabase,
     productionWarning,
-    sanitizedHost: `${parsed.host}/${actualDatabase}`,
-    uri: rawUri,
+    sanitizedHost: `${effectiveParsed.host}/${effectiveDatabase}`,
+    uri: effectiveUri,
   };
 }
 

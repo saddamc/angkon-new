@@ -213,17 +213,11 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
   const uri = isolation.uri;
   const actualDb = isolation.actualDatabase;
 
-  // Prominent warning banner when connecting to production database 'angkon'
-  if (actualDb === "angkon") {
-    console.warn("\n=======================================================");
-    console.warn("⚠️  [SECURITY WARNING] ACTIVE DATABASE IS PRODUCTION: 'angkon'");
-    if (isolation.environment !== "production") {
-      console.warn(`⚠️  Running in '${isolation.environment}' with ALLOW_PRODUCTION_DB_ACCESS=true.`);
-    }
-    console.warn("⚠️  All database operations affect live customer data!");
-    console.warn("=======================================================\n");
+  // One concise line: either the isolation notice or the active database.
+  if (isolation.productionWarning) {
+    console.warn(isolation.productionWarning);
   } else if (process.env.NODE_ENV !== "test") {
-    console.info(`[MongoDB] Connected to database: '${actualDb}' (${isolation.environment})`);
+    console.info(`[db] ${isolation.environment} → '${actualDb}'`);
   }
 
   // 1. If actively connected (readyState === 1), return cached connection immediately

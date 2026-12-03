@@ -49,8 +49,26 @@ async function main() {
   console.log(`🔌 Connected to database "${db.databaseName}" — mode: ${apply ? "APPLY" : "DRY RUN"}`);
 
   const products = db.collection("products");
+
+  // Diagnostics (no secrets): which cluster host am I on, and what do stored image URLs look like?
+  const host = (() => {
+    try {
+      return new URL(uri!).host;
+    } catch {
+      return "(unparseable)";
+    }
+  })();
+  const total = await products.countDocuments({});
+  const withWomen = await products.countDocuments({ "images.src": { $regex: "WOMEN", $options: "i" } });
+  const withEthnic = await products.countDocuments({ "images.src": { $regex: "ANGKON/ETHNIC_WEAR/", $options: "i" } });
+  const sample = await products.findOne({ slug: "tawakkal-wada-deep-teal-blue" }, { projection: { slug: 1, images: 1 } });
+  console.log(`Cluster host: ${host}`);
+  console.log(`Products: ${total} total | ${withWomen} with "WOMEN" in an image URL | ${withEthnic} with ANGKON/ETHNIC_WEAR/`);
+  console.log(`Sample tawakkal-wada-deep-teal-blue image[1]: ${sample?.images?.[1]?.src ?? "(product not found)"}
+`);
+
   const cursor = products.find(
-    { "images.src": { $regex: "/ANGKON/WOMEN/", $options: "i" } },
+    { "images.src": { $regex: "WOMEN", $options: "i" } },
     { projection: { _id: 1, slug: 1, images: 1 } }
   );
 

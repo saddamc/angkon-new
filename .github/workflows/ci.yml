@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Typecheck · Tests · Build
+    name: Typecheck · Lint · Tests · Build
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -54,11 +54,16 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Lint
+        run: npm run lint
+
       - name: Unit, contract and security tests (no app imports)
         run: node scripts/ci-run-test-files.mjs
 
-      - name: App-import and payment workflow tests
-        run: npx tsx --test tests/*.test.ts tests/payments/*.test.ts
+      # npm run test:ts is the single definition of the TypeScript suite:
+      # tests/, tests/payments/ and tests/services/ by glob, so a new file is never missed.
+      - name: App-import, payment and service tests
+        run: npm run test:ts
 
       # --confirm: the seed overwrites catalog documents, so the script demands an
       # explicit opt-in. Safe here: this is the throwaway mongo service container.

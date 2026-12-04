@@ -6,18 +6,13 @@ import {
   bulkDeleteAdminProducts,
 } from "@/server/products/services/product.service";
 import { withAdminRoute, parseJsonBody, parseSearchParams } from "@/server/http";
+import { createAdminProductSchema } from "@/server/products/schemas/admin-product.schema";
 
 const listQuerySchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   per_page: z.coerce.number().int().min(1).max(500).optional().default(20),
   search: z.string().optional().default(""),
 });
-
-const createProductSchema = z
-  .object({
-    name: z.string().trim().min(1, "Product name is required."),
-  })
-  .passthrough();
 
 const bulkDeleteSchema = z.object({
   ids: z
@@ -37,7 +32,7 @@ export const GET = withAdminRoute(async (request) => {
 
 // POST /api/admin/products — create product in MongoDB Atlas
 export const POST = withAdminRoute(async (request) => {
-  const body = await parseJsonBody(request, createProductSchema);
+  const body = await parseJsonBody(request, createAdminProductSchema);
   const result = await createAdminProduct(body);
 
   return NextResponse.json(result.payload, {

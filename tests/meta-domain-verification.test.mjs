@@ -281,7 +281,16 @@ test("Stage 2C — 4: Independent lifecycle transitions cover all 6 explicit sta
   );
 });
 
-test("Stage 2C — 5: Live DNS TXT query for angkon.net successfully detects Meta token and preserves SPF", async () => {
+/**
+ * Tests 5, 6 and 8 query the real DNS for angkon.net, so their result depends on
+ * the network and on what is published in DNS today, not on this code. They run
+ * only when asked: `RUN_LIVE_DNS_TESTS=1 node --test tests/meta-domain-verification.test.mjs`.
+ */
+const LIVE_DNS = {
+  skip: process.env.RUN_LIVE_DNS_TESTS === "1" ? false : "live DNS check; set RUN_LIVE_DNS_TESTS=1 to run it",
+};
+
+test("Stage 2C — 5: Live DNS TXT query for angkon.net successfully detects Meta token and preserves SPF", LIVE_DNS, async () => {
   const expectedToken = "c82us1ogm8zgy1u7zn8v7dcvzpt1a2";
   const result = await verifyDnsTxtRecord("angkon.net", expectedToken);
 
@@ -296,7 +305,7 @@ test("Stage 2C — 5: Live DNS TXT query for angkon.net successfully detects Met
   assert.equal(result.isMismatch, false);
 });
 
-test("Stage 2C — 6: www.angkon.net is normalized to root domain angkon.net for apex DNS lookup", async () => {
+test("Stage 2C — 6: www.angkon.net is normalized to root domain angkon.net for apex DNS lookup", LIVE_DNS, async () => {
   const expectedToken = "c82us1ogm8zgy1u7zn8v7dcvzpt1a2";
   const result = await verifyDnsTxtRecord("www.angkon.net", expectedToken);
 
@@ -310,7 +319,7 @@ test("Stage 2C — 7: DNS record removal or missing token reports NOT_FOUND", as
   assert.ok(result.details.includes("No Meta Domain Verification token provided"));
 });
 
-test("Stage 2C — 8: Token mismatch is accurately detected as isMismatch", async () => {
+test("Stage 2C — 8: Token mismatch is accurately detected as isMismatch", LIVE_DNS, async () => {
   const wrongToken = "completely_mismatched_token_abc123";
   const result = await verifyDnsTxtRecord("angkon.net", wrongToken);
 

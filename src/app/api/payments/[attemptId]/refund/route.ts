@@ -5,6 +5,7 @@ import { PaymentRefundRepository } from "@/server/payments/repositories/payment-
 import { PaymentError } from "@/server/payments/domain/payment-errors";
 import { isValidObjectId } from "@/server/payments/utils/object-id";
 import { clientIp, createRateLimitResponse, hashIp, rateLimit } from "@/server/security/rate-limit";
+import { refundPaymentBodySchema, readPaymentBody } from "@/server/payments/schemas/payment-bodies.schema";
 
 export async function POST(
   req: NextRequest,
@@ -35,17 +36,9 @@ export async function POST(
   }
 
   try {
-    const body = await req.json().catch(() => ({}));
-    const amount = Number(body.amount);
-    const reason = typeof body.reason === "string" ? body.reason.trim() : "";
-
-    if (!amount || isNaN(amount) || amount <= 0) {
-      return NextResponse.json({ ok: false, error: "Valid refund amount is required." }, { status: 400 });
-    }
-
-    if (!reason) {
-      return NextResponse.json({ ok: false, error: "Refund reason is required." }, { status: 400 });
-    }
+    const parsed = readPaymentBody(refundPaymentBodySchema, await req.json().catch(() => ({})));
+    if (!parsed.ok) return parsed.response;
+    const { amount, reason } = parsed.data;
 
     const result = await ProcessRefundService.initiateRefund({
       attemptId,

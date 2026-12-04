@@ -7,6 +7,7 @@ import { PaymentAttemptRepository } from "@/server/payments/repositories/payment
 import { verifyPaymentStatusToken } from "@/server/payments/tokens/status-token";
 import { isValidObjectId } from "@/server/payments/utils/object-id";
 import { getPaymentCallbackBaseUrl } from "@/server/payments/config/sslcommerz";
+import { retryPaymentBodySchema, readPaymentBody } from "@/server/payments/schemas/payment-bodies.schema";
 
 export async function POST(
   req: NextRequest,
@@ -45,12 +46,13 @@ export async function POST(
 
     const appBaseUrl = getPaymentCallbackBaseUrl();
 
-    const body = await req.json().catch(() => ({}));
+    const parsed = readPaymentBody(retryPaymentBodySchema, await req.json().catch(() => ({})));
+    if (!parsed.ok) return parsed.response;
 
     const result = await RetryPaymentService.retry({
       attemptId,
       appBaseUrl,
-      idempotencyKey: body.idempotencyKey,
+      idempotencyKey: parsed.data.idempotencyKey || undefined,
     });
 
     return NextResponse.json({ ok: true, data: result });

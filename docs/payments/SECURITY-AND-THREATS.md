@@ -40,6 +40,14 @@ Money-moving operations (`initiate`, `retry`) are never authorized by an order
 number alone. Order numbers are sequential and therefore enumerable; they are
 not secrets.
 
+The bodies of `initiate`, `retry` and `refund` are checked by Zod schemas in
+`src/server/payments/schemas/payment-bodies.schema.ts` before any payment work:
+the order number is text (at most 64 characters), an idempotency key is text (at
+most 128), a refund amount is a positive number or numeric string (`true` is no
+longer read as 1) and a refund reason is 1 to 500 characters. The old messages
+are kept for the cases the routes already refused; every refusal is 400 with
+`code: "VALIDATION_ERROR"`. Tests: `tests/services/payment-route-bodies.test.ts`.
+
 ## 3. Customer PII & IP Address Privacy
 
 In compliance with data protection standards:

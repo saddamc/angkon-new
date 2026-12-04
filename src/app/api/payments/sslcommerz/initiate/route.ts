@@ -5,6 +5,7 @@ import { PaymentError } from "@/server/payments/domain/payment-errors";
 import { requireCustomerId, assertOrderOwnership } from "@/server/payments/services/customer-auth";
 import { OrderPaymentRepository } from "@/server/payments/repositories/order-payment.repository";
 import { getPaymentCallbackBaseUrl } from "@/server/payments/config/sslcommerz";
+import { initiatePaymentBodySchema, readPaymentBody } from "@/server/payments/schemas/payment-bodies.schema";
 
 export async function POST(req: NextRequest) {
   const rateLimitResult = await checkDualRateLimit({
@@ -18,12 +19,9 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json().catch(() => ({}));
-    const orderNumber = typeof body.orderNumber === "string" ? body.orderNumber.trim() : "";
-
-    if (!orderNumber) {
-      return NextResponse.json({ ok: false, error: "Order number is required." }, { status: 400 });
-    }
+    const parsed = readPaymentBody(initiatePaymentBodySchema, await req.json().catch(() => ({})));
+    if (!parsed.ok) return parsed.response;
+    const { orderNumber, idempotencyKey } = parsed.data;
 
     // Money-moving operation: require an authenticated owner.
     const userId = await requireCustomerId(req);
@@ -38,7 +36,7 @@ export async function POST(req: NextRequest) {
     const result = await InitiatePaymentService.initiate({
       orderNumber,
       appBaseUrl,
-      idempotencyKey: body.idempotencyKey,
+      idempotencyKey: idempotencyKey || undefined,
     });
 
     return NextResponse.json({ ok: true, data: result });

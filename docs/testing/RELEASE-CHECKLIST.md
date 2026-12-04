@@ -13,7 +13,7 @@ Use this authoritative checklist before authorizing any deployment to production
 - [ ] **Contract Tests:** `npm run test:contracts` passes (59 tests covering schemas, cancellation, admin order create).
 - [ ] **Payment Tests:** `npm run test:payments` passes (103 tests covering SSLCOMMERZ lifecycle, idempotency, refund safety).
 - [ ] **Integration Tests:** `npm run test:integration` passes (91 tests covering Steadfast modes, live booking, weight calculations).
-- [ ] **Service Tests:** `npm run test:services` passes (201 tests: the order services in `src/server/orders/services/`, the admin order routes, the admin category routes, the admin user routes, the admin session guard, the startup and cron secrets, customer order access and sessions, payment settlement recovery, and the production index plan, with the database calls replaced).
+- [ ] **Service Tests:** `npm run test:services` passes (215 tests: the order services in `src/server/orders/services/`, the admin order routes, the admin category routes, the admin user routes, the admin session guard, the startup and cron secrets, customer order access and sessions, payment settlement recovery, the production index plan, and the checkout order body, with the database calls replaced).
 - [ ] **Regression Tests:** `npm run test:regression` passes (source and behaviour checks in `tests/*.test.mjs`).
 - [ ] **Full Test Suite:** `npm run test:all` executes all suites without failure.
 - [ ] **Production Build:** `npm run build` succeeds cleanly.

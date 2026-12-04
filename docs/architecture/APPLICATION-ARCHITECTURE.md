@@ -89,6 +89,11 @@ src/
   failing field is answered with 400 `VALIDATION_ERROR` (`onError` never sees a `ZodError`).
   The services still check the values. `tests/services/admin-order-routes.test.ts` checks the auth and
   error responses. The cancellation and shipment routes still check the session inline.
+- The storefront checkout body (`POST /api/orders`) is checked by
+  `src/server/orders/schemas/customer-order.schema.ts`: types, lengths (name 100, address
+  300, notes 1,000), at most 50 items, and item images limited to http(s) URLs or site
+  paths. A failing field is answered with 400 `{ error, code: "VALIDATION_ERROR" }` before
+  any database work. Prices, stock and discounts are still decided by the service.
 
 ---
 

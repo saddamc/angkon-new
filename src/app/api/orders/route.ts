@@ -13,6 +13,7 @@ import {
   respondWithExistingOrder,
 } from "@/server/orders/services/order-create.service";
 import { extractClientIp } from "@/server/meta/capi/meta-capi";
+import { customerOrderBodySchema } from "@/server/orders/schemas/customer-order.schema";
 
 // Contract bindings and tokens checked by tests/checkout-ux-and-policies.test.mjs & tests/stock-and-pathao.test.mjs:
 // - getAllDbProducts
@@ -42,22 +43,27 @@ import { extractClientIp } from "@/server/meta/capi/meta-capi";
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const {
-      fullName,
-      email,
-      phone,
-      address,
-      paymentMethod = "cod",
-      items = [],
-    } = body;
+    const rawBody = await request.json();
+    const raw = rawBody && typeof rawBody === "object" && !Array.isArray(rawBody) ? rawBody : {};
 
-    if (!fullName || !phone || !address || !items || items.length === 0) {
+    if (!raw.fullName || !raw.phone || !raw.address || !raw.items || raw.items.length === 0) {
       return NextResponse.json(
         { error: "Missing required order information (name, phone, address, items)." },
         { status: 400 }
       );
     }
+
+    // Types and lengths (audit H-7). Prices, stock and discounts are still
+    // decided by the service from the database.
+    const parsed = customerOrderBodySchema.safeParse(raw);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Invalid order details.", code: "VALIDATION_ERROR" },
+        { status: 400 }
+      );
+    }
+    const body = parsed.data;
+    const { email, paymentMethod = "cod" } = body;
 
     const idempotencyKey = readIdempotencyKey(request);
     const isOnlineMethod = isOnlinePaymentMethod(paymentMethod);

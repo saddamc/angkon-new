@@ -1,10 +1,10 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { checkDualRateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
 import { RetryPaymentService } from "@/server/payments/services/retry-payment";
-import { PaymentError } from "@/server/payments/payment-errors";
-import { requireCustomerId, assertAttemptOwnership } from "@/server/payments/customer-auth";
+import { PaymentError } from "@/server/payments/domain/payment-errors";
+import { requireCustomerId, assertAttemptOwnership } from "@/server/payments/services/customer-auth";
 import { PaymentAttemptRepository } from "@/server/payments/repositories/payment-attempt.repository";
-import { verifyPaymentStatusToken } from "@/server/payments/status-token";
+import { verifyPaymentStatusToken } from "@/server/payments/tokens/status-token";
 import { isValidObjectId } from "@/server/payments/utils/object-id";
 import { getPaymentCallbackBaseUrl } from "@/server/payments/config/sslcommerz";
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { getCategoryTree, findCategoryPath, findCategoryPathBySlugs } from "@/lib/woocommerce/categories";
+import { getCategoryTree, findCategoryPath, findCategoryPathBySlugs } from "@/server/categories/catalog-queries";
 
 export const revalidate = 60;
 

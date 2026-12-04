@@ -1,5 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Order } from "@/models/Order";
 import { isSslcommerzLive, verifyPaymentTrackingToken } from "@/server/payments/config/sslcommerz";
 import { getSessionUserId } from "@/server/auth/auth";

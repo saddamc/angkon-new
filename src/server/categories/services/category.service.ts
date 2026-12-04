@@ -10,12 +10,12 @@ import {
   createCloudinaryFolder,
   buildCategoryFolderPath,
   buildCloudinaryFolderPath,
-} from "@/lib/cloudinary";
-import { isCloudinaryUrl } from "@/lib/cloudinary-delivery";
+} from "@/server/integrations/cloudinary";
+import { isCloudinaryUrl } from "@/lib/cloudinary/cloudinary-delivery";
 import { getPublicCloudinaryDeliveryDomain } from "@/lib/public-env";
-import { getAllDbCategoriesIncludingInactive, invalidateCategoriesCache } from "@/lib/db/categories";
+import { getAllDbCategoriesIncludingInactive, invalidateCategoriesCache } from "@/server/categories/catalog-cache";
 import { cleanCategoryInput, slugifyCategory } from "../category-input";
-import { publishCatalogChange } from "@/lib/catalog-sync";
+import { publishCatalogChange } from "@/server/catalog/catalog-sync";
 import { removeCategoryRefs, syncSingleProductAssetFolders } from "../category-sync";
 
 export { slugifyCategory };

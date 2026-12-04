@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
-import { getCategoryTree, findCategoryPath, findCategoryPathBySlugs } from "@/lib/woocommerce/categories";
-import { getProductsByCategorySlug } from "@/lib/woocommerce/products";
+import { getCategoryTree, findCategoryPath, findCategoryPathBySlugs } from "@/server/categories/catalog-queries";
+import { getProductsByCategorySlug } from "@/server/products/catalog-queries";
 import { CategoryBreadcrumb } from "@/components/categories/CategoryBreadcrumb";
 import { CategoryHero } from "@/components/categories/CategoryHero";
 import { SubcategoryNavigation } from "@/components/categories/SubcategoryNavigation";
 import { CategoryGrid } from "@/components/categories/CategoryGrid";
 import { CategorySidebar } from "@/components/categories/CategorySidebar";
-import { categoryDisplayName } from "@/utils/category-display";
-import { getCategorySeo } from "@/config/category-seo";
+import { categoryDisplayName } from "@/lib/storefront/category-display";
+import { getCategorySeo } from "@/lib/seo/category-seo";
 
 export const revalidate = 300; // 5-minute ISR cache at the edge for instant loads
 

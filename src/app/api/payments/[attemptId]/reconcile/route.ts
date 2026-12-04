@@ -1,7 +1,7 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
 import { ReconcilePaymentService } from "@/server/payments/services/reconcile-payment";
-import { PaymentError } from "@/server/payments/payment-errors";
+import { PaymentError } from "@/server/payments/domain/payment-errors";
 import { securityLog } from "@/server/security/security-log";
 import { isValidObjectId } from "@/server/payments/utils/object-id";
 

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import crypto from "node:crypto";
-import { evaluateSslcommerzResult } from "../src/server/payments/sslcommerz-result.ts";
+import { evaluateSslcommerzResult } from "../src/server/payments/providers/sslcommerz/result.ts";
 
 /**
  * ANGKON — Secure Payment Gateway, MongoDB Rate Limiting & SSLCOMMERZ Security Test Suite

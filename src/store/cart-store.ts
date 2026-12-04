@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { CartItem } from "@/types/product";
-import { resolveStoredItemImages } from "@/utils/live-product-images";
+import { resolveStoredItemImages } from "@/lib/storefront/live-product-images";
 
 interface CartState {
   items: CartItem[];

@@ -1,9 +1,6 @@
-﻿import { NextRequest, NextResponse } from "next/server";
-import mongoose from "mongoose";
-import { connectToDatabase } from "@/lib/mongodb";
-import { Order } from "@/models/Order";
-import { Payment } from "@/models/Payment";
+import { NextRequest, NextResponse } from "next/server";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
+import { getOrderPaymentHistory } from "@/server/orders/services/order-payment-history.service";
 
 export const dynamic = "force-dynamic";
 
@@ -24,58 +21,8 @@ export async function GET(
 
   try {
     const { id } = await params;
-    await connectToDatabase();
-
-    const query = mongoose.Types.ObjectId.isValid(id)
-      ? { $or: [{ orderNumber: id }, { _id: id }] }
-      : { orderNumber: id };
-
-    const order = await Order.findOne(query)
-      .select("orderNumber paymentMethod paymentStatus orderStatus total paidAt failedAt idempotencyKey")
-      .lean();
-
-    if (!order) {
-      return NextResponse.json({ error: "Order not found" }, { status: 404 });
-    }
-
-    const payments = await Payment.find({ orderNumber: order.orderNumber })
-      .sort({ createdAt: -1 })
-      .limit(25)
-      .lean();
-
-    return NextResponse.json(
-      {
-        order: {
-          orderNumber: order.orderNumber,
-          paymentMethod: order.paymentMethod,
-          paymentStatus: order.paymentStatus,
-          orderStatus: order.orderStatus,
-          total: order.total,
-          paidAt: order.paidAt || null,
-          failedAt: order.failedAt || null,
-        },
-        payments: payments.map((payment) => ({
-          id: String(payment._id),
-          provider: payment.provider,
-          status: payment.status,
-          amount: payment.amount,
-          currency: payment.currency,
-          tranId: payment.tranId,
-          valId: payment.valId || null,
-          bankTranId: payment.bankTranId || null,
-          cardType: payment.cardType || null,
-          cardBrand: payment.cardBrand || null,
-          initiatedAt: payment.initiatedAt || null,
-          paidAt: payment.paidAt || null,
-          failedAt: payment.failedAt || null,
-          lastReconciledAt: payment.lastReconciledAt || null,
-          reconcileAttempts: payment.reconcileAttempts || 0,
-          reconcileNote: payment.reconcileNote || null,
-          createdAt: payment.createdAt || null,
-        })),
-      },
-      { headers: { "Cache-Control": "no-store" } }
-    );
+    const result = await getOrderPaymentHistory(id);
+    return NextResponse.json(result.data, { status: result.status, headers: result.headers });
   } catch (error) {
     console.error("GET /api/admin/orders/[id]/payments error:", error);
     return NextResponse.json(

@@ -1,7 +1,7 @@
 /**
  * Shared mutable state for the fake Mongo layer used by the catalog feed tests.
  *
- * The feed route resolves `@/lib/mongodb` and `@/models/Product` to stubs (see
+ * The feed route resolves `@/server/db/mongodb` and `@/models/Product` to stubs (see
  * `catalog-feed-eligibility.test.mjs`), so tests can drive the exact document
  * set the route sees without touching a real database.
  */

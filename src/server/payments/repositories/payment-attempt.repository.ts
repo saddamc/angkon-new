@@ -1,12 +1,12 @@
 import { Types } from "mongoose";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { PaymentAttempt, type IPaymentAttempt } from "@/models/PaymentAttempt";
 import type {
   PaymentAttemptStatus,
   CustomerActivityStatus,
   ReconciliationStatus,
 } from "../types";
-import { PaymentStateMachine, normalizePaymentStatus } from "../payment-state-machine";
+import { PaymentStateMachine, normalizePaymentStatus } from "../domain/payment-state-machine";
 import { isValidObjectId } from "../utils/object-id";
 
 export class PaymentAttemptRepository {

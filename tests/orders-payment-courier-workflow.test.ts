@@ -6,7 +6,7 @@ import {
   canTransitionOrderStatus,
   getAllowedNextStatuses,
   normalizeOrderStatus,
-} from "../src/server/orders/workflow";
+} from "../src/lib/orders/workflow";
 import {
   mapSteadfastStatus,
   evaluateShipmentTransition,
@@ -16,8 +16,8 @@ import {
   normalizeBdPhone,
   buildRecipientAddress,
 } from "../src/server/courier/providers/steadfast/utils";
-import { generateEventFingerprint } from "../src/server/payments/payment-idempotency";
-import { PaymentStateMachine } from "../src/server/payments/payment-state-machine";
+import { generateEventFingerprint } from "../src/server/payments/domain/payment-idempotency";
+import { PaymentStateMachine } from "../src/server/payments/domain/payment-state-machine";
 
 /* ── PHASE 11: 30-SCENARIO AUTOMATED TEST SUITE ── */
 

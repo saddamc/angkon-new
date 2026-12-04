@@ -1,6 +1,6 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Product } from "@/models/Product";
 import {
   deleteFromCloudinary,
@@ -10,10 +10,10 @@ import {
   getCloudinaryAssetFolder,
   deleteProductCloudinaryFolder,
   buildCloudinaryFolderPath,
-} from "@/lib/cloudinary";
-import { isCloudinaryUrl } from "@/lib/cloudinary-delivery";
+} from "@/server/integrations/cloudinary";
+import { isCloudinaryUrl } from "@/lib/cloudinary/cloudinary-delivery";
 import { getPublicCloudinaryDeliveryDomain } from "@/lib/public-env";
-import { publishCatalogChange } from "@/lib/catalog-sync";
+import { publishCatalogChange } from "@/server/catalog/catalog-sync";
 
 import REAL_PRODUCTS from "@/data/real-products.json";
 import REAL_CATEGORIES from "@/data/real-categories.json";
@@ -21,7 +21,7 @@ import {
   resolveProductCategories,
   syncSingleProductAssetFolders,
 } from "@/server/categories/category-sync";
-import { cleanColorName } from "@/utils/color-swatches";
+import { cleanColorName } from "@/lib/storefront/color-swatches";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const localCategory = (id: number) => (REAL_CATEGORIES as any[]).find((rc) => rc.id === id);

@@ -1,6 +1,6 @@
 ﻿import crypto from "crypto";
 import { NextRequest, NextResponse, after } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Shipment } from "@/models/Shipment";
 import { CourierLog } from "@/models/CourierLog";
 import { getCourierAdapter } from "@/server/courier";

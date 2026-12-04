@@ -1,12 +1,12 @@
 import Link from "next/link";
 import Image from "next/image";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
-import { getDbProducts, getAllDbProducts } from "@/lib/db/products";
-import { getDbCategories } from "@/lib/db/categories";
+import { getDbProducts, getAllDbProducts } from "@/server/products/catalog-cache";
+import { getDbCategories } from "@/server/categories/catalog-cache";
 import type { WooProduct, WooCategory } from "@/types/product";
 import { ProductCard } from "@/components/product/product-card";
 import { FloatingCartButton } from "@/components/home/floating-cart-button";
-import { getCategoryImage } from "@/config/category-images";
+import { getCategoryImage } from "@/lib/storefront/category-images";
 import REAL_CATEGORIES from "@/data/real-categories.json";
 
 // 5-minute Incremental Static Regeneration (sub-50ms instant initial page loads)

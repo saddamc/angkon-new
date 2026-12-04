@@ -1,4 +1,4 @@
-import type { MultiSectionSizeChart, SizeChartData } from "@/utils/size-chart";
+import type { MultiSectionSizeChart, SizeChartData } from "@/lib/storefront/size-chart";
 
 export interface StagedUploadState {
   /** 0–100 while bytes are sending */

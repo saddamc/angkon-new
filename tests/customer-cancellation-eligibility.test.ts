@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateCustomerCancellationEligibility } from "../src/server/orders/workflow.ts";
+import { evaluateCustomerCancellationEligibility } from "../src/lib/orders/workflow.ts";
 
 test("pending/confirmed unpaid COD order without shipment is instantly customer-cancellable", () => {
   for (const status of ["pending", "on-hold", "confirmed"]) {

@@ -1,7 +1,7 @@
 import {
   MetaGraphApiError,
   callMetaGraphApi,
-} from "@/lib/integrations/meta/client";
+} from "@/server/meta/graph/client";
 
 /**
  * Event Match Quality (EMQ) reporting.

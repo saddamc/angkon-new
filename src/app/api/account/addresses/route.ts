@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withCustomerRoute } from "@/server/http/with-customer-route";
 import { publicUser } from "@/server/auth/account";
 import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
-import { ensureSingleDefaultAddress, validateAccountAddressInput } from "@/lib/account-validation";
+import { ensureSingleDefaultAddress, validateAccountAddressInput } from "@/server/auth/account-validation";
 
 export const dynamic = "force-dynamic";
 

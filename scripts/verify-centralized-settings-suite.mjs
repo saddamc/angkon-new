@@ -13,8 +13,8 @@ async function createSuperadminToken() {
     sub: "saddam13bd@gmail.com",
     name: "Saddam Superadmin",
     role: "superadmin",
-    authorizedTenants: ["primary_store", "angkon-main"],
-    defaultTenant: "primary_store",
+    authorizedTenants: ["angkon-main"],
+    defaultTenant: "angkon-main",
     exp: Math.floor(Date.now() / 1000) + 3600 * 24 * 7,
   };
   const header = btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }));

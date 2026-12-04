@@ -2,18 +2,18 @@
 import fs from "fs";
 import path from "path";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Category } from "@/models/Category";
-import { deleteFromCloudinary } from "@/lib/cloudinary";
-import { isCloudinaryUrl } from "@/lib/cloudinary-delivery";
+import { deleteFromCloudinary } from "@/server/integrations/cloudinary";
+import { isCloudinaryUrl } from "@/lib/cloudinary/cloudinary-delivery";
 import { getPublicCloudinaryDeliveryDomain } from "@/lib/public-env";
-import { publishCatalogChange } from "@/lib/catalog-sync";
+import { publishCatalogChange } from "@/server/catalog/catalog-sync";
 import {
   syncCloudinaryAssetFoldersForCategories,
   syncProductCategoryRefs,
 } from "@/server/categories/category-sync";
 import { cleanCategoryInput } from "@/server/categories/category-input";
-import { invalidateCategoriesCache } from "@/lib/db/categories";
+import { invalidateCategoriesCache } from "@/server/categories/catalog-cache";
 
 export async function PATCH(
   request: NextRequest,

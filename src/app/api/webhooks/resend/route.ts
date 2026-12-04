@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyResendWebhookSignature } from "@/lib/email/resend-webhook";
+import { verifyResendWebhookSignature } from "@/server/email/resend-webhook";
 import { applyResendWebhookEvent } from "@/server/email/email-outbox.service";
 import { rateLimit, createRateLimitResponse, clientIp, hashIp } from "@/server/security/rate-limit";
 import { getServerConfig } from "@/server/env/config";

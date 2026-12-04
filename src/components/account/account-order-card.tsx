@@ -19,12 +19,12 @@ import {
   Truck,
   XCircle,
 } from "lucide-react";
-import { getCourierLabel, getCourierTrackingUrl } from "@/server/courier/core/tracking";
+import { getCourierLabel, getCourierTrackingUrl } from "@/lib/courier/tracking";
 import { getPaymentMethodLabel, isOnlinePaymentMethod } from "@/lib/payment-methods";
 import {
   evaluateCustomerCancellationEligibility,
   type CustomerCancellationDecision,
-} from "@/server/orders/workflow";
+} from "@/lib/orders/workflow";
 import {
   buildCustomerOrderPresentation,
   ORDER_TIMELINE_STEPS,

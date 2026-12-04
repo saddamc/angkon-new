@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { evaluateSslcommerzResult } from "../src/server/payments/sslcommerz-result.ts";
+import { evaluateSslcommerzResult } from "../src/server/payments/providers/sslcommerz/result.ts";
 
 /**
  * P0 hardening contract for SSLCOMMERZ + order creation.
@@ -19,8 +19,8 @@ const callback = read("src/app/api/payment/sslcommerz/callback/route.ts");
 const ipn = read("src/app/api/payment/sslcommerz/ipn/route.ts");
 const verify = read("src/server/payments/services/verify-payment.ts");
 const ordersRoute = read("src/app/api/orders/route.ts");
-const adminOrders = read("src/app/api/admin/orders/route.ts");
-const adminOrder = read("src/app/api/admin/orders/[id]/route.ts");
+const adminOrders = read("src/app/api/admin/orders/route.ts") + "\n" + read("src/server/orders/services/order-query.service.ts") + "\n" + read("src/server/orders/services/admin-order.service.ts");
+const adminOrder = read("src/app/api/admin/orders/[id]/route.ts") + "\n" + read("src/server/orders/services/admin-order-update.service.ts");
 const adminAuth = read(fs.existsSync("src/server/auth/admin-auth.ts") ? "src/server/auth/admin-auth.ts" : "src/server/admin-auth.ts");
 const orderModel = read("src/models/Order.ts");
 const paymentModel = read("src/models/Payment.ts");
@@ -161,7 +161,7 @@ test("migration: the production index migration exists", () => {
 });
 
 test("sandbox payments do not emit production Meta events", () => {
-  const capiModule = read("src/server/payments/capi.ts");
+  const capiModule = read("src/server/payments/services/payment-capi.ts");
   assert.ok(capiModule.includes("if (!isSslcommerzLive()) return;"));
   assert.ok(capiModule.includes("capiPurchaseSentAt"));
   assert.ok(verifyTracking.includes("sandbox: !isSslcommerzLive()"));

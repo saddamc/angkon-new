@@ -1,10 +1,10 @@
 ﻿import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Shipment } from "@/models/Shipment";
 import { getCourierAdapter, courierService } from "@/server/courier";
 import { applyCourierStatus } from "@/server/courier/core/sync";
-import { getCronSecret } from "@/lib/env";
+import { getCronSecret } from "@/server/env";
 import { verifyAdminToken } from "@/server/auth/admin-auth";
 import { ACTIVE_SHIPMENT_STATUSES } from "@/server/courier/providers/steadfast/utils";
 

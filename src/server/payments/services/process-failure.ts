@@ -2,8 +2,8 @@ import { PaymentAttemptRepository } from "../repositories/payment-attempt.reposi
 import { PaymentEventRepository } from "../repositories/payment-event.repository";
 import { OrderPaymentRepository } from "../repositories/order-payment.repository";
 import { VerifyPaymentService } from "./verify-payment";
-import { isSuccessfulStatus } from "../payment-state-machine";
-import { createPaymentStatusToken } from "../status-token";
+import { isSuccessfulStatus } from "../domain/payment-state-machine";
+import { createPaymentStatusToken } from "../tokens/status-token";
 
 export class ProcessFailureService {
   public static async processCallback(args: {

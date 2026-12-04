@@ -1,7 +1,7 @@
 import crypto from "crypto";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { EmailCode } from "@/models/EmailCode";
-import { getJwtSecret } from "@/lib/env";
+import { getJwtSecret } from "@/server/env";
 
 /**
  * One-time email codes used to verify an address during checkout.

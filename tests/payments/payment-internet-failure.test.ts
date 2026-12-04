@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PaymentStateMachine } from "../../src/server/payments/payment-state-machine.ts";
+import { PaymentStateMachine } from "../../src/server/payments/domain/payment-state-machine.ts";
 import { PAYMENT_CONSTANTS } from "../../src/server/payments/constants.ts";
 
 test("payment internet failure: does not mark session failed on missing browser return", () => {

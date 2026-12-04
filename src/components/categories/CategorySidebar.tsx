@@ -11,8 +11,8 @@ import {
   refreshRecentlyViewedImages,
   formatRecentlyViewedPrice,
   type RecentlyViewedProduct,
-} from "@/utils/recently-viewed";
-import { STORED_IMAGE_FALLBACK } from "@/utils/live-product-images";
+} from "@/lib/storefront/recently-viewed";
+import { STORED_IMAGE_FALLBACK } from "@/lib/storefront/live-product-images";
 
 interface CategorySidebarProps {
   isMobile?: boolean;

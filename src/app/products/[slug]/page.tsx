@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getProductBySlug, getRelatedProducts } from "@/services/products.service";
+import {
+  getStorefrontProductBySlug as getProductBySlug,
+  getStorefrontRelatedProducts as getRelatedProducts,
+} from "@/server/products/storefront";
 import { ProductDetailsView } from "@/components/product/product-details-view";
 import { ProductSection } from "@/components/sections/product-section";
-import { decodeEntities } from "@/utils/html";
+import { decodeEntities } from "@/lib/storefront/html";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
-import { sanitizeProductHtml } from "@/lib/security/sanitize-product-html";
-import { getProductSeo } from "@/config/product-seo";
+import { sanitizeProductHtml } from "@/server/security/sanitize-product-html";
+import { getProductSeo } from "@/lib/seo/product-seo";
 
 export const revalidate = 60;
 

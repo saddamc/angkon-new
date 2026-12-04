@@ -1,7 +1,7 @@
 ﻿import { NextResponse } from "next/server";
 import { z } from "zod";
 import { Settings } from "@/models/Settings";
-import { revalidateStorefront } from "@/lib/catalog-sync";
+import { revalidateStorefront } from "@/server/catalog/catalog-sync";
 import {
   getShippingSettings,
   SHIPPING_SETTINGS_KEY,

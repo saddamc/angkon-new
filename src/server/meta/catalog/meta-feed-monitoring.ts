@@ -1,9 +1,9 @@
-﻿import { connectToDatabase } from "@/lib/mongodb";
+﻿import { connectToDatabase } from "@/server/db/mongodb";
 import {
   type MetaImportStatus,
   type IMetaImportStats,
 } from "@/models/MetaCatalogConfig";
-import { callMetaGraphApi, MetaGraphApiError } from "@/lib/integrations/meta/client";
+import { callMetaGraphApi, MetaGraphApiError } from "@/server/meta/graph/client";
 import { getOrInitCatalogConfig } from "./meta-catalog-connection";
 import { getMetaCatalogSettings } from "./meta-catalog";
 import { getMetaMarketingSettings } from "../marketing/meta-marketing-settings";

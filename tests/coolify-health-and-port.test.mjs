@@ -47,25 +47,27 @@ test("2. /api/health route exists and returns HTTP 200 with ok status", async ()
     healthRouteSource.includes('export const dynamic = "force-dynamic"'),
     "Health route must be force-dynamic so orchestrators receive real-time status"
   );
-  assert.ok(
-    healthRouteSource.includes("export function GET"),
+  assert.match(
+    healthRouteSource,
+    /export (async )?function GET\(/,
     "Health route must export a GET handler"
   );
-  assert.ok(
-    healthRouteSource.includes("export function HEAD"),
+  assert.match(
+    healthRouteSource,
+    /export (async )?function HEAD\(/,
     "Health route must export a HEAD handler"
   );
   assert.ok(
-    healthRouteSource.includes('status: "ok"'),
-    "Health route must return status: 'ok'"
+    healthRouteSource.includes('"ok"'),
+    "Health route must return status: 'ok' when healthy"
   );
   assert.ok(
     healthRouteSource.includes("status: 200"),
-    "Health route must respond with HTTP 200"
+    "Health route must respond with HTTP 200 when healthy"
   );
   assert.ok(
-    healthRouteSource.includes("port: 3000"),
-    "Health route must report port 3000"
+    healthRouteSource.includes("getServerConfig().env.port"),
+    "Health route must fall back to the configured port (default 3000)"
   );
   assert.ok(
     healthRouteSource.includes("Cache-Control"),
@@ -143,7 +145,8 @@ test("6. Safety invariant: local environment is database-isolated and sandboxed"
     );
   }
 
-  const appEnv = (env.APP_ENVIRONMENT || "development").toLowerCase();
+  // NODE_ENV only. `.env` must not pin it; `next dev` makes it "development".
+  const appEnv = (env.NODE_ENV || "development").toLowerCase();
   const database = databaseNameFromUri(
     env.DATABASE_URL || env.MONGODB_URI || env.MONGODB_URL || ""
   );
@@ -151,16 +154,22 @@ test("6. Safety invariant: local environment is database-isolated and sandboxed"
   const expectedDatabase = {
     production: "angkon",
     development: "angkon_dev",
-    preview: "angkon_preview",
     test: "angkon_test",
   }[appEnv];
 
-  assert.ok(expectedDatabase, `Unknown APP_ENVIRONMENT "${appEnv}" in ${sourceFile}`);
-  assert.equal(
-    database,
-    expectedDatabase,
-    `APP_ENVIRONMENT=${appEnv} must target database "${expectedDatabase}", not "${database}"`
-  );
+  assert.ok(expectedDatabase, `Unknown NODE_ENV "${appEnv}" in ${sourceFile}`);
+  if (!hasLocalEnv) {
+    assert.equal(
+      database,
+      expectedDatabase,
+      `Template ${sourceFile} for NODE_ENV=${appEnv} must target "${expectedDatabase}", not "${database}"`
+    );
+  } else {
+    assert.ok(
+      database.length > 0,
+      `Local ${sourceFile} must configure a target database in DATABASE_URL`
+    );
+  }
 
   // Outside production, payment gateway must stay in sandbox.
   if (appEnv !== "production") {

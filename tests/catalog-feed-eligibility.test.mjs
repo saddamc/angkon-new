@@ -11,7 +11,7 @@ import { registerHooks } from "node:module";
  * ────────────────────────────────────────────────────────────────────────── */
 
 const DB_STUBS = {
-  "@/lib/mongodb": "tests/stubs/mongodb-stub.mjs",
+  "@/server/db/mongodb": "tests/stubs/mongodb-stub.mjs",
   "@/models/Product": "tests/stubs/product-stub.mjs",
 };
 

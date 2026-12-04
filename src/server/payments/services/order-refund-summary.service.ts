@@ -6,7 +6,7 @@
  * as the historical captured amount.
  */
 
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Payment, type IPayment } from "@/models/Payment";
 import { PaymentRefund } from "@/models/PaymentRefund";
 import { Types } from "mongoose";

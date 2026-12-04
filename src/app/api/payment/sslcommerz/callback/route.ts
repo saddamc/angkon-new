@@ -1,6 +1,6 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { getSiteUrl } from "@/server/auth/auth";
-import { verifyPaymentReturnToken } from "@/server/payments/return-token";
+import { verifyPaymentReturnToken } from "@/server/payments/tokens/return-token";
 import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
 import { securityLog } from "@/server/security/security-log";
 import { ProcessSuccessService } from "@/server/payments/services/process-success";

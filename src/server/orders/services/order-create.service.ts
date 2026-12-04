@@ -7,15 +7,15 @@ import { issueVerificationEmail } from "@/server/auth/account";
 import { calculateShipping } from "@/lib/shipping";
 import { getProductDeliveryRates, getShippingSettings } from "@/server/settings/shipping";
 import { getCheckoutSettings } from "@/server/settings/checkout-settings";
-import { getAllDbProducts } from "@/lib/db/products";
-import { initiateSslcommerzForOrder } from "@/server/payments/initiate";
+import { getAllDbProducts } from "@/server/products/catalog-cache";
+import { initiateSslcommerzForOrder } from "@/server/payments/services/initiate-order-payment";
 import { getPaymentCallbackBaseUrl } from "@/server/payments/config/sslcommerz";
 import {
   COD_PAYMENT_METHOD,
   isOnlinePaymentMethod,
   normalizePaymentMethod,
 } from "@/lib/payment-methods";
-import { nextOrderNumber } from "../order-number";
+import { nextOrderNumber } from "./order-number";
 import {
   commitStockForOrder,
   releaseStockForOrder,

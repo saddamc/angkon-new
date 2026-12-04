@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Product } from "@/models/Product";
 import { Category } from "@/models/Category";
-import { publishCatalogChange } from "@/lib/catalog-sync";
+import { publishCatalogChange } from "@/server/catalog/catalog-sync";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
 import { syncSingleProductAssetFolders } from "@/server/categories/category-sync";
 

@@ -9,10 +9,10 @@ import {
   generateOrderInvoicePdf,
   toPdfSafeText,
   formatPdfCurrency,
-} from "../src/lib/invoice/invoice-pdf.ts";
+} from "../src/server/orders/invoice/invoice-pdf.ts";
 import {
   verifyResendWebhookSignature,
-} from "../src/lib/email/resend-webhook.ts";
+} from "../src/server/email/resend-webhook.ts";
 import {
   processClaimedEmailDelivery,
   renderEmailContentFromSnapshot,

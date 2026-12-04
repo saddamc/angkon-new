@@ -1,5 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { User } from "@/models/User";
 import { normalizeEmail, setSessionCookie, verifyPassword } from "@/server/auth/auth";
 import { publicUser } from "@/server/auth/account";

@@ -21,8 +21,13 @@ client instead, but either check must target the same loopback URL above.
 Set these values in the **temporary application only**. Do not copy its values
 to the live application and do not change Production or DNS.
 
+The app's environment comes from `NODE_ENV` only, and `next start` sets it to
+`production`. A temporary deployment therefore runs as **production**: it
+refuses SSLCOMMERZ sandbox payments and never uses `localhost` callback URLs.
+Keep it away from live data and live couriers with the values below, and use
+cash on delivery for test orders.
+
 ```dotenv
-APP_ENVIRONMENT=development
 DATABASE_URL=<existing URI ending in /angkon_dev>
 SSLCOMMERZ_MODE=sandbox
 SSLCOMMERZ_IS_LIVE=false

@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Truck,
 } from "lucide-react";
-import { COURIER_PROVIDER_LIST, type CourierSettings as CourierSettingsType } from "@/server/courier/core/tracking";
+import { COURIER_PROVIDER_LIST, type CourierSettings as CourierSettingsType } from "@/lib/courier/tracking";
 import { CourierLogo } from "@/components/admin/courier-logo";
 
 const DEFAULT_STATE: CourierSettingsType = {

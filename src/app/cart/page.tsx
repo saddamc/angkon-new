@@ -6,8 +6,8 @@ import Link from "next/link";
 import { Trash2, ShoppingBag, ArrowRight, Tag, Loader2, X } from "lucide-react";
 import { QuantitySelector } from "@/components/product/quantity-selector";
 import { useCartStore } from "@/store/cart-store";
-import { formatPrice } from "@/utils/price";
-import { getColorDisplayName } from "@/utils/color-swatches";
+import { formatPrice } from "@/lib/storefront/price";
+import { getColorDisplayName } from "@/lib/storefront/color-swatches";
 import { useShippingQuote } from "@/hooks/use-shipping-quote";
 
 interface AppliedPromo {

@@ -4,8 +4,8 @@ import { validateSslcommerzTransaction } from "../providers/sslcommerz/validate-
 import { normalizeSslcommerzResponse } from "../providers/sslcommerz/normalize-response";
 import { VerifyPaymentService } from "./verify-payment";
 import { FinalizePaymentService } from "./finalize-payment";
-import { isSuccessfulStatus } from "../payment-state-machine";
-import { createPaymentStatusToken } from "../status-token";
+import { isSuccessfulStatus } from "../domain/payment-state-machine";
+import { createPaymentStatusToken } from "../tokens/status-token";
 
 export class ProcessSuccessService {
   public static async processCallback(args: {

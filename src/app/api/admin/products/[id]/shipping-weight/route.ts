@@ -1,6 +1,6 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Product } from "@/models/Product";
 import { AdminAuditLog } from "@/models/AdminAuditLog";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";

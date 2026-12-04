@@ -1,4 +1,4 @@
-import { decodeHtmlCharCodes } from "@/utils/html";
+import { decodeHtmlCharCodes } from "@/lib/storefront/html";
 import type { WCCategory, CategoryTree } from "./types";
 
 export function catName(cat: { name: string }) {

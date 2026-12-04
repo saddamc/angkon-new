@@ -2,10 +2,10 @@
 import { getSiteUrl } from "@/server/auth/auth";
 import { isSslcommerzConfigured, isOnlinePaymentAvailableForEnvironment } from "@/server/payments/config/sslcommerz";
 import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
-import { requireCustomerId, assertOrderOwnership } from "@/server/payments/customer-auth";
+import { requireCustomerId, assertOrderOwnership } from "@/server/payments/services/customer-auth";
 import { OrderPaymentRepository } from "@/server/payments/repositories/order-payment.repository";
 import { InitiatePaymentService } from "@/server/payments/services/initiate-payment";
-import { PaymentError } from "@/server/payments/payment-errors";
+import { PaymentError } from "@/server/payments/domain/payment-errors";
 
 export const dynamic = "force-dynamic";
 

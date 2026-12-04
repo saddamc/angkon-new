@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { getProducts } from "@/services/products.service";
-import { getAllCategories } from "@/lib/woocommerce/categories";
+import { getStorefrontProducts as getProducts } from "@/server/products/storefront";
+import { getAllCategories } from "@/server/categories/catalog-queries";
 import type { WooProduct } from "@/types/product";
 import { ProductsShell } from "@/components/product/products-shell";
 import { PageHeader } from "@/components/sections/page-header";

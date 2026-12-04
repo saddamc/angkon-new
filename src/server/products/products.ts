@@ -3,7 +3,7 @@ import {
   getDbProductBySlug,
   getDbProductsByCategorySlug,
   DbProductQuery,
-} from "@/lib/db/products";
+} from "@/server/products/catalog-cache";
 import type { WooProduct, WooCategory } from "@/types/product";
 
 export type { DbProductQuery };

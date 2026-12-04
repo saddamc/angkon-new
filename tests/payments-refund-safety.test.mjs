@@ -20,7 +20,7 @@ const refundService = read("src/server/payments/services/process-refund.ts");
 const refundRepository = read("src/server/payments/repositories/payment-refund.repository.ts");
 const refundRoute = read("src/app/api/payments/[attemptId]/refund/route.ts");
 const refundSyncJob = read("src/server/payments/jobs/sync-processing-refunds.ts");
-const jobSuite = read("src/server/payments/run-reconciliation.ts");
+const jobSuite = read("src/server/payments/reconciliation/run-reconciliation.ts");
 const sslcommerzConfig = read("src/server/payments/providers/sslcommerz/config.ts");
 const envExample = read(".env.example");
 

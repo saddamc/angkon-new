@@ -6,7 +6,7 @@ import { validateSslcommerzTransaction } from "../providers/sslcommerz/validate-
 import { normalizeSslcommerzResponse } from "../providers/sslcommerz/normalize-response";
 import { VerifyPaymentService } from "./verify-payment";
 import { FinalizePaymentService } from "./finalize-payment";
-import { isSuccessfulStatus } from "../payment-state-machine";
+import { isSuccessfulStatus } from "../domain/payment-state-machine";
 import { getSslcommerzConfig } from "../providers/sslcommerz/config";
 
 export interface ProcessIpnResult {

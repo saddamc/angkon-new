@@ -7,9 +7,9 @@ import { ChevronDown, ChevronUp, Search, X } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { createPortal } from "react-dom";
-import { getProducts } from "@/services/products.service";
-import { formatPrice } from "@/utils/price";
-import { decodeEntities } from "@/utils/html";
+import { getProducts } from "@/lib/api/products.service";
+import { formatPrice } from "@/lib/storefront/price";
+import { decodeEntities } from "@/lib/storefront/html";
 
 interface SearchResult {
   id: number;

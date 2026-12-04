@@ -1,4 +1,4 @@
-import { isTransientDatabaseError } from "@/lib/mongodb-dns";
+import { isTransientDatabaseError } from "@/server/db/mongodb-dns";
 
 /**
  * In-memory ring buffer of recent server and background errors, adapted from ShaplaTrade's

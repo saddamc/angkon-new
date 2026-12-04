@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
-import { getAllDbProducts } from "@/lib/db/products";
-import { getCategoryTree } from "@/lib/woocommerce/categories";
-import type { CategoryNode } from "@/types/woocommerce";
+import { getAllDbProducts } from "@/server/products/catalog-cache";
+import { getCategoryTree } from "@/server/categories/catalog-queries";
+import type { CategoryNode } from "@/types/catalog";
 import type { WooProduct } from "@/types/product";
 
 export const revalidate = 3600; // Cache and revalidate at edge once per hour

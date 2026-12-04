@@ -6,13 +6,13 @@
  * validation, and signed tracking token helpers.
  */
 
-import { getJwtSecret } from "@/lib/env";
+import { getJwtSecret } from "@/server/env";
 import { getAppEnvironment, type AppEnvironment } from "@/server/env/app-environment";
 import { getServerConfig, resolveSiteUrlFromEnv } from "@/server/env/config";
 import {
   createTrackingToken,
   verifyTrackingToken,
-} from "../tracking-token-core";
+} from "../tokens/tracking-token-core";
 
 export function createPaymentTrackingToken(orderNumber: string, total: number): string {
   return createTrackingToken(orderNumber, total, getJwtSecret());
@@ -186,19 +186,7 @@ export function getPaymentCallbackBaseUrl(envOverride?: AppEnvironment): string 
   }
 
   if (raw) {
-    const clean = raw.replace(/\/+$/, "");
-    if (appEnv === "preview" && (LOCALHOST_PATTERN.test(clean) || !clean.startsWith("https://"))) {
-      throw new Error(
-        `Invalid staging payment callback base URL "${clean}". Staging must use a public HTTPS domain.`
-      );
-    }
-    return clean;
-  }
-
-  if (appEnv === "preview") {
-    throw new Error(
-      "Staging payment callback base URL is not configured. Set NEXT_PUBLIC_SITE_URL to your public HTTPS staging domain."
-    );
+    return raw.replace(/\/+$/, "");
   }
 
   return "http://localhost:3000";
@@ -207,14 +195,14 @@ export function getPaymentCallbackBaseUrl(envOverride?: AppEnvironment): string 
 /**
  * Resolves the server-side base URL for the SSLCOMMERZ server-to-server IPN listener.
  *
- * Production and staging must never use `localhost` for an IPN endpoint.
+ * Production must never use `localhost` for an IPN endpoint.
  */
 export function getPaymentIpnBaseUrl(envOverride?: AppEnvironment): string {
   const appEnv = envOverride || getAppEnvironment();
   const explicitIpn = getServerConfig().urls.ipnBaseUrl;
   const base = explicitIpn || getPaymentCallbackBaseUrl(appEnv);
 
-  if ((appEnv === "production" || appEnv === "preview") && LOCALHOST_PATTERN.test(base)) {
+  if (appEnv === "production" && LOCALHOST_PATTERN.test(base)) {
     throw new Error(
       `Invalid IPN base URL "${base}" for ${appEnv}. Never use localhost for an externally accessible IPN endpoint.`
     );

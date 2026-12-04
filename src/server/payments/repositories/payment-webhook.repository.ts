@@ -1,7 +1,7 @@
 import { Types } from "mongoose";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { PaymentWebhookInbox, type IPaymentWebhookInbox } from "@/models/PaymentWebhookInbox";
-import { generateEventFingerprint } from "../payment-idempotency";
+import { generateEventFingerprint } from "../domain/payment-idempotency";
 import { redactSensitiveData } from "../utils/redact-sensitive-data";
 
 export class PaymentWebhookRepository {

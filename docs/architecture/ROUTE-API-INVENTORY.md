@@ -106,22 +106,16 @@ Kept for temporary zero-downtime transition. All underlying execution is delegat
 
 ---
 
-## 5. Post-Release Consolidation Blueprint
+## 5. Code Layout (completed) and Test Layout (planned)
 
-Following the first stable VPS production release, execute the phase 2 structural refactor without altering business logic:
+### 5.1 Source layout: done
+Server-only code lives in `src/server/<domain>/`; `src/lib/` holds client-safe helpers only.
+See [`APPLICATION-ARCHITECTURE.md`](APPLICATION-ARCHITECTURE.md) for the full tree and import rules.
+Notably: MongoDB connection is `src/server/db/mongodb.ts`, email code is `src/server/email/`,
+Cloudinary and Resend adapters are `src/server/integrations/`, and Meta Graph API code is
+`src/server/meta/graph/`.
 
-### 5.1 `src/lib/` Domain Folders
-```
-src/lib/
-├── db/              # mongodb.ts, mongodb-dns.ts, products.ts
-├── email/           # resend.ts, templates.ts
-├── payments/        # payment-methods.ts, payment-display.ts
-├── catalog/         # real-products.json loader, price calculations
-├── security/        # crypto helpers, token signing
-└── integrations/    # cloudinary, meta-capi
-```
-
-### 5.2 `tests/` Domain Hierarchy
+### 5.2 `tests/` Domain Hierarchy (planned, not yet applied)
 ```
 tests/
 ├── unit/            # Rate limiting, cart limits, color naming, HTML sanitization

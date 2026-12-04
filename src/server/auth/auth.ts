@@ -1,9 +1,9 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 import type { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { User, IUser } from "@/models/User";
-import { getJwtSecret } from "@/lib/env";
+import { getJwtSecret } from "@/server/env";
 import { getServerConfig, resolveSiteUrlFromEnv } from "@/server/env/config";
 
 export const AUTH_COOKIE_NAME = "angkon_user_token";

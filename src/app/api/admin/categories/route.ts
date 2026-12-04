@@ -1,6 +1,6 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Category } from "@/models/Category";
 import { slugifyCategory } from "@/server/categories/category-input";
 import {

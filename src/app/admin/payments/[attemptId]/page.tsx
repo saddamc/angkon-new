@@ -1,14 +1,14 @@
 import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { PaymentAttempt } from "@/models/PaymentAttempt";
 import { PaymentEvent } from "@/models/PaymentEvent";
 import { PaymentRefund } from "@/models/PaymentRefund";
 import { Order } from "@/models/Order";
-import { formatCurrency, formatPaymentDate } from "@/lib/payments/payment-display";
-import { getPaymentStatusInfo } from "@/lib/payments/payment-status-labels";
-import { computeOrderFinancials } from "@/server/orders/workflow";
+import { formatCurrency, formatPaymentDate } from "@/server/payments/utils/payment-display";
+import { getPaymentStatusInfo } from "@/server/payments/utils/payment-status-labels";
+import { computeOrderFinancials } from "@/lib/orders/workflow";
 import {
   ArrowLeft,
   ExternalLink,

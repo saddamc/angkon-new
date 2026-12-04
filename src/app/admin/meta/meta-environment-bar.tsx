@@ -9,8 +9,6 @@ function environmentLabel(info: RuntimeEnvironmentInfo): string {
   switch (info.environment) {
     case "production":
       return "Production";
-    case "preview":
-      return "Preview";
     case "test":
       return "Test";
     default:
@@ -23,13 +21,14 @@ function environmentLabel(info: RuntimeEnvironmentInfo): string {
  *
  * The Meta suite talks to real Meta datasets and reports real revenue, so it
  * must never be ambiguous which environment the operator is looking at. This
- * bar is rendered on the server from the same resolver the database isolation
- * guard uses, so it can never disagree with the actual runtime.
+ * bar is rendered on the server from the same NODE_ENV resolver and database
+ * check the app uses, so it can never disagree with the actual runtime.
  */
 export function MetaEnvironmentBar({ info }: MetaEnvironmentBarProps) {
   const label = environmentLabel(info);
   const isProduction = info.environment === "production";
-  const productionOnDevServer = isProduction && info.isDevServer;
+  // A local dev server pointed at the live 'angkon' database: changes are real.
+  const productionOnDevServer = info.isDevServer && info.isProductionDatabase;
 
   const tone = productionOnDevServer
     ? "border-amber-300 bg-amber-50 text-amber-950"
@@ -78,7 +77,7 @@ export function MetaEnvironmentBar({ info }: MetaEnvironmentBarProps) {
       {!info.isolationValid && (
         <span className="inline-flex items-center gap-1.5 rounded-md border border-rose-400/70 bg-rose-100 px-2 py-0.5 font-semibold text-rose-950">
           <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-          Database isolation check failed.
+          Database configuration is invalid.
         </span>
       )}
     </div>

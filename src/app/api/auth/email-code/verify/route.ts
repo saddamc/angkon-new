@@ -1,6 +1,6 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { User } from "@/models/User";
 import { EMAIL_REGEX, normalizeEmail, setSessionCookie } from "@/server/auth/auth";
 import { consumeEmailCode, isWellFormedCode } from "@/server/auth/email-code";

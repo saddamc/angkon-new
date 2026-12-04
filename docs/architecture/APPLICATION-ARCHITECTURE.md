@@ -22,16 +22,53 @@ src/
 ├── components/                 # Shared UI & layout components
 │   ├── admin/                  # Specialized admin components
 │   └── ui/                     # Primitives (Radix UI, Tailwind CSS)
-├── lib/                        # Infrastructure utilities (MongoDB connection, Cloudinary)
-├── models/                     # Mongoose Schema definitions (Order, PaymentAttempt, Shipment)
-├── server/                     # Domain business logic & external service adapters
-│   ├── admin-auth.ts           # Admin session & HMAC token verification
-│   ├── courier/                # Courier service, Steadfast adapter, Mock provider
-│   ├── orders/                 # Order financial calculations, status transitions
-│   ├── payments/               # Payment state machine, SSLCOMMERZ client, reconciliation
-│   └── stock.ts                # Stock reserve, commit, and release lifecycle
-└── types/                      # TypeScript shared interfaces
+├── lib/                        # Client-safe helpers only (safe to import from "use client" files)
+│   ├── api/                    # Browser product client (products.service.ts → /api/products)
+│   ├── cloudinary/             # Delivery-URL builders (no secrets, no SDK)
+│   ├── courier/                # Pure courier tracking labels / URLs
+│   ├── meta/                   # Catalog helpers & metric definitions (pure)
+│   ├── orders/                 # workflow.ts: order status rules shared by UI and server
+│   ├── seo/                    # JSON-LD, category & product SEO
+│   ├── storefront/             # Price, HTML, size-chart, category display helpers
+│   └── utils.ts, public-env.ts, shipping.ts, payment-methods.ts, ...
+├── models/                     # Mongoose schemas (Order, PaymentAttempt, Shipment, ...)
+├── server/                     # Server-only business logic (never imported by client code)
+│   ├── auth/                   # Sessions, admin auth, account validation
+│   ├── catalog/                # Catalog version stamp & storefront revalidation
+│   ├── categories/, products/  # Admin CRUD services + cached storefront queries
+│   ├── courier/                # core/, providers/ (Steadfast, Pathao, ...), mock/
+│   ├── db/                     # MongoDB connection (mongodb.ts) & DNS fallback
+│   ├── email/                  # Email templates, outbox, account & invoice emails
+│   ├── env/                    # NODE_ENV resolver, Zod schema, typed config
+│   ├── http/                   # Route wrappers (with-admin-route, with-webhook-route, ...)
+│   ├── integrations/           # Cloudinary, Resend, WhatsApp adapters
+│   ├── jobs/                   # Background workers (courier sync, Meta queue, email outbox)
+│   ├── meta/                   # capi/, catalog/, domain/, graph/, marketing/, pixel/
+│   ├── orders/                 # services/, schemas/, invoice/ (order workflow rules: lib/orders)
+│   ├── payments/               # domain/, services/, repositories/, providers/, tokens/,
+│   │                           #   reconciliation/, jobs/, utils/
+│   └── security/               # Rate limit, CSRF, idempotency, token encryption
+└── types/                      # Shared TypeScript interfaces
 ```
+
+**Import rules**
+- `src/server/**` is server-only. Client components (`"use client"`) must not import it.
+- `src/lib/**` must stay client-safe: no database, no secrets, no Node-only APIs.
+  ESLint enforces this: `src/components`, `src/hooks`, `src/store` and `src/lib` may only
+  import **types** from `src/server`. Shared pure logic (like the order workflow) lives in `src/lib`.
+  There are no exceptions: Server Components read products through `src/server/products/storefront.ts`,
+  browser code through `src/lib/api/products.service.ts` (which only calls `/api/products`).
+- A domain folder under `src/server` uses the same sub-folders where needed:
+  `domain/` (pure rules and state machines), `services/` (use cases), `repositories/`
+  (database access), `providers/` (external APIs), `schemas/` (validation), `jobs/`,
+  `utils/`, with an `index.ts` barrel.
+- API routes stay thin: check the session, read the request, call a service, return its
+  result. A service returns `{ status, data }` (`src/server/orders/services/service-result.ts`)
+  and never touches `NextRequest`; the route passes the actor's user, tenant, IP and user agent.
+  Example: `src/app/api/admin/orders/[id]/route.ts` →
+  `src/server/orders/services/admin-order-update.service.ts`. All `/api/admin/orders/**`
+  routes follow this pattern; many routes in other domains still query models directly
+  and are being moved the same way.
 
 ---
 

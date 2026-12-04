@@ -1,6 +1,6 @@
 ﻿import type { Metadata } from "next";
 import Image from "next/image";
-import { getProducts } from "@/services/products.service";
+import { getStorefrontProducts as getProducts } from "@/server/products/storefront";
 import REAL_PRODUCTS from "@/data/real-products.json";
 import { ProductCard } from "@/components/product/product-card";
 import type { WooProduct } from "@/types/product";

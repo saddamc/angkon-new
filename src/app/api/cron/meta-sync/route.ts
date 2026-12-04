@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { executeMetaSync } from "@/server/jobs/meta-sync";
 import { verifyAdminToken } from "@/server/auth/admin-auth";
-import { getCronSecret } from "@/lib/env";
+import { getCronSecret } from "@/server/env";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
 
 export const dynamic = "force-dynamic";

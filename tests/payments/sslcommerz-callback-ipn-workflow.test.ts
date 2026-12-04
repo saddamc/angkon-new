@@ -10,8 +10,8 @@ import {
   PaymentStateMachine,
   isSuccessfulStatus,
   normalizePaymentStatus,
-} from "../../src/server/payments/payment-state-machine.ts";
-import { getPaymentStatusInfo } from "../../src/lib/payments/payment-status-labels.ts";
+} from "../../src/server/payments/domain/payment-state-machine.ts";
+import { getPaymentStatusInfo } from "../../src/server/payments/utils/payment-status-labels.ts";
 import type { NormalizedGatewayResult } from "../../src/server/payments/types.ts";
 
 function setEnv(key: string, value?: string) {
@@ -57,28 +57,6 @@ test("Callback URLs: production defaults to https://angkon.net and rejects local
     setEnv("NEXT_PUBLIC_SITE_URL", "http://localhost:3000");
     assert.throws(() => getPaymentCallbackBaseUrl("production"), /Invalid production payment callback base URL/);
     assert.throws(() => getPaymentIpnBaseUrl("production"), /Invalid production payment callback base URL/);
-  } finally {
-    setEnv("NEXT_PUBLIC_SITE_URL", prevSite);
-    setEnv("PAYMENT_CALLBACK_BASE_URL", prevCb);
-    setEnv("PAYMENT_IPN_BASE_URL", prevIpn);
-  }
-});
-
-test("Callback URLs: staging uses public HTTPS staging domain and rejects localhost IPN", () => {
-  const prevSite = process.env.NEXT_PUBLIC_SITE_URL;
-  const prevCb = process.env.PAYMENT_CALLBACK_BASE_URL;
-  const prevIpn = process.env.PAYMENT_IPN_BASE_URL;
-
-  try {
-    setEnv("PAYMENT_CALLBACK_BASE_URL", undefined);
-    setEnv("PAYMENT_IPN_BASE_URL", undefined);
-    setEnv("NEXT_PUBLIC_SITE_URL", "https://staging.angkon.net");
-
-    assert.equal(getPaymentCallbackBaseUrl("preview"), "https://staging.angkon.net");
-    assert.equal(getPaymentIpnBaseUrl("preview"), "https://staging.angkon.net");
-
-    setEnv("PAYMENT_IPN_BASE_URL", "http://localhost:3000");
-    assert.throws(() => getPaymentIpnBaseUrl("preview"), /Never use localhost/);
   } finally {
     setEnv("NEXT_PUBLIC_SITE_URL", prevSite);
     setEnv("PAYMENT_CALLBACK_BASE_URL", prevCb);

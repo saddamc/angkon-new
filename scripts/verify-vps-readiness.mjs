@@ -85,12 +85,11 @@ function warn(title, detail) {
 
 // 1. Environment Resolution
 console.log("1. Environment & Server Configuration:");
-const env = process.env.APP_ENVIRONMENT || process.env.NODE_ENV || "development";
 const nodeEnv = process.env.NODE_ENV || "development";
-if (env === "production" && nodeEnv === "production") {
-  pass("Production Environment Set", `APP_ENVIRONMENT=${env}, NODE_ENV=${nodeEnv}`);
+if (nodeEnv === "production") {
+  pass("Production Environment Set", `NODE_ENV=${nodeEnv}`);
 } else {
-  warn("Non-Production Environment Detected", `APP_ENVIRONMENT=${env}, NODE_ENV=${nodeEnv}`);
+  warn("Non-Production Environment Detected", `NODE_ENV=${nodeEnv}`);
 }
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
@@ -123,7 +122,7 @@ const isLive = process.env.SSLCOMMERZ_IS_LIVE === "true";
 const storeId = process.env.SSLCOMMERZ_LIVE_STORE_ID || process.env.SSLCOMMERZ_STORE_ID;
 const storePass = process.env.SSLCOMMERZ_LIVE_STORE_PASSWORD || process.env.SSLCOMMERZ_STORE_PASS;
 
-if (env === "production") {
+if (nodeEnv === "production") {
   if (sslMode === "live" && isLive) {
     pass("SSLCOMMERZ Live Mode Enabled");
   } else {
@@ -152,7 +151,7 @@ const liveBooking = process.env.STEADFAST_LIVE_BOOKING_ENABLED === "true";
 const sfApiKey = process.env.STEADFAST_API_KEY;
 const sfSecretKey = process.env.STEADFAST_SECRET_KEY;
 
-if (env === "production") {
+if (nodeEnv === "production") {
   if (courierMode === "live" && liveBooking) {
     pass("Steadfast Live Courier Mode Configured");
   } else {
@@ -190,9 +189,9 @@ if (!mongoUri) {
     const dbName = mongoose.connection.db?.databaseName;
     pass("Connected Successfully to MongoDB", `Database: "${dbName}"`);
 
-    if (env === "production" && dbName !== "angkon") {
+    if (nodeEnv === "production" && dbName !== "angkon") {
       fail("Production Database Isolation Violation", `Production must use database 'angkon', but connected to '${dbName}'`);
-    } else if (env !== "production" && dbName === "angkon") {
+    } else if (nodeEnv !== "production" && dbName === "angkon") {
       fail("Non-Production Isolation Violation", `Development/staging cannot use production database 'angkon'`);
     } else {
       pass("Database Isolation Guard Confirmed");

@@ -1,7 +1,7 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
 import { ProcessIpnService } from "@/server/payments/services/process-ipn";
-import { parseGatewayCallback } from "@/server/payments/parse-callback";
+import { parseGatewayCallback } from "@/server/payments/providers/sslcommerz/parse-callback";
 import { securityLog } from "@/server/security/security-log";
 
 export async function POST(req: NextRequest) {

@@ -3,15 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import { ShoppingCart } from "lucide-react";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { PaymentAttempt } from "@/models/PaymentAttempt";
 import { Order } from "@/models/Order";
 import { PaymentStatusCard } from "@/components/checkout/payment-status-card";
 import { Button } from "@/components/ui/button";
 import { verifyAuthToken } from "@/server/auth/auth";
-import { customerOwnsOrder } from "@/server/payments/customer-auth";
-import { verifyPaymentStatusToken, createPaymentStatusToken } from "@/server/payments/status-token";
-import { getPaymentStatusInfo } from "@/lib/payments/payment-status-labels";
+import { customerOwnsOrder } from "@/server/payments/services/customer-auth";
+import { verifyPaymentStatusToken, createPaymentStatusToken } from "@/server/payments/tokens/status-token";
+import { getPaymentStatusInfo } from "@/server/payments/utils/payment-status-labels";
 import { isValidObjectId } from "@/server/payments/utils/object-id";
 
 interface PageProps {

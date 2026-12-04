@@ -18,13 +18,13 @@ Before initiating a production deployment, all quality gates must pass cleanly:
 ## 2. Production Environment Configuration (VPS)
 
 Put the production values in `/var/www/angkon/shared/.env`, based on
-[`.env.production.example`](../../.env.production.example). Never commit the
-completed file.
+[`.env.example`](../../.env.example) (use the values marked `# Production:`).
+A prefilled copy can be kept on your PC as `deploy/.env.production` (git-ignored, not loaded by
+local builds). Never commit the completed file.
 
 Minimum critical values:
 
 ```env
-APP_ENVIRONMENT=production
 NODE_ENV=production
 DATABASE_URL=<production Atlas URI>
 JWT_SECRET=<unique long random secret>

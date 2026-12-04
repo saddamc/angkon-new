@@ -1,8 +1,8 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { checkDualRateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
 import { InitiatePaymentService } from "@/server/payments/services/initiate-payment";
-import { PaymentError } from "@/server/payments/payment-errors";
-import { requireCustomerId, assertOrderOwnership } from "@/server/payments/customer-auth";
+import { PaymentError } from "@/server/payments/domain/payment-errors";
+import { requireCustomerId, assertOrderOwnership } from "@/server/payments/services/customer-auth";
 import { OrderPaymentRepository } from "@/server/payments/repositories/order-payment.repository";
 import { getPaymentCallbackBaseUrl } from "@/server/payments/config/sslcommerz";
 

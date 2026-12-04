@@ -648,7 +648,7 @@ function CentralizedMetaSettingsContent() {
               <span>Control plane</span>
             </span>
             <span className="text-slate-300">|</span>
-            <span className="text-[11px] text-slate-500 font-mono">Tenant: {data?.tenantId || "primary_store"}</span>
+            <span className="text-[11px] text-slate-500 font-mono">Tenant: {data?.tenantId || "angkon-main"}</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
             Meta Marketing Suite Configuration

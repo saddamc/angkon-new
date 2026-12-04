@@ -1,9 +1,9 @@
-﻿import { connectToDatabase } from "@/lib/mongodb";
+﻿import { connectToDatabase } from "@/server/db/mongodb";
 import {
   type IMetaFeedSchedule,
   type MetaFeedRegistrationStatus,
 } from "@/models/MetaCatalogConfig";
-import { callMetaGraphApi, MetaGraphApiError } from "@/lib/integrations/meta/client";
+import { callMetaGraphApi, MetaGraphApiError } from "@/server/meta/graph/client";
 import { getOrInitCatalogConfig } from "./meta-catalog-connection";
 import { getMetaCatalogSettings } from "./meta-catalog";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";

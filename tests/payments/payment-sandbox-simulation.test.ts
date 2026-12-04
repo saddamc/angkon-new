@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { VerifyPaymentService } from "../../src/server/payments/services/verify-payment";
-import { generateEventFingerprint } from "../../src/server/payments/payment-idempotency";
-import { PaymentStateMachine } from "../../src/server/payments/payment-state-machine";
+import { generateEventFingerprint } from "../../src/server/payments/domain/payment-idempotency";
+import { PaymentStateMachine } from "../../src/server/payments/domain/payment-state-machine";
 import { generateTranId, extractOrderNumberFromTranId } from "../../src/server/payments/utils/generate-tran-id";
 import { mapGatewayStatus } from "../../src/server/payments/utils/map-gateway-status";
 import type { NormalizedGatewayResult } from "../../src/server/payments/types";

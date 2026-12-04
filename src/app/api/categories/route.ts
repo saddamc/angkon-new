@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDbCategories } from "@/lib/db/categories";
+import { getDbCategories } from "@/server/categories/catalog-cache";
 import { withPublicRoute } from "@/server/http";
 
 export const dynamic = "force-dynamic";

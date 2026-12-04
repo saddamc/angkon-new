@@ -11,9 +11,9 @@ import {
   moveAssetToFolder,
   normalizeToSingleCloudinaryRoot,
   uploadToCloudinary,
-} from "../src/lib/cloudinary";
+} from "../src/server/integrations/cloudinary";
 import { ENVIRONMENT_DATABASE_MAP, getAppEnvironment } from "../src/server/env/app-environment";
-import { buildCategoryTree, findCategoryPathBySlugs } from "../src/lib/woocommerce/categories";
+import { buildCategoryTree, findCategoryPathBySlugs } from "../src/server/categories/catalog-queries";
 import imageLoader from "../src/lib/image-loader";
 import type { WooCategory } from "../src/types/product";
 

@@ -1,8 +1,8 @@
 ﻿import crypto from "crypto";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { MetaEventLog, MetaEventStatus, IMetaEventLog } from "@/models/MetaEventLog";
 import { getPixelSettings, DEFAULT_TENANT_ID } from "@/server/meta/pixel/pixel-settings";
-import { isTransientDatabaseError } from "@/lib/mongodb-dns";
+import { isTransientDatabaseError } from "@/server/db/mongodb-dns";
 import type { MetaCapiEventPayload, MetaCapiUserData } from "./types";
 import { MAX_RETRY_ATTEMPTS } from "./types";
 import { sanitizeEventParameters } from "./event-builder";

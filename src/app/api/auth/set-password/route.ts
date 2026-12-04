@@ -1,6 +1,6 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { User } from "@/models/User";
 import { getSessionUserId, hashPassword, validatePassword, verifyPassword } from "@/server/auth/auth";
 import { publicUser } from "@/server/auth/account";

@@ -2,16 +2,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Order } from "@/models/Order";
 import { PaymentAttempt } from "@/models/PaymentAttempt";
 import { PaymentStatusCard } from "@/components/checkout/payment-status-card";
 import { ArrowLeft, CreditCard } from "lucide-react";
 import { verifyAuthToken } from "@/server/auth/auth";
-import { customerOwnsOrder } from "@/server/payments/customer-auth";
-import { createPaymentStatusToken } from "@/server/payments/status-token";
-import { getPaymentStatusInfo } from "@/lib/payments/payment-status-labels";
-import { normalizePaymentStatus } from "@/server/payments/payment-state-machine";
+import { customerOwnsOrder } from "@/server/payments/services/customer-auth";
+import { createPaymentStatusToken } from "@/server/payments/tokens/status-token";
+import { getPaymentStatusInfo } from "@/server/payments/utils/payment-status-labels";
+import { normalizePaymentStatus } from "@/server/payments/domain/payment-state-machine";
 import { PayNowButton } from "./_components/pay-now-button";
 
 interface PageProps {

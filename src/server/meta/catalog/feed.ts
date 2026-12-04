@@ -1,4 +1,4 @@
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Product } from "@/models/Product";
 import { getAppEnvironment } from "@/server/env/app-environment";
 import {
@@ -12,7 +12,7 @@ import {
   DEFAULT_FEED_PAGE_SIZE,
   MAX_FEED_ITEMS,
   type FeedSourceProduct,
-} from "@/lib/meta-catalog";
+} from "@/lib/meta/meta-catalog";
 import type {
   CatalogProductPage,
   GeneratedCatalogFeed,
@@ -173,10 +173,8 @@ export async function generateCatalogFeed(options: {
   nodeEnv?: string;
 } = {}): Promise<GeneratedCatalogFeed> {
   const env = options.env || process.env;
-  // Resolve the environment with the same engine used by the database
-  // isolation guard and the Meta CAPI dispatcher. Reading raw NODE_ENV here
-  // caused "development" labels on a production database whenever `next dev`
-  // ran with APP_ENVIRONMENT=production.
+  // Resolve the environment with the same NODE_ENV resolver used by database
+  // validation and the Meta CAPI dispatcher.
   const appEnvironment = getAppEnvironment();
   const nodeEnv = options.nodeEnv || appEnvironment;
   const baseResolution = resolvePublicBaseUrl({

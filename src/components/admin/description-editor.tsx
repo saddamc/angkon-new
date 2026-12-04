@@ -21,7 +21,7 @@ import {
   isEmptyHtml,
   sanitizePastedHtml,
   plainTextToHtml,
-} from "@/utils/html";
+} from "@/lib/storefront/html";
 
 type Props = {
   value: string;

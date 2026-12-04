@@ -1,95 +1,58 @@
 /**
- * ANGKON — Application Environment & Database Isolation Engine
+ * ANGKON — Application environment and database resolution.
  *
- * Implements strict environment boundaries between Production, Preview,
- * Development, and Test environments to guarantee zero shared writable database
- * access and strict safety containment.
+ * Environment comes from NODE_ENV only (ShaplaTrade style):
+ *   - `next dev`               -> NODE_ENV=development
+ *   - `next build` / `start`   -> NODE_ENV=production
+ *   - test runs                -> NODE_ENV=test
+ * There is no APP_ENVIRONMENT, VERCEL_ENV or "preview" override.
+ *
+ * Single-database model: the app connects to exactly the database named in
+ * DATABASE_URL (or MONGODB_URI / MONGODB_URL). It never rewrites, redirects or
+ * blocks that choice. Choosing the right database is the operator's job.
  */
 
-export type AppEnvironment = "production" | "preview" | "development" | "test";
+export type AppEnvironment = "production" | "development" | "test";
 
 export const APP_ENVIRONMENTS: readonly AppEnvironment[] = [
   "production",
-  "preview",
   "development",
   "test",
 ] as const;
 
-/**
- * Supported Application Databases for Manual Selection.
- * The operator explicitly chooses 'angkon_dev' or 'angkon' via DATABASE_URL.
- */
-export const SUPPORTED_APPLICATION_DATABASES = [
-  "angkon_dev",
-  "angkon",
-] as const;
+/** Databases the project uses. The operator picks one in DATABASE_URL. */
+export const SUPPORTED_APPLICATION_DATABASES = ["angkon_dev", "angkon"] as const;
 
-export const ALL_SUPPORTED_DATABASES = [
-  "angkon_dev",
-  "angkon",
-  "angkon_preview",
-  "angkon_test",
-] as const;
+export const ALL_SUPPORTED_DATABASES = ["angkon_dev", "angkon", "angkon_test"] as const;
 
 export type SupportedDatabase = typeof ALL_SUPPORTED_DATABASES[number];
 
 /**
- * Authoritative Environment-to-Database Mapping
+ * Recommended database name per environment.
  *
- * Each environment is strictly mapped to its own isolated database:
- * - production  -> angkon
- * - development -> angkon_dev
- * - preview     -> angkon_preview
- * - test        -> angkon_test
+ * Informational only: reported as `expectedDatabase` in diagnostics. It is
+ * never used to change the database the app connects to.
  */
 export const ENVIRONMENT_DATABASE_MAP: Record<AppEnvironment, string> = {
   production: "angkon",
   development: "angkon_dev",
-  preview: "angkon_preview",
   test: "angkon_test",
 };
 
 /**
- * Resolves the active application environment.
- *
- * Resolution Order:
- * 1. APP_ENVIRONMENT (explicit operator override)
- * 2. VERCEL_ENV (automated Vercel hosting platform environment)
- * 3. NODE_ENV === "test" or testing frameworks -> "test"
- * 4. NODE_ENV === "production" -> "production"
- * 5. Default fallback -> "development"
+ * Maps a NODE_ENV value to the app environment. Anything other than
+ * "production" or "test" (including unset) is "development".
  */
-export function getAppEnvironment(): AppEnvironment {
-  const explicit = process.env.APP_ENVIRONMENT?.trim().toLowerCase();
-  if (explicit && explicit !== "undefined") {
-    if (APP_ENVIRONMENTS.includes(explicit as AppEnvironment)) {
-      return explicit as AppEnvironment;
-    }
-    throw new Error(
-      `Invalid APP_ENVIRONMENT "${explicit}". Allowed values: ${APP_ENVIRONMENTS.join(", ")}`
-    );
-  }
-
-  const vercelEnv = process.env.VERCEL_ENV?.trim().toLowerCase();
-  if (vercelEnv && vercelEnv !== "undefined") {
-    if (APP_ENVIRONMENTS.includes(vercelEnv as AppEnvironment)) {
-      return vercelEnv as AppEnvironment;
-    }
-  }
-
-  if (
-    process.env.NODE_ENV === "test" ||
-    Boolean(process.env.VITEST) ||
-    Boolean(process.env.JEST_WORKER_ID)
-  ) {
-    return "test";
-  }
-
-  if (process.env.NODE_ENV === "production") {
-    return "production";
-  }
-
+export function resolveAppEnvironment(nodeEnv: string | undefined): AppEnvironment {
+  const value = (nodeEnv || "").trim().toLowerCase();
+  if (value === "production") return "production";
+  if (value === "test") return "test";
   return "development";
+}
+
+/** Resolves the active application environment from NODE_ENV. */
+export function getAppEnvironment(): AppEnvironment {
+  return resolveAppEnvironment(process.env.NODE_ENV);
 }
 
 export function isProductionEnvironment(): boolean {
@@ -98,10 +61,6 @@ export function isProductionEnvironment(): boolean {
 
 export function isDevelopmentEnvironment(): boolean {
   return getAppEnvironment() === "development";
-}
-
-export function isPreviewEnvironment(): boolean {
-  return getAppEnvironment() === "preview";
 }
 
 export function isTestEnvironment(): boolean {
@@ -168,22 +127,19 @@ export interface DatabaseValidationResult {
   expectedDatabase: string;
   actualDatabase: string;
   isProductionDatabase: boolean;
-  productionWarning: string | null;
   sanitizedHost: string;
   uri: string;
   error?: string;
 }
 
 /**
- * Validates that the active database connection URI complies with environment isolation rules.
+ * Validates the active database connection URI (ShaplaTrade single-DB style).
  *
  * Rules:
  * 1. Checks for conflicting connection variables (DATABASE_URL, MONGODB_URI, MONGODB_URL).
- * 2. Compares actual database against ALL_SUPPORTED_DATABASES.
- * 3. FORBIDS non-production environments (development, preview, test) from connecting to "angkon"
- *    unless explicitly authorized via ALLOW_PRODUCTION_DB_ACCESS=true.
- * 4. FORBIDS production from connecting to any database other than "angkon".
- * 5. Rejects any database mismatch rather than silently rewriting it.
+ * 2. Parses host and database name cleanly without exposing credentials.
+ * 3. Uses the explicitly configured database in DATABASE_URL directly with zero
+ *    silent database switching, rewriting, or environment-specific overrides.
  */
 export function validateDatabaseConnection(
   explicitUri?: string,
@@ -201,10 +157,21 @@ export function validateDatabaseConnection(
     ].filter((c) => Boolean(c.val));
 
     if (candidates.length > 1) {
-      const parsedList = candidates.map((c) => ({
-        name: c.name,
-        parsed: parseMongoUri(c.val!),
-      }));
+      let parsedList: { name: string; parsed: ParsedMongoUri }[];
+      try {
+        parsedList = candidates.map((c) => ({ name: c.name, parsed: parseMongoUri(c.val!) }));
+      } catch (err: unknown) {
+        return {
+          valid: false,
+          environment: env,
+          expectedDatabase,
+          actualDatabase: "",
+          isProductionDatabase: false,
+          sanitizedHost: "",
+          uri: "",
+          error: `Invalid database connection variable: ${(err as Error).message}`,
+        };
+      }
 
       const first = parsedList[0].parsed;
       for (let i = 1; i < parsedList.length; i++) {
@@ -220,8 +187,7 @@ export function validateDatabaseConnection(
             expectedDatabase,
             actualDatabase: first.databaseName,
             isProductionDatabase: first.databaseName === "angkon",
-            productionWarning: null,
-            sanitizedHost: first.host,
+                  sanitizedHost: first.host,
             uri: "",
             error: err,
           };
@@ -244,7 +210,6 @@ export function validateDatabaseConnection(
       expectedDatabase,
       actualDatabase: "",
       isProductionDatabase: false,
-      productionWarning: null,
       sanitizedHost: "",
       uri: "",
       error: `Missing database configuration. Define DATABASE_URL for environment "${env}".`,
@@ -261,7 +226,6 @@ export function validateDatabaseConnection(
       expectedDatabase,
       actualDatabase: "",
       isProductionDatabase: false,
-      productionWarning: null,
       sanitizedHost: "",
       uri: "",
       error: (err as Error).message,
@@ -269,63 +233,16 @@ export function validateDatabaseConnection(
   }
 
   const actualDatabase = parsed.databaseName;
-
-  // Non-production servers are isolated by default: they use their own database
-  // (DATABASE_URL_DEV when set, otherwise the environment map on the same
-  // cluster). Reading/writing live customer data from development, preview or
-  // test requires an explicit ALLOW_PRODUCTION_DB_ACCESS=true opt-in.
-  const allowProductionAccess =
-    process.env.ALLOW_PRODUCTION_DB_ACCESS?.trim().toLowerCase() === "true";
-
-  let effectiveUri = rawUri;
-  let effectiveParsed = parsed;
-  if (env !== "production" && !allowProductionAccess) {
-    const devUri = process.env.DATABASE_URL_DEV?.trim();
-    if (devUri) {
-      try {
-        effectiveParsed = parseMongoUri(devUri);
-        effectiveUri = devUri;
-      } catch (err) {
-        return {
-          valid: false,
-          environment: env,
-          expectedDatabase,
-          actualDatabase,
-          isProductionDatabase: actualDatabase === "angkon",
-          productionWarning: null,
-          sanitizedHost: parsed.host,
-          uri: "",
-          error: `DATABASE_URL_DEV is invalid: ${(err as Error).message}`,
-        };
-      }
-    } else if (actualDatabase === "angkon") {
-      const isolatedDb = ENVIRONMENT_DATABASE_MAP[env];
-      effectiveUri = rawUri.replace(/\/([^/?]+)(\?|$)/, `/${isolatedDb}$2`);
-      effectiveParsed = parseMongoUri(effectiveUri);
-    }
-  }
-
-  const effectiveDatabase = effectiveParsed.databaseName;
-  const isProductionDatabase = effectiveDatabase === "angkon";
-
-  // One concise, accurate notice — no banner walls, no invented flag values.
-  const productionWarning = isProductionDatabase
-    ? env === "production"
-      ? null
-      : `[db] ${env} is using PRODUCTION data ('angkon') via ALLOW_PRODUCTION_DB_ACCESS=true.`
-    : env === "production"
-      ? `[db] production is manually configured to '${effectiveDatabase}' instead of 'angkon'.`
-      : null;
+  const isProductionDatabase = actualDatabase === "angkon";
 
   return {
     valid: true,
     environment: env,
     expectedDatabase,
-    actualDatabase: effectiveDatabase,
+    actualDatabase,
     isProductionDatabase,
-    productionWarning,
-    sanitizedHost: `${effectiveParsed.host}/${effectiveDatabase}`,
-    uri: effectiveUri,
+    sanitizedHost: `${parsed.host}/${actualDatabase}`,
+    uri: rawUri,
   };
 }
 
@@ -334,7 +251,7 @@ export function validateDatabaseConnection(
  *
  * This is the single source of truth for any UI that shows an environment
  * badge. It resolves the environment with `getAppEnvironment()` (the same
- * resolver used by the database isolation guard and the Meta CAPI dispatcher)
+ * resolver used by database validation and the Meta CAPI dispatcher)
  * and reports the database the process is actually connected to.
  */
 export interface RuntimeEnvironmentInfo {
@@ -342,7 +259,6 @@ export interface RuntimeEnvironmentInfo {
   expectedDatabase: string;
   actualDatabase: string;
   isProductionDatabase: boolean;
-  productionWarning: string | null;
   sanitizedHost: string;
   isolationValid: boolean;
   /** True when the process is a development server (`next dev`). */
@@ -352,9 +268,7 @@ export interface RuntimeEnvironmentInfo {
 
 export function getRuntimeEnvironmentInfo(): RuntimeEnvironmentInfo {
   const environment = getAppEnvironment();
-  // `next dev` forces NODE_ENV=development even when APP_ENVIRONMENT says
-  // production. That combination is what produces a "production database on a
-  // development server" split-brain, so surface it explicitly.
+  // True under `next dev`; lets the UI flag a dev server using live data.
   const isDevServer = process.env.NODE_ENV !== "production";
   const isVercel = Boolean(process.env.VERCEL);
 
@@ -365,7 +279,6 @@ export function getRuntimeEnvironmentInfo(): RuntimeEnvironmentInfo {
       expectedDatabase: validation.expectedDatabase,
       actualDatabase: validation.actualDatabase || "unknown",
       isProductionDatabase: Boolean(validation.isProductionDatabase),
-      productionWarning: validation.productionWarning || null,
       sanitizedHost: validation.sanitizedHost || "unknown",
       isolationValid: validation.valid,
       isDevServer,
@@ -377,7 +290,6 @@ export function getRuntimeEnvironmentInfo(): RuntimeEnvironmentInfo {
       expectedDatabase: ENVIRONMENT_DATABASE_MAP[environment],
       actualDatabase: "unknown",
       isProductionDatabase: false,
-      productionWarning: null,
       sanitizedHost: "unknown",
       isolationValid: false,
       isDevServer,

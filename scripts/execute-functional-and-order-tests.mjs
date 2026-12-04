@@ -307,7 +307,7 @@ async function run() {
 
   // 5.3 Simulate Successful Payment Settlement via Service
   // Connect Mongoose to angkon_dev
-  const { connectToDatabase } = await import("../src/lib/mongodb.ts");
+  const { connectToDatabase } = await import("../src/server/db/mongodb.ts");
   await connectToDatabase();
 
   const tranId = attempt?.tranId;

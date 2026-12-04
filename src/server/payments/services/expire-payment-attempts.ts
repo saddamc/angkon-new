@@ -3,7 +3,7 @@ import { PaymentAttemptRepository } from "../repositories/payment-attempt.reposi
 import { OrderPaymentRepository } from "../repositories/order-payment.repository";
 import { PaymentEventRepository } from "../repositories/payment-event.repository";
 import { PAYMENT_CONSTANTS } from "../constants";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 
 export class ExpirePaymentAttemptsService {
   public static async expireStaleAttempts(maxBatch: number = 50): Promise<{ expiredCount: number }> {

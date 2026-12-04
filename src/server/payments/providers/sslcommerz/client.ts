@@ -1,5 +1,5 @@
 import { getSslcommerzConfig } from "./config";
-import { GatewayCommunicationError, GatewayTimeoutError } from "../../payment-errors";
+import { GatewayCommunicationError, GatewayTimeoutError } from "../../domain/payment-errors";
 
 export class SslcommerzClient {
   /**

@@ -1,4 +1,4 @@
-import type { CategoryNode } from "@/types/woocommerce";
+import type { CategoryNode } from "@/types/catalog";
 import { CategoryCard } from "@/components/categories/CategoryCard";
 
 const PREFERRED_ORDER: Record<string, string[]> = {

@@ -7,7 +7,7 @@ import {
   computeOrderFinancials,
   getAllowedNextStatuses,
   normalizeOrderStatus,
-} from "../src/server/orders/workflow.ts";
+} from "../src/lib/orders/workflow.ts";
 import { normalizeBdPhone, buildRecipientAddress } from "../src/server/courier/providers/steadfast/utils.ts";
 
 const read = (file) => fs.readFileSync(file, "utf8");
@@ -97,9 +97,10 @@ test("Payment Clarity: order channel, payment method and status separation", () 
 });
 
 test("COD Fallback: API endpoint strictly validates customer agreement, reason, and updates financials", () => {
-  const codFallbackRoute = read(
-    "src/app/api/admin/orders/[id]/payment/cod-fallback/route.ts"
-  );
+  const codFallbackRoute =
+    read("src/app/api/admin/orders/[id]/payment/cod-fallback/route.ts") +
+    "\n" +
+    read("src/server/orders/services/order-cod-fallback.service.ts");
 
   // Preconditions
   assert.match(

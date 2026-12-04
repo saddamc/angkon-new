@@ -39,8 +39,8 @@ import {
   PAYMENT_STATUS_LABELS,
   SHIPMENT_STATUS_LABELS,
   COURIER_SETTLEMENT_LABELS,
-} from "@/server/orders/workflow";
-import { getCourierLabel, getCourierTrackingUrl } from "@/server/courier/core/tracking";
+} from "@/lib/orders/workflow";
+import { getCourierLabel, getCourierTrackingUrl } from "@/lib/courier/tracking";
 import { CourierLogo } from "@/components/admin/courier-logo";
 import { CourierPrintAction } from "./courier-print-action";
 import { WhatsAppIcon } from "./whatsapp-icon";

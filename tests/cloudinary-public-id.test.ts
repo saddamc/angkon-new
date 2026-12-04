@@ -1,6 +1,6 @@
 import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { extractPublicIdFromUrl } from "../src/lib/cloudinary";
+import { extractPublicIdFromUrl } from "../src/server/integrations/cloudinary";
 
 describe("Cloudinary public_id extraction", () => {
   const previousDomain = process.env.NEXT_PUBLIC_CLOUDINARY_DELIVERY_DOMAIN;

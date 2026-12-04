@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Product } from "@/models/Product";
-import { publishCatalogChange } from "@/lib/catalog-sync";
+import { publishCatalogChange } from "@/server/catalog/catalog-sync";
 import { withAdminRoute, Errors } from "@/server/http";
 
 function uniqueSku(sku: string | undefined): string {

@@ -2,7 +2,7 @@
 import { CourierLog } from "@/models/CourierLog";
 import type { IShipment } from "@/models/Shipment";
 import { commitStockForOrder, releaseStockForOrder } from "@/server/products/stock";
-import { computeOrderFinancials } from "@/server/orders/workflow";
+import { computeOrderFinancials } from "@/lib/orders/workflow";
 import {
   evaluateShipmentTransition,
   isDeliveredStatus,

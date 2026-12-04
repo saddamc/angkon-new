@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { getCategoryTree, findCategoryPath } from "@/lib/woocommerce/categories";
+import { getCategoryTree, findCategoryPath } from "@/server/categories/catalog-queries";
 
 const RESERVED_SLUGS = new Set([
   "products",

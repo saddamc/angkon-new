@@ -11,15 +11,15 @@ import { registerHooks } from "node:module";
  */
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith("./") && !/\.[cm]?[jt]s$/.test(specifier)) {
+    if ((specifier.startsWith("./") || specifier.startsWith("../")) && !/\.[cm]?[jt]s$/.test(specifier)) {
       return nextResolve(`${specifier}.ts`, context);
     }
     return nextResolve(specifier, context);
   },
 });
 
-const catalog = await import("../src/lib/meta-catalog.ts");
-const ids = await import("../src/lib/meta-product-id.ts");
+const catalog = await import("../src/lib/meta/meta-catalog.ts");
+const ids = await import("../src/lib/meta/meta-product-id.ts");
 
 const {
   buildCatalogFeed,

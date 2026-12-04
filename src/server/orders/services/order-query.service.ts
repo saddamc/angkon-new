@@ -4,7 +4,7 @@ import { Product } from "@/models/Product";
 import { Shipment } from "@/models/Shipment";
 import { User } from "@/models/User";
 import { getProviderConfigSummary } from "@/server/courier";
-import { computeOrderFinancials } from "@/server/orders/workflow";
+import { computeOrderFinancials } from "@/lib/orders/workflow";
 import { ONLINE_PAYMENT_METHODS } from "@/lib/payment-methods";
 
 export async function resolveLiveProductImageMap(

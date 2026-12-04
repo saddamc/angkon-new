@@ -1,5 +1,5 @@
 ﻿import { promises as dns } from "dns";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { MetaDomain, IMetaDomain, DnsStatusType, HtmlStatusType } from "@/models/MetaDomain";
 import { MetaDomainAuditLog } from "@/models/MetaDomainAuditLog";
 import { getPixelSettings, savePixelSettings } from "@/server/meta/pixel/pixel-settings";

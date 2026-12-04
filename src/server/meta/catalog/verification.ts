@@ -1,4 +1,4 @@
-import { validateAbsoluteUrl } from "@/lib/meta-catalog";
+import { validateAbsoluteUrl } from "@/lib/meta/meta-catalog";
 import { normalizeMetaCatalogId } from "./settings";
 import type {
   ProductionFeedProbe,

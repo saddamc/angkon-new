@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 test("Phase 2: mongodb.ts enforces controlled connection pool defaults", () => {
-  const content = fs.readFileSync("src/lib/mongodb.ts", "utf8");
+  const content = fs.readFileSync("src/server/db/mongodb.ts", "utf8");
 
   // Verify pool configuration defaults
   assert.match(content, /DEFAULT_MAX_POOL_SIZE\s*=\s*5/, "maxPoolSize default must be 5");
@@ -17,7 +17,7 @@ test("Phase 2: mongodb.ts enforces controlled connection pool defaults", () => {
 });
 
 test("Phase 2: mongodb.ts prevents concurrent connection race conditions", () => {
-  const content = fs.readFileSync("src/lib/mongodb.ts", "utf8");
+  const content = fs.readFileSync("src/server/db/mongodb.ts", "utf8");
 
   // Must reuse in-flight promise if cached.promise is present
   assert.ok(content.includes("if (cached.promise)"), "Must check for in-flight cached.promise");
@@ -27,7 +27,7 @@ test("Phase 2: mongodb.ts prevents concurrent connection race conditions", () =>
 });
 
 test("Phase 4: mongodb.ts exposes safe diagnostics without secrets or credentials", () => {
-  const content = fs.readFileSync("src/lib/mongodb.ts", "utf8");
+  const content = fs.readFileSync("src/server/db/mongodb.ts", "utf8");
 
   assert.ok(content.includes("export function getDatabaseDiagnostics"), "Must export getDatabaseDiagnostics()");
   // Diagnostics must NOT expose MONGODB_URI or passwords

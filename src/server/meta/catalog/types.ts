@@ -3,7 +3,7 @@ import type {
   CatalogFeedBuildResult,
   CatalogFeedCounts,
   FeedSourceProduct,
-} from "@/lib/meta-catalog";
+} from "@/lib/meta/meta-catalog";
 
 export type MetaCatalogConnectionState =
   | "not-configured"

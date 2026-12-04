@@ -76,8 +76,8 @@ Empirical benchmark execution conducted with `scripts/load-test.mjs` (Autocannon
 ### High-Concurrency Assessment & Roadmap for 10,000 VUs
 1. **Single-Node Physical Capacity**: Reliably handles **up to 100 concurrent VUs (~20 RPS)**. Above 100–250 concurrent VUs on a single Node process, CPU saturation from React Server Component (SSR) rendering and socket queue exhaustion occur.
 2. **Code-Level Bottlenecks Remediated**:
-   - `maxPoolSize` expanded from 10 to 25+ in [`src/lib/mongodb.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/lib/mongodb.ts#L54).
-   - Database tripwire failure cooldown reduced from 5,000ms to 1,000ms in [`src/lib/mongodb.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/lib/mongodb.ts#L27), eliminating cascading blackout rejections.
+   - `maxPoolSize` expanded from 10 to 25+ in [`src/server/db/mongodb.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/server/db/mongodb.ts#L54).
+   - Database tripwire failure cooldown reduced from 5,000ms to 1,000ms in [`src/server/db/mongodb.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/server/db/mongodb.ts#L27), eliminating cascading blackout rejections.
    - Public caching enabled on catalog routes (`s-maxage=30`) in [`src/app/api/categories/route.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/app/api/categories/route.ts#L11).
 3. **Architecture Required for 10,000 VUs in Production**:
    - **Edge CDN (Cloudflare / Fastly / Vercel Edge)**: Must cache catalog pages and product listings so 95% of the 10,000 users are served in < 30ms from edge POPs without reaching Node.js or MongoDB Atlas.

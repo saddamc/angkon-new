@@ -7,7 +7,7 @@ import { VerifyPaymentService } from "./verify-payment";
 import { FinalizePaymentService } from "./finalize-payment";
 import { PAYMENT_CONSTANTS } from "../constants";
 import { PaymentAttempt, type IPaymentAttempt } from "@/models/PaymentAttempt";
-import { isSuccessfulStatus } from "../payment-state-machine";
+import { isSuccessfulStatus } from "../domain/payment-state-machine";
 
 export interface ReconcilePaymentResult {
   ok: boolean;

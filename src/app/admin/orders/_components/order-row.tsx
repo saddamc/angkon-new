@@ -23,7 +23,7 @@ import {
   Check,
   XCircle,
 } from "lucide-react";
-import { getCourierTrackingUrl } from "@/server/courier/core/tracking";
+import { getCourierTrackingUrl } from "@/lib/courier/tracking";
 import { getPaymentMethodBadge, isOnlinePaymentMethod } from "@/lib/payment-methods";
 import { CourierLogo } from "@/components/admin/courier-logo";
 import { CourierPrintAction } from "./courier-print-action";

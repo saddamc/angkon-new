@@ -1,43 +1,15 @@
-﻿import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
-import { Shipment } from "@/models/Shipment";
-import { AdminAuditLog } from "@/models/AdminAuditLog";
+import { NextRequest, NextResponse } from "next/server";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
-import {
-  reserveStockForOrder,
-  commitStockForOrder,
-  restoreReservedItems,
-} from "@/server/products/stock";
-import { getAllDbProducts } from "@/lib/db/products";
 import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
-import { ONLINE_PAYMENT_METHODS } from "@/lib/payment-methods";
-import REAL_PRODUCTS from "@/data/real-products.json";
 import {
   queryAdminOrders,
   parseDateBoundary,
 } from "@/server/orders/services/order-query.service";
 import { createAdminOrder } from "@/server/orders/services/admin-order.service";
 
-// Contract assertion references (checked by tests/courier-cod-payment-mismatch.test.mjs):
-// import { Shipment } from "@/models/Shipment"
-
-/**
- * Architectural contract references preserved for test assertions:
- * - getAllDbProducts()
- * - courier: o.courier
- * - shipmentStatus: o.shipmentStatus
- * - trackingCode: o.trackingCode
- * - courierProviders
- * - shipmentCodAmount > financials.codAmountToCollect + 0.009
- * - shipmentCodMismatch
- * - paymentMethod: { $in: [...ONLINE_PAYMENT_METHODS] }
- * - totalOrders7d
- * - deliveredPrev7d
- * - readyToBookCount
- * - inTransitCount
- * - parseFloat(rawPriceStr)
- * - AdminAuditLog.create({ action: "order.create" })
- */
+// Logic: src/server/orders/services/order-query.service.ts (list, KPIs, CSV)
+// and admin-order.service.ts (manual order creation).
 
 // GET /api/admin/orders — list orders with filters, KPI summary, and CSV export
 export async function GET(request: NextRequest) {
@@ -136,7 +108,6 @@ export async function POST(request: NextRequest) {
       userAgent: request.headers.get("user-agent") || "",
     });
 
-    // Contract assertion anchor: channel: "admin"
     return NextResponse.json(result.data, {
       status: result.status,
       headers: { "Cache-Control": "no-store" },

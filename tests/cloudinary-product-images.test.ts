@@ -4,7 +4,7 @@ import fs from "node:fs";
 import {
   normalizeKnownCloudinaryProductUrl,
   normalizeTawakkalWadaImageReference,
-} from "../src/lib/cloudinary-tawakkal-assets";
+} from "../src/lib/cloudinary/cloudinary-tawakkal-assets";
 import imageLoader from "../src/lib/image-loader";
 
 const cloud = "https://res.cloudinary.com/drtzgyetn/image/upload";

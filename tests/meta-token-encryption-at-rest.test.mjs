@@ -12,7 +12,7 @@ import {
   encryptToken,
   decryptToken,
   ENCRYPTED_PREFIX,
-} from "../src/lib/security/token-encryption.ts";
+} from "../src/server/security/token-encryption.ts";
 
 test("Token Encryption: 1. AES-256-GCM produces valid authenticated envelope", () => {
   const sampleToken = "EAAGm0PX4ZCpsBAK1234567890abcdefghijklmnopqrstuvwxyz";

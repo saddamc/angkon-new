@@ -16,16 +16,16 @@ Browser ──▶ Next.js app (storefront + admin + /api routes) ──▶ Mongo
 
 | Concern | Where |
 |---|---|
-| Products, categories, orders, users, settings | MongoDB models in `src/models/`, data access in `src/lib/db/` and `src/server/` |
+| Products, categories, orders, users, settings | MongoDB models in `src/models/`, data access in `src/server/` (see `docs/architecture/APPLICATION-ARCHITECTURE.md`) |
 | Delivery pricing (Inside Dhaka / Gazipur-Narayanganj-Savar / elsewhere, free-delivery threshold) | `src/lib/shipping.ts` — configured in **Admin → Settings → Shipping** |
 | Checkout options and promo codes | **Admin → Settings → Checkout** |
 | Admin login | `src/app/api/admin/login/route.ts`, guarded by `src/proxy.ts` (HttpOnly cookie, 8 h) |
-| Emails | `src/lib/email/` (Resend) |
+| Emails | `src/server/email/` and `src/server/integrations/resend.ts` (Resend) |
 
 > **Naming note:** types such as `WooProduct` / `WooCategory` and the `meta_data` field keep their old WooCommerce-style names from when the store was migrated. They are plain data shapes — nothing in the app talks to WooCommerce any more.
 
 ### Keeping the website in step with admin edits
-Every admin change to products or categories calls `publishCatalogChange()` (`src/lib/catalog-sync.ts`). It stamps a new catalog version in the database (all server instances reload within a few seconds) and marks the cached storefront pages stale, so edits appear on the website almost immediately.
+Every admin change to products or categories calls `publishCatalogChange()` (`src/server/catalog/catalog-sync.ts`). It stamps a new catalog version in the database (all server instances reload within a few seconds) and marks the cached storefront pages stale, so edits appear on the website almost immediately.
 
 ---
 
@@ -40,15 +40,14 @@ cp .env.example .env
 | Variable | Required | Purpose |
 |---|---|---|
 | `MONGODB_URI` (or `MONGODB_URL` / `DATABASE_URL`) | Yes | MongoDB Atlas connection string. Atlas must allow the VPS public IP (never open `0.0.0.0/0` in production unless deliberately required). |
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Yes | Admin panel login |
-| `JWT_SECRET` | Yes | Signs admin sessions, customer sessions and email codes. Use a long random string. |
+| `JWT_SECRET` | Yes | Signs admin sessions, customer sessions and email codes. At least 16 characters; the server will not start without it. |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Yes | Image uploads |
 | `RESEND_API_KEY` | Yes | Sending email |
 | `EMAIL_FROM` | Recommended | Sender, e.g. `ANGKON Orders <orders@angkon.net>` |
 | `ADMIN_EMAIL` | Recommended | New-order alert recipient(s), comma-separated. No alert is sent if empty. |
 | `NEXT_PUBLIC_SITE_URL` | Recommended | Canonical site URL |
 
-For the VPS, put the production values in `/var/www/angkon/shared/.env` and follow [`docs/operations/VPS-DEPLOYMENT.md`](docs/operations/VPS-DEPLOYMENT.md). Use [`.env.production.example`](.env.production.example) as the template.
+For the VPS, put the production values in `/var/www/angkon/shared/.env` and follow [`docs/operations/VPS-DEPLOYMENT.md`](docs/operations/VPS-DEPLOYMENT.md). Use [`.env.example`](.env.example) as the template (production values are marked `# Production:`). Admin users are stored in MongoDB; there is no admin username/password variable.
 
 ---
 

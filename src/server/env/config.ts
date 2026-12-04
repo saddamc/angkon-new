@@ -1,6 +1,5 @@
 import {
-  getAppEnvironment,
-  isProductionEnvironment,
+  resolveAppEnvironment,
   type AppEnvironment,
 } from "./app-environment";
 
@@ -82,7 +81,6 @@ export interface ServerConfig {
     port: number;
     primaryTenantId: string;
     tenantId: string;
-    allowProductionDbAccess: boolean;
     disableInProcessWorkers: boolean;
     isVercel: boolean;
     vercelEnv: string;
@@ -227,7 +225,7 @@ export function resolveSiteUrlFromEnv(
 export function resolveJwtSecret(rawEnv: RawEnv = process.env): string {
   const value = trimmed(rawEnv.JWT_SECRET);
   if (value) return value;
-  if (rawEnv === process.env ? isProductionEnvironment() : rawEnv.NODE_ENV === "production") {
+  if (resolveAppEnvironment(rawEnv.NODE_ENV) === "production") {
     throw new Error(
       "JWT_SECRET is required in production. Set a unique 64+ character secret before deploying."
     );
@@ -263,18 +261,9 @@ export function resolveEnvMetaToken(rawEnv: RawEnv = process.env): string {
  * (defaults to `process.env`, evaluated dynamically so tests mutating env work).
  */
 export function getServerConfig(rawEnv: RawEnv = process.env): ServerConfig {
-  const appEnv =
-    rawEnv === process.env
-      ? getAppEnvironment()
-      : ((trimmed(rawEnv.APP_ENVIRONMENT).toLowerCase() ||
-          (rawEnv.NODE_ENV === "production"
-            ? "production"
-            : rawEnv.NODE_ENV === "test"
-              ? "test"
-              : "development")) as AppEnvironment);
+  const appEnv: AppEnvironment = resolveAppEnvironment(rawEnv.NODE_ENV);
   const nodeEnv = trimmed(rawEnv.NODE_ENV) || "development";
-  const isProduction =
-    rawEnv === process.env ? isProductionEnvironment() : appEnv === "production";
+  const isProduction = appEnv === "production";
 
   const jwtSecret = trimmed(rawEnv.JWT_SECRET);
   const rawCronSecret = trimmed(rawEnv.CRON_SECRET);
@@ -320,7 +309,6 @@ export function getServerConfig(rawEnv: RawEnv = process.env): ServerConfig {
       port: parseBoundedInt(rawEnv.PORT, 3000, 1, 65535),
       primaryTenantId: trimmed(rawEnv.PRIMARY_TENANT_ID) || "angkon-main",
       tenantId: trimmed(rawEnv.PRIMARY_TENANT_ID) || trimmed(rawEnv.TENANT_ID) || "angkon-main",
-      allowProductionDbAccess: parseBool(rawEnv.ALLOW_PRODUCTION_DB_ACCESS, false),
       disableInProcessWorkers: parseBool(rawEnv.DISABLE_IN_PROCESS_WORKERS, false),
       isVercel: Boolean(trimmed(rawEnv.VERCEL)),
       vercelEnv: trimmed(rawEnv.VERCEL_ENV) || appEnv,

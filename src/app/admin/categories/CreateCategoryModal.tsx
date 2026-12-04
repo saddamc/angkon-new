@@ -7,7 +7,7 @@ import {
   UploadCloud, Search, ChevronDown, Sparkles,
   EyeOff, Hash, CornerDownRight, CheckCircle2
 } from "lucide-react";
-import { decodeHtmlCharCodes } from "@/utils/category-display";
+import { decodeHtmlCharCodes } from "@/lib/storefront/category-display";
 
 
 export interface WCCategory {

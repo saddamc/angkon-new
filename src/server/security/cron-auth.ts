@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminToken } from "@/server/auth/admin-auth";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
-import { getCronSecret } from "@/lib/env";
+import { getCronSecret } from "@/server/env";
 
 function timingSafeEqualString(a: string, b: string): boolean {
   if (typeof a !== "string" || typeof b !== "string") return false;

@@ -39,7 +39,7 @@ import { normalizeBdPhone } from "@/server/courier/providers/steadfast/utils";
 import {
   getCourierLabel,
   getCourierTrackingUrl,
-} from "@/server/courier/core/tracking";
+} from "@/lib/courier/tracking";
 import { BulkShipmentModal } from "./bulk-shipment-modal";
 import { WhatsAppModal } from "./whatsapp-modal";
 import {

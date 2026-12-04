@@ -19,11 +19,11 @@ import { PaymentEventRepository } from "../repositories/payment-event.repository
 import { PaymentRefundRepository } from "../repositories/payment-refund.repository";
 import { initiateSslcommerzRefund } from "../providers/sslcommerz/initiate-refund";
 import { querySslcommerzRefund } from "../providers/sslcommerz/query-refund";
-import { PaymentError } from "../payment-errors";
+import { PaymentError } from "../domain/payment-errors";
 import { Order } from "@/models/Order";
 import { PaymentAttempt } from "@/models/PaymentAttempt";
 import { AdminAuditLog } from "@/models/AdminAuditLog";
-import { isSuccessfulStatus } from "../payment-state-machine";
+import { isSuccessfulStatus } from "../domain/payment-state-machine";
 import { computeOrderRefundSummary } from "./order-refund-summary.service";
 import { Types } from "mongoose";
 

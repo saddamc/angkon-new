@@ -1,5 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Shipment } from "@/models/Shipment";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
 import { getCourierAdapter, courierService } from "@/server/courier";

@@ -1,7 +1,7 @@
 ﻿import { NextResponse } from "next/server";
 import { Order } from "@/models/Order";
 import { Shipment } from "@/models/Shipment";
-import { getCourierTrackingUrl } from "@/server/courier/core/tracking";
+import { getCourierTrackingUrl } from "@/lib/courier/tracking";
 import { withPublicRoute } from "@/server/http";
 import { clientIp, rateLimit } from "@/server/security/rate-limit";
 

@@ -10,7 +10,7 @@ import {
   DEFAULT_PANJABI_CHART,
   formatMeasurement,
   MeasurementUnit,
-} from "@/utils/size-chart";
+} from "@/lib/storefront/size-chart";
 
 const PRESET_ICONS: Record<string, string> = {
   shirt: "👔",

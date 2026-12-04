@@ -34,7 +34,7 @@ function classifyDbError(error: unknown): DbReason {
   if (/MONGODB_CONNECTION_COOLDOWN/.test(text)) return "cooldown_after_failure";
   if (/timed out|timeout|ETIMEDOUT|ServerSelection/i.test(text)) return "timeout";
   if (/ECONNREFUSED|ECONNRESET|MongoNetwork|socket|TLS|SSL/i.test(text)) return "network_error";
-  if (/Missing database configuration|Conflicting database|Invalid APP_ENVIRONMENT|Invalid .*URI|parse/i.test(text)) {
+  if (/Missing database configuration|Conflicting database|Invalid .*URI|parse/i.test(text)) {
     return "missing_or_invalid_config";
   }
   return "unknown";
@@ -43,7 +43,7 @@ function classifyDbError(error: unknown): DbReason {
 async function checkDatabase() {
   const started = Date.now();
   try {
-    const { connectToDatabase } = await import("@/lib/mongodb");
+    const { connectToDatabase } = await import("@/server/db/mongodb");
     const ping = (async () => {
       const m = await connectToDatabase();
       await m.connection.db!.admin().ping();

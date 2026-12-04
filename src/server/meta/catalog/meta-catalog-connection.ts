@@ -1,10 +1,10 @@
-﻿import { connectToDatabase } from "@/lib/mongodb";
+﻿import { connectToDatabase } from "@/server/db/mongodb";
 import {
   MetaCatalogConfig,
   type IMetaCatalogConfig,
   type MetaCatalogConnectionStatus,
 } from "@/models/MetaCatalogConfig";
-import { callMetaGraphApi, MetaGraphApiError } from "@/lib/integrations/meta/client";
+import { callMetaGraphApi, MetaGraphApiError } from "@/server/meta/graph/client";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
 import { getServerConfig } from "@/server/env/config";
 

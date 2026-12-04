@@ -1,8 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import type { WooCategory } from "@/types/product";
-import { categoryDisplayName, DEFAULT_CATEGORY_EMOJI } from "@/utils/category-display";
-import { getCategoryImage } from "@/config/category-images";
+import { categoryDisplayName, DEFAULT_CATEGORY_EMOJI } from "@/lib/storefront/category-display";
+import { getCategoryImage } from "@/lib/storefront/category-images";
 
 export function CategoryCard({
   category,

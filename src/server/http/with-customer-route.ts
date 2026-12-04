@@ -1,7 +1,7 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { getSessionUserId } from "@/server/auth/auth";
 import { User, type IUser } from "@/models/User";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { mapErrorToResponse } from "./api-errors";
 import {
   buildErrorRequestContext,

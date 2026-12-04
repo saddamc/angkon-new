@@ -142,7 +142,7 @@ test("Codebase Static Verification: meta-capi.ts pairs client_ip_address and cli
   // The post-payment CAPI call moved into the shared settlement module. It must
   // use the customer's IP/UA captured at checkout — never the gateway's IP from
   // the callback request.
-  const sslSettlement = fs.readFileSync("src/server/payments/capi.ts", "utf8");
+  const sslSettlement = fs.readFileSync("src/server/payments/services/payment-capi.ts", "utf8");
   assert.match(
     sslSettlement,
     /visitorContext\?\.clientIp/,

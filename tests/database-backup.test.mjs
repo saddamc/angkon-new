@@ -22,7 +22,7 @@ registerHooks({
         context
       );
     }
-    if (specifier === "@/lib/mongodb") {
+    if (specifier === "@/server/db/mongodb") {
       return nextResolve(
         pathToFileURL(path.resolve("tests/stubs/mongodb-stub.mjs")).href,
         context

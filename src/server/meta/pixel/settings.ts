@@ -1,12 +1,12 @@
 ﻿/* eslint-disable @typescript-eslint/no-explicit-any */
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Settings } from "@/models/Settings";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
 import {
   encryptTokenString,
   decryptTokenString,
   maskSecret as maskSecretSecure,
-} from "@/lib/security/token-encryption";
+} from "@/server/security/token-encryption";
 import type { PixelEventRecord } from "./events";
 import {
   getServerConfig,

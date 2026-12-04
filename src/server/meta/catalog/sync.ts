@@ -1,4 +1,4 @@
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Product } from "@/models/Product";
 import { generateCatalogFeed } from "./feed";
 import { getMetaCatalogSettings } from "./settings";

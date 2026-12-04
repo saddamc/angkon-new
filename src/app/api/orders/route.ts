@@ -1,5 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { EMAIL_REGEX, normalizeEmail } from "@/server/auth/auth";
 import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
 import { isOnlinePaymentAvailableForEnvironment } from "@/server/payments/config/sslcommerz";

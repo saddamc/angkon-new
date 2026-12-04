@@ -8,7 +8,7 @@ import {
   getCourierTrackingUrl,
   getCourierLabel,
   normalizeCourierSettings,
-} from "../src/server/courier/core/tracking.ts";
+} from "../src/lib/courier/tracking.ts";
 
 const read = (file) => fs.readFileSync(file, "utf8");
 
@@ -91,7 +91,7 @@ test("multi-courier registry, shipment model, and webhooks cover all 4 providers
 });
 
 test("shipment route enforces unpaid online protection and audited recipient editing", () => {
-  const shipmentRoute = read("src/app/api/admin/orders/[id]/shipment/route.ts");
+  const shipmentRoute = read("src/app/api/admin/orders/[id]/shipment/route.ts") + "\n" + read("src/server/orders/services/order-shipment.service.ts");
   const courierService = read((fs.existsSync("src/server/courier/core/courier-service.ts") ? "src/server/courier/core/courier-service.ts" : "src/server/courier/courier-service.ts"));
   assert.ok(shipmentRoute.includes("courierService.bookShipment"));
   assert.ok(courierService.includes("UNPAID_ONLINE_ORDER"));

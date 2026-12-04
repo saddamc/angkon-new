@@ -23,7 +23,7 @@ Use this authoritative checklist before authorizing any deployment to production
 > Refer to: [`docs/operations/ENVIRONMENT-SETUP.md`](../operations/ENVIRONMENT-SETUP.md)
 
 - [ ] **Database Connection:** `DATABASE_URL` / `MONGODB_URI` points strictly to the production Atlas cluster (`angkon` database).
-- [ ] **Isolation Guard:** Verify `APP_ENVIRONMENT=production` prevents any connection to staging/test databases.
+- [ ] **Single-DB Check:** Confirm the production `DATABASE_URL` ends in `/angkon` and no other connection variable (`MONGODB_URI`, `MONGODB_URL`) points elsewhere. The app uses the configured URI as-is.
 - [ ] **High-Entropy Secrets:** `JWT_SECRET` and `CRON_SECRET` are securely configured in Vercel / server environment.
 - [ ] **Server-Only Credentials:** Ensure no payment or courier secret keys carry the `NEXT_PUBLIC_` prefix.
 

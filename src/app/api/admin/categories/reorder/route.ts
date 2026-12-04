@@ -1,14 +1,14 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Category } from "@/models/Category";
-import { publishCatalogChange } from "@/lib/catalog-sync";
+import { publishCatalogChange } from "@/server/catalog/catalog-sync";
 import {
   syncCloudinaryAssetFoldersForCategories,
   syncProductCategoryRefs,
 } from "@/server/categories/category-sync";
-import { invalidateCategoriesCache } from "@/lib/db/categories";
+import { invalidateCategoriesCache } from "@/server/categories/catalog-cache";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
 
 export const dynamic = "force-dynamic";

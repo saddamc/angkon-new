@@ -2,7 +2,7 @@
 import { Poppins, Lato } from "next/font/google";
 import "./globals.css";
 import { RootShell } from "@/components/layout/root-shell";
-import { getCategoryTree } from "@/lib/woocommerce/categories";
+import { getCategoryTree } from "@/server/categories/catalog-queries";
 import { FacebookPixel } from "@/components/analytics/facebook-pixel";
 import { getPixelSettings } from "@/server/meta/pixel/pixel-settings";
 import { getPublicSiteUrl } from "@/lib/public-env";

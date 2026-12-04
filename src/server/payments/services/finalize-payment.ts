@@ -2,8 +2,8 @@ import type { FinalizePaymentInput, FinalizePaymentResult } from "../types";
 import { PaymentAttemptRepository } from "../repositories/payment-attempt.repository";
 import { PaymentEventRepository } from "../repositories/payment-event.repository";
 import { OrderPaymentRepository } from "../repositories/order-payment.repository";
-import { isSuccessfulStatus, normalizePaymentStatus } from "../payment-state-machine";
-import { sendVerifiedPurchaseCapi } from "../capi";
+import { isSuccessfulStatus, normalizePaymentStatus } from "../domain/payment-state-machine";
+import { sendVerifiedPurchaseCapi } from "./payment-capi";
 import { dispatchVerifiedPaidInvoiceEmails } from "@/server/email/email-outbox.service";
 
 export class FinalizePaymentService {

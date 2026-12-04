@@ -1,7 +1,7 @@
 import Image from "next/image";
-import type { CategoryNode } from "@/types/woocommerce";
-import { categoryDisplayName, decodeHtmlCharCodes } from "@/utils/category-display";
-import { getCategoryImage } from "@/config/category-images";
+import type { CategoryNode } from "@/types/catalog";
+import { categoryDisplayName, decodeHtmlCharCodes } from "@/lib/storefront/category-display";
+import { getCategoryImage } from "@/lib/storefront/category-images";
 
 export function CategoryHero({
   category,

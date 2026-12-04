@@ -1,4 +1,4 @@
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Settings } from "@/models/Settings";
 
 export const CHECKOUT_SETTINGS_KEY = "checkout";

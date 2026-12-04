@@ -1,4 +1,4 @@
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Settings } from "@/models/Settings";
 import {
   POLICY_SETTINGS_KEY,

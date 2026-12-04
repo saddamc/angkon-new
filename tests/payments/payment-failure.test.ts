@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mapGatewayStatus } from "../../src/server/payments/utils/map-gateway-status.ts";
-import { PaymentStateMachine } from "../../src/server/payments/payment-state-machine.ts";
+import { PaymentStateMachine } from "../../src/server/payments/domain/payment-state-machine.ts";
 
 test("payment failure: gateway FAILED maps to internal failed status", () => {
   const mapped = mapGatewayStatus("FAILED");

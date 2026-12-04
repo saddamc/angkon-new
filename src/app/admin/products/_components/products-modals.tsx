@@ -14,7 +14,7 @@ import {
   AlertCircle,
   X,
 } from "lucide-react";
-import { getProductPageUrl } from "@/utils/product-url";
+import { getProductPageUrl } from "@/lib/storefront/product-url";
 import { AdminProcessingOverlay, AdminToast } from "@/components/admin/AdminToast";
 import type { AdminProductsHookReturn } from "../_hooks/use-admin-products";
 

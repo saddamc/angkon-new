@@ -2,7 +2,7 @@ export * from "./types";
 export * from "./adapter";
 export * from "./courier-service";
 export * from "./courier-mode";
-export * from "./tracking";
+export * from "@/lib/courier/tracking";
 export * from "./sync";
 export * from "./serialize";
 export * from "./parcel-classifier";

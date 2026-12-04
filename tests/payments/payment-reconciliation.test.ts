@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PAYMENT_CONSTANTS } from "../../src/server/payments/constants.ts";
-import { PaymentStateMachine } from "../../src/server/payments/payment-state-machine.ts";
+import { PaymentStateMachine } from "../../src/server/payments/domain/payment-state-machine.ts";
 
 test("payment reconciliation: backoff schedule is ordered monotonically", () => {
   const schedule = PAYMENT_CONSTANTS.BACKOFF_SCHEDULE_MINUTES;

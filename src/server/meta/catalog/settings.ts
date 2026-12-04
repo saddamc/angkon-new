@@ -1,11 +1,11 @@
-﻿import { connectToDatabase } from "@/lib/mongodb";
+﻿import { connectToDatabase } from "@/server/db/mongodb";
 import { Settings } from "@/models/Settings";
 import { maskSecret } from "@/server/meta/pixel/pixel-settings";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
 import {
   encryptTokenString,
   decryptTokenString,
-} from "@/lib/security/token-encryption";
+} from "@/server/security/token-encryption";
 import type {
   MetaCatalogSettings,
   PublicMetaCatalogSettings,

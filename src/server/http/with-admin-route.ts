@@ -6,7 +6,7 @@ import {
   requireSuperAdminSessionCore,
 } from "@/server/auth/admin-auth";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { mapErrorToResponse } from "./api-errors";
 import {
   buildErrorRequestContext,

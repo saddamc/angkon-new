@@ -1,13 +1,13 @@
 "use client";
 
-import { normalizeKnownCloudinaryProductUrl } from "./cloudinary-tawakkal-assets";
+import { normalizeKnownCloudinaryProductUrl } from "./cloudinary/cloudinary-tawakkal-assets";
 import {
   buildCloudinaryDeliveryUrl,
   isCloudinaryUrl,
-} from "./cloudinary-delivery";
+} from "./cloudinary/cloudinary-delivery";
 import { getPublicCloudinaryDeliveryDomain } from "./public-env";
 
-export { buildCloudinaryDeliveryUrl, isCloudinaryUrl, normalizeDeliveryDomain } from "./cloudinary-delivery";
+export { buildCloudinaryDeliveryUrl, isCloudinaryUrl, normalizeDeliveryDomain } from "./cloudinary/cloudinary-delivery";
 
 // Custom Next.js image loader — routes remote (WordPress) images through the
 // free wsrv.nl image CDN, which resizes + converts to WebP on the fly.

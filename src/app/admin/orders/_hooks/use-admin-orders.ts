@@ -22,7 +22,7 @@ import type {
   PackagingPresetUI,
   CreateOrderPayload,
 } from "../_types/orders.types";
-import { getCourierLabel } from "@/server/courier/core/tracking";
+import { getCourierLabel } from "@/lib/courier/tracking";
 
 const REFRESH_INTERVAL = 30_000;
 const DEFAULT_PER_PAGE = 25;

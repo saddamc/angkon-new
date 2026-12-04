@@ -13,7 +13,7 @@ import {
 import {
   computeOrderFinancials,
   checkCourierBookingEligibility,
-} from "../src/server/orders/workflow.ts";
+} from "../src/lib/orders/workflow.ts";
 
 function read(relPath) {
   return fs.readFileSync(path.resolve(process.cwd(), relPath), "utf8");
@@ -178,7 +178,7 @@ test("6. Timeout recovery by invoice number and bounded execution time", () => {
   assert.ok(steadfastCode.includes("TIMEOUT_MS = 8_000"), "Must bound timeout to 8s");
   assert.ok(steadfastCode.includes("RECOVERY_TIMEOUT_MS = 5_000"), "Must bound recovery to 5s");
 
-  const shipmentRoute = read("src/app/api/admin/orders/[id]/shipment/route.ts");
+  const shipmentRoute = read("src/app/api/admin/orders/[id]/shipment/route.ts") + "\n" + read("src/server/orders/services/order-shipment.service.ts");
   assert.ok(shipmentRoute.includes("export const maxDuration = 60"), "Must set Vercel maxDuration = 60");
 });
 
@@ -268,7 +268,7 @@ test("9. COD collection on delivery and independent settlement reconciliation", 
   assert.equal(reconciled.codSettlementStatus, "settled");
 
   // Settlement route exists and verifies admin session
-  const settleRoute = read("src/app/api/admin/orders/[id]/settlement/route.ts");
+  const settleRoute = read("src/app/api/admin/orders/[id]/settlement/route.ts") + "\n" + read("src/server/orders/services/order-settlement.service.ts");
   assert.ok(settleRoute.includes("requireAdminSessionCore"));
   assert.ok(settleRoute.includes("order.cod.settlement_reconcile"));
 });

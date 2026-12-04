@@ -1,5 +1,5 @@
 ﻿import crypto from "crypto";
-import { normalizeMetaContentId, normalizeMetaContentIds } from "@/lib/meta-product-id";
+import { normalizeMetaContentId, normalizeMetaContentIds } from "@/lib/meta/meta-product-id";
 import { sanitizeClientIp } from "@/server/security/client-ip";
 import type { MetaCapiUserData, MetaCapiEventPayload } from "./types";
 

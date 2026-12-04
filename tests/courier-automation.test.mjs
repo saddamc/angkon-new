@@ -5,10 +5,10 @@ import fs from "node:fs";
 const read = (file) => fs.readFileSync(file, "utf8");
 
 const webhook = read("src/app/api/webhooks/steadfast/route.ts");
-const shipmentRoute = read("src/app/api/admin/orders/[id]/shipment/route.ts");
+const shipmentRoute = read("src/app/api/admin/orders/[id]/shipment/route.ts") + "\n" + read("src/server/orders/services/order-shipment.service.ts");
 const courierService = read((fs.existsSync("src/server/courier/core/courier-service.ts") ? "src/server/courier/core/courier-service.ts" : "src/server/courier/courier-service.ts"));
 const syncRoute = read("src/app/api/admin/shipments/sync/route.ts");
-const adminOrdersRoute = read("src/app/api/admin/orders/route.ts");
+const adminOrdersRoute = read("src/app/api/admin/orders/route.ts") + "\n" + read("src/server/orders/services/order-query.service.ts") + "\n" + read("src/server/orders/services/admin-order.service.ts");
 const orderTypes = read("src/app/admin/orders/_types/orders.types.ts");
 const ordersHook = read("src/app/admin/orders/_hooks/use-admin-orders.ts");
 const orderRow = read("src/app/admin/orders/_components/order-row.tsx");

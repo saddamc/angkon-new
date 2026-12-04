@@ -1,7 +1,7 @@
 import os from "node:os";
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
-import { getDatabaseDiagnostics } from "@/lib/mongodb";
+import { getDatabaseDiagnostics } from "@/server/db/mongodb";
 import { validateServerEnv } from "@/server/env/env-schema";
 import { withAdminRoute } from "@/server/http";
 import { countErrorsSince } from "@/server/observability/error-buffer";

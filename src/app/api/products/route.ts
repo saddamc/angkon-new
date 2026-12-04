@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDbProducts, type DbProductQuery } from "@/lib/db/products";
+import { getDbProducts, type DbProductQuery } from "@/server/products/catalog-cache";
 import { withPublicRoute, parseSearchParams } from "@/server/http";
 
 const productsQuerySchema = z.object({

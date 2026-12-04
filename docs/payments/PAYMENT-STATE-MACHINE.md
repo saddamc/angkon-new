@@ -2,7 +2,7 @@
 
 ## 1. Overview & Architectural Axioms
 
-The ANGKON Payment State Machine is implemented in `src/server/payments/payment-state-machine.ts`.
+The ANGKON Payment State Machine is implemented in `src/server/payments/domain/payment-state-machine.ts`.
 
 It strictly enforces the following core security principles:
 1. **The No-Downgrade Invariant:** An attempt that has reached `succeeded` can never transition backwards to `failed`, `cancelled`, `pending`, or `created`.

@@ -6,7 +6,7 @@ import { PaymentEventRepository } from "../repositories/payment-event.repository
 import { OrderPaymentRepository } from "../repositories/order-payment.repository";
 import { generateTranId } from "../utils/generate-tran-id";
 import { createSslcommerzSession } from "../providers/sslcommerz/create-session";
-import { maskSessionKey } from "../payment-idempotency";
+import { maskSessionKey } from "../domain/payment-idempotency";
 import { redactSensitiveData } from "../utils/redact-sensitive-data";
 import { getSslcommerzConfig } from "../providers/sslcommerz/config";
 import {
@@ -15,9 +15,9 @@ import {
   getPaymentIpnBaseUrl,
 } from "@/server/payments/config/sslcommerz";
 import { getAppEnvironment } from "@/server/env/app-environment";
-import { GatewayTimeoutError, PaymentError } from "../payment-errors";
-import { createPaymentReturnToken } from "../return-token";
-import { normalizePaymentStatus, isSuccessfulStatus } from "../payment-state-machine";
+import { GatewayTimeoutError, PaymentError } from "../domain/payment-errors";
+import { createPaymentReturnToken } from "../tokens/return-token";
+import { normalizePaymentStatus, isSuccessfulStatus } from "../domain/payment-state-machine";
 
 export class InitiatePaymentService {
   public static async initiate(input: InitiatePaymentInput): Promise<InitiatePaymentResult> {

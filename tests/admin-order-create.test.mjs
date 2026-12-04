@@ -9,7 +9,7 @@ import fs from "node:fs";
  */
 
 const read = (file) => fs.readFileSync(file, "utf8");
-const route = read("src/app/api/admin/orders/route.ts");
+const route = read("src/app/api/admin/orders/route.ts") + "\n" + read("src/server/orders/services/order-query.service.ts") + "\n" + read("src/server/orders/services/admin-order.service.ts");
 
 test("admin manual order: POST handler is admin-session gated", () => {
   assert.match(route, /export async function POST\(/);

@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import nodeCrypto from "crypto";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { User } from "@/models/User";
 import {
   extractRequestedTenantId,
   validateTenantAccess,
   DEFAULT_TENANT_ID,
 } from "./tenant";
-import { getJwtSecret } from "@/lib/env";
+import { getJwtSecret } from "@/server/env";
 import { isMetaSuiteEnabledFromEnv } from "@/server/env/config";
 
 /** Constant-time string comparison to prevent timing side-channel attacks */

@@ -4,7 +4,7 @@ import {
   decryptToken,
   maskToken,
   type EncryptedPayload,
-} from "@/lib/security/token-encryption";
+} from "@/server/security/token-encryption";
 
 export type MetaCatalogConnectionStatus =
   | "DISCONNECTED"
@@ -95,7 +95,7 @@ const MetaImportStatsSchema = new Schema<IMetaImportStats>(
 
 const MetaCatalogConfigSchema = new Schema<IMetaCatalogConfig>(
   {
-    tenantId: { type: String, required: true, default: "default", index: true },
+    tenantId: { type: String, required: true, default: "angkon-main", index: true },
     businessId: { type: String, default: "" },
     catalogId: { type: String, default: "" },
     productFeedId: { type: String, default: "" },

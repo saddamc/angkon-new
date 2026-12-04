@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { CheckCircle2, Clock, Download, FileText, Printer, RotateCcw, X } from "lucide-react";
-import { getCourierLabel } from "@/server/courier/core/tracking";
+import { getCourierLabel } from "@/lib/courier/tracking";
 import { getPaymentMethodLabel } from "@/lib/payment-methods";
 import type { AccountOrderSummary } from "@/types/account";
 import { formatAccountDate, formatBDT } from "./account-ui";

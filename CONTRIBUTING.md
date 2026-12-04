@@ -30,7 +30,9 @@ npm run test:unit         # Fast unit tests (rate-limiting, sanitization, weight
 npm run test:contracts    # API contracts, schemas, admin order creation, courier reconciliation
 npm run test:payments     # SSLCOMMERZ gateway verification, refund safety, idempotency
 npm run test:integration  # Multi-courier (Steadfast, Pathao), weight calculation, lifecycle workflows
-npm run test:all          # Runs all 4 test tiers systematically
+npm run test:services     # Order services run with stubbed models (tests/services/, no database)
+npm run test:regression   # Source and behaviour checks in tests/*.test.mjs
+npm run test:all          # Runs all of the above in order
 ```
 
 ---

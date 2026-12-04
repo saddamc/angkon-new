@@ -33,7 +33,7 @@ Read these before changing code. They sit outside the Next.js block above, so `n
 - See `SECURITY.md` and `docs/architecture/SECURITY-ARCHITECTURE.md`.
 
 ### Verify before saying "done"
-Run `npm run typecheck`, `npm run lint`, then the relevant suites: `test:unit`, `test:contracts`, `test:payments`, `test:integration`, `test:regression`. Report failures with their output rather than working around them.
+Run `npm run typecheck`, `npm run lint`, then the relevant suites: `test:unit`, `test:contracts`, `test:payments`, `test:integration`, `test:services`, `test:regression`. New service tests go in `tests/services/` and replace model methods with `t.mock.method` (see `tests/services/helpers/fake-db.ts`); they never connect to a database. Report failures with their output rather than working around them.
 
 ### Docs
 Operational docs are in `docs/` (see `docs/README.md`). Update them when behaviour changes, and do not describe features the code no longer has.

@@ -9,10 +9,12 @@ Use this authoritative checklist before authorizing any deployment to production
 - [ ] **Working Tree:** All changes reviewed; no untracked or unverified debug files.
 - [ ] **TypeScript Check:** `npm run typecheck` passes with **0 errors**.
 - [ ] **Lint Analysis:** `npm run lint` passes cleanly.
-- [ ] **Unit Tests:** `npm run test:unit` passes (46 tests covering rate limiting, weights, sanitization).
-- [ ] **Contract Tests:** `npm run test:contracts` passes (51 tests covering schemas, cancellation, admin order create).
-- [ ] **Payment Tests:** `npm run test:payments` passes (89 tests covering SSLCOMMERZ lifecycle, idempotency, refund safety).
+- [ ] **Unit Tests:** `npm run test:unit` passes (126 tests covering rate limiting, weights, sanitization).
+- [ ] **Contract Tests:** `npm run test:contracts` passes (59 tests covering schemas, cancellation, admin order create).
+- [ ] **Payment Tests:** `npm run test:payments` passes (103 tests covering SSLCOMMERZ lifecycle, idempotency, refund safety).
 - [ ] **Integration Tests:** `npm run test:integration` passes (91 tests covering Steadfast modes, live booking, weight calculations).
+- [ ] **Service Tests:** `npm run test:services` passes (69 tests that run the order services in `src/server/orders/services/` with the database calls replaced; one known bug is marked TODO).
+- [ ] **Regression Tests:** `npm run test:regression` passes (source and behaviour checks in `tests/*.test.mjs`).
 - [ ] **Full Test Suite:** `npm run test:all` executes all suites without failure.
 - [ ] **Production Build:** `npm run build` succeeds cleanly.
 

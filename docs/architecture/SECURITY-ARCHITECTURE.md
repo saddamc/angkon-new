@@ -8,6 +8,9 @@
 * Production startup (`validateServerEnv` in `src/server/env/env-schema.ts`) refuses a `JWT_SECRET` or `CRON_SECRET` that has been committed to this repository (`KNOWN_PUBLIC_SECRETS`), and requires a `CRON_SECRET` of its own that differs from `JWT_SECRET`. The cron secret is accepted only in the `Authorization: Bearer` header.
 * `getRotationKeys` in `src/server/security/token-encryption.ts` still holds legacy literal keys to decrypt older Meta tokens. Remove them after running `/api/admin/meta/security/migrate-tokens` in production.
 * Session cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
+* Each customer token carries the account's `sessionVersion` (`src/models/User.ts`). `resolveSessionUserId` and `getCurrentUser` (`src/server/auth/auth.ts`) accept a token only while its version matches the database. Email verification (link or code), password reset and password change bump the version, ending every older session; the caller gets a fresh cookie. Tokens issued before versions existed are accepted only for verified accounts.
+* Checkout never signs in an account it created or found for the typed email (`checkoutSessionUser` in `order-create.service.ts`); only a customer who was already signed in keeps a session. The owner reaches the order by verifying the email (link or one-time code).
+* An order belongs to the account it is linked to, or to an account whose **verified** email matches the order email (`assertOrderOwnership` in `src/server/payments/services/customer-auth.ts`). An unverified email match grants nothing.
 * State-changing browser requests pass a CSRF / cross-origin guard (`src/server/security/csrf.ts`).
 
 ### B. Administrative Authorization

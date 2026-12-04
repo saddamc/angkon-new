@@ -1,5 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { getSiteUrl, setSessionCookie } from "@/server/auth/auth";
+import { bumpSessionVersion, getSiteUrl, sessionUserOf, setSessionCookie } from "@/server/auth/auth";
 import { findUserByToken } from "@/server/auth/account";
 import { clientIp, hashIp, rateLimit } from "@/server/security/rate-limit";
 
@@ -27,6 +27,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(redirectTo("invalid"));
     }
 
+    // Verifying ends sessions issued before (e.g. to whoever registered or
+    // checked out with this address) and signs in with a fresh one.
+    if (!user.emailVerified) bumpSessionVersion(user);
     user.emailVerified = true;
     user.emailVerifiedAt = new Date();
     user.verifyTokenHash = null; // single use
@@ -34,7 +37,7 @@ export async function GET(request: NextRequest) {
     await user.save();
 
     const response = NextResponse.redirect(redirectTo("success"));
-    setSessionCookie(response, { id: String(user._id), email: user.email, name: user.name, role: user.role });
+    setSessionCookie(response, sessionUserOf(user));
     return response;
   } catch (error) {
     console.error("Email verification error:", error);

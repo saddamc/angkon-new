@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle, Eye, EyeOff, Loader2, ShoppingBag, Sparkles } from "lucide-react";
+import { CheckCircle, ShoppingBag, Sparkles } from "lucide-react";
 import { getPaymentMethodLabel } from "@/lib/payment-methods";
 import { CheckoutHeader } from "./checkout-header";
 import type {
@@ -21,14 +21,6 @@ interface OrderSuccessViewProps {
   isEmailVerified: boolean;
   isGuestOrder: boolean;
   guestEmail: string;
-  postOrderPassword: string;
-  setPostOrderPassword: (val: string) => void;
-  showPostPassword: boolean;
-  setShowPostPassword: (show: boolean) => void;
-  savingPostAccount: boolean;
-  postAccountSuccess: boolean;
-  postAccountError: string | null;
-  onSavePostAccountPassword: (e: React.FormEvent) => void;
 }
 
 function formatBdt(amount: number): string {
@@ -48,14 +40,6 @@ export function OrderSuccessView({
   isEmailVerified,
   isGuestOrder,
   guestEmail,
-  postOrderPassword,
-  setPostOrderPassword,
-  showPostPassword,
-  setShowPostPassword,
-  savingPostAccount,
-  postAccountSuccess,
-  postAccountError,
-  onSavePostAccountPassword,
 }: OrderSuccessViewProps) {
   return (
     <div className="min-h-screen bg-[#FAF7F3] text-[#271719]">
@@ -158,69 +142,37 @@ export function OrderSuccessView({
           </p>
         </div>
 
-        {/* Post-Order Guest Account Creation Card */}
+        {/* Guest order: the account is reached only by proving the email (audit H-2) */}
         {isGuestOrder && (
           <div className="mt-5 rounded-2xl border border-[#E9DCD5] bg-white p-5 text-left shadow-xs sm:p-6">
             <div className="mb-2 flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-[#781426]" aria-hidden="true" />
               <h3 className="font-serif text-sm font-semibold text-[#271719]">
-                Save your details for future orders
+                Track this order in My Account
               </h3>
             </div>
             <p className="text-xs leading-relaxed text-[#77716E]">
-              Create a password for{" "}
-              <strong className="text-[#271719]">{guestEmail}</strong> to easily track
-              this order and speed up future checkouts.
+              {accountInfo?.status === "created" ? (
+                <>
+                  We&apos;ve sent a verification link to{" "}
+                  <strong className="text-[#271719]">{guestEmail}</strong>. Open it, or sign in
+                  with a one-time code sent to that email, to see this order and save your
+                  details for next time.
+                </>
+              ) : (
+                <>
+                  Sign in with a one-time code sent to{" "}
+                  <strong className="text-[#271719]">{guestEmail}</strong> to see this order and
+                  save your details for next time.
+                </>
+              )}
             </p>
-
-            {postAccountSuccess ? (
-              <div className="mt-3.5 flex items-center gap-2 rounded-xl border border-[#C6DFCB] bg-[#F2FBF4] p-3 text-xs font-semibold text-[#166534]">
-                <CheckCircle className="h-4 w-4 shrink-0 text-[#1E7A46]" />
-                <span>
-                  Account secured! You are now logged in and can view all orders in My
-                  Account.
-                </span>
-              </div>
-            ) : (
-              <form onSubmit={onSavePostAccountPassword} className="mt-3.5 space-y-2.5">
-                <div className="relative">
-                  <input
-                    type={showPostPassword ? "text" : "password"}
-                    value={postOrderPassword}
-                    onChange={(e) => setPostOrderPassword(e.target.value)}
-                    placeholder="Create a password (min. 6 characters)"
-                    className="h-10 w-full rounded-xl border border-[#E9DCD5] bg-[#FCFBF9] pl-3.5 pr-10 text-xs text-[#271719] outline-none placeholder:text-[#77716E]/60 focus:border-[#781426] focus:bg-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPostPassword(!showPostPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#77716E] hover:text-[#271719] cursor-pointer"
-                  >
-                    {showPostPassword ? (
-                      <EyeOff className="h-3.5 w-3.5" />
-                    ) : (
-                      <Eye className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                </div>
-
-                {postAccountError && (
-                  <p className="text-xs font-medium text-red-700">{postAccountError}</p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={savingPostAccount || !postOrderPassword}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#781426] px-5 text-xs font-semibold text-white transition hover:bg-[#4B0B18] disabled:opacity-50 cursor-pointer"
-                >
-                  {savingPostAccount ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    "Save Password & Create Account"
-                  )}
-                </button>
-              </form>
-            )}
+            <Link
+              href="/my-account"
+              className="mt-3.5 inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#781426] px-5 text-xs font-semibold text-white transition hover:bg-[#4B0B18]"
+            >
+              Sign in with a code
+            </Link>
           </div>
         )}
 

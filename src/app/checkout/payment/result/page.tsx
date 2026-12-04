@@ -1,14 +1,13 @@
 import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cookies } from "next/headers";
 import { ShoppingCart } from "lucide-react";
 import { connectToDatabase } from "@/server/db/mongodb";
 import { PaymentAttempt } from "@/models/PaymentAttempt";
 import { Order } from "@/models/Order";
 import { PaymentStatusCard } from "@/components/checkout/payment-status-card";
 import { Button } from "@/components/ui/button";
-import { verifyAuthToken } from "@/server/auth/auth";
+import { getCurrentUser } from "@/server/auth/auth";
 import { customerOwnsOrder } from "@/server/payments/services/customer-auth";
 import { verifyPaymentStatusToken, createPaymentStatusToken } from "@/server/payments/tokens/status-token";
 import { getPaymentStatusInfo } from "@/server/payments/utils/payment-status-labels";
@@ -54,9 +53,9 @@ export default async function PaymentResultPage({ searchParams }: PageProps) {
   let userId: string | null = null;
 
   if (!tokenValid) {
-    const cookieStore = await cookies();
-    const sessionToken = cookieStore.get("angkon_user_token")?.value;
-    userId = sessionToken ? verifyAuthToken(sessionToken)?.sub ?? null : null;
+    // getCurrentUser also checks the session has not been ended (session version).
+    const sessionUser = await getCurrentUser();
+    userId = sessionUser ? String(sessionUser._id) : null;
     if (!userId) notFound();
   }
 

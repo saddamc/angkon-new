@@ -1,5 +1,5 @@
 ﻿import type { NextRequest } from "next/server";
-import { getSessionUserId, normalizeEmail } from "@/server/auth/auth";
+import { resolveSessionUserId, normalizeEmail } from "@/server/auth/auth";
 import { Order, type IOrder } from "@/models/Order";
 import { User } from "@/models/User";
 import type { IPaymentAttempt } from "@/models/PaymentAttempt";
@@ -14,7 +14,7 @@ import { PaymentError } from "../domain/payment-errors";
  */
 
 export async function requireCustomerId(request: NextRequest): Promise<string> {
-  const userId = getSessionUserId(request);
+  const userId = await resolveSessionUserId(request);
   if (!userId) {
     throw new PaymentError(
       "Please sign in to manage this payment.",
@@ -34,10 +34,12 @@ export async function assertOrderOwnership(
   }
 
   // Legacy orders may not carry a userId but do carry the checkout email.
-  const user = await User.findById(userId).select("email").lean();
+  // The email only proves ownership once the account has verified it: anyone
+  // can register or check out with someone else's address.
+  const user = await User.findById(userId).select("email emailVerified").lean();
   const userEmail = normalizeEmail(user?.email);
   const orderEmail = normalizeEmail(order.customer?.email);
-  if (userEmail && orderEmail && userEmail === orderEmail) {
+  if (user?.emailVerified && userEmail && orderEmail && userEmail === orderEmail) {
     return;
   }
 

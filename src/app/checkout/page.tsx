@@ -59,14 +59,6 @@ export default function CheckoutPage() {
         isEmailVerified={flow.isEmailVerified}
         isGuestOrder={flow.isGuestOrder}
         guestEmail={flow.guestEmail}
-        postOrderPassword={flow.postOrderPassword}
-        setPostOrderPassword={flow.setPostOrderPassword}
-        showPostPassword={flow.showPostPassword}
-        setShowPostPassword={flow.setShowPostPassword}
-        savingPostAccount={flow.savingPostAccount}
-        postAccountSuccess={flow.postAccountSuccess}
-        postAccountError={flow.postAccountError}
-        onSavePostAccountPassword={flow.handleSavePostAccountPassword}
       />
     );
   }

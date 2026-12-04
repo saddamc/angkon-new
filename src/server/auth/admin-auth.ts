@@ -9,6 +9,7 @@ import {
 } from "./tenant";
 import { getJwtSecret } from "@/server/env";
 import { isMetaSuiteEnabledFromEnv } from "@/server/env/config";
+import { isSuperAdminOnlyPath } from "./admin-paths";
 
 /** Constant-time string comparison to prevent timing side-channel attacks */
 function timingSafeEqualStr(a: string, b: string): boolean {
@@ -208,14 +209,17 @@ export async function requireAdminSessionCore(
     };
   }
 
-  // 4. Account status check — a suspended or deleted admin loses access now,
-  // even if their signed cookie has not expired. The database role is also
-  // authoritative so a demotion takes effect immediately.
+  // 4. Account status check — a suspended, deleted or demoted admin loses
+  // access now, even if their signed cookie has not expired. Only accounts
+  // whose database role is admin or superadmin match, so a demotion takes
+  // effect immediately and a customer whose display name equals an admin's
+  // identifier can never stand in for that admin.
   try {
     await connectToDatabase();
     const identifier = String(tokenVerification.user || "").trim();
     const account = await User.findOne({
       $or: [{ email: identifier.toLowerCase() }, { name: identifier }],
+      role: { $in: ["admin", "superadmin"] },
     })
       .select("isActive role")
       .lean();
@@ -232,10 +236,30 @@ export async function requireAdminSessionCore(
       };
     }
 
+    // Super-admin-only paths (Meta suite) are checked against the database
+    // role, not the token claim the edge proxy sees.
+    let pathname = "";
+    try {
+      pathname = new URL(request.url).pathname;
+    } catch {
+      pathname = "";
+    }
+    if (isSuperAdminOnlyPath(pathname) && account.role !== "superadmin") {
+      return {
+        authorized: false,
+        tenantId: tenantValidation.activeTenantId,
+        authorizedTenants,
+        response: NextResponse.json(
+          { error: "Forbidden: Super Administrator privileges required." },
+          { status: 403 }
+        ),
+      };
+    }
+
     return {
       authorized: true,
       user: tokenVerification.user,
-      role: account.role || tokenVerification.role,
+      role: account.role,
       tenantId: tenantValidation.activeTenantId,
       authorizedTenants,
     };

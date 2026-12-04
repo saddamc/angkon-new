@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { verifyAdminToken } from "@/server/auth/admin-auth";
+import { requireAdminSessionCore } from "@/server/auth/admin-auth";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
 import { getCronSecret } from "@/server/env";
 
@@ -22,7 +22,13 @@ export interface CronAuthOptions {
 }
 
 export type CronAuthResult =
-  | { authorized: true; tenantId: string; source: "cron_secret" | "admin_session" }
+  | {
+      authorized: true;
+      tenantId: string;
+      source: "cron_secret" | "admin_session";
+      /** The administrator's identifier when `source` is "admin_session". */
+      user?: string;
+    }
   | { authorized: false; response: NextResponse };
 
 /**
@@ -50,21 +56,22 @@ export async function authorizeCronOrAdmin(
     }
   }
 
-  if (allowAdminCookie) {
-    const token = request.cookies.get("nb_admin_token")?.value;
-    if (token) {
-      const verified = await verifyAdminToken(token);
-      const roleAllowed = options.requireSuperAdminCookie
-        ? verified.role === "superadmin"
-        : verified.role === "admin" || verified.role === "superadmin";
+  // Admin fallback: the full session guard, so a suspended or demoted admin
+  // is refused even with an unexpired cookie, and the role comes from the
+  // database rather than the token claim.
+  if (allowAdminCookie && request.cookies.get("nb_admin_token")?.value) {
+    const session = await requireAdminSessionCore(request);
+    const roleAllowed = options.requireSuperAdminCookie
+      ? session.role === "superadmin"
+      : session.role === "admin" || session.role === "superadmin";
 
-      if (verified.valid && roleAllowed) {
-        return {
-          authorized: true,
-          tenantId: verified.defaultTenant || DEFAULT_TENANT_ID,
-          source: "admin_session",
-        };
-      }
+    if (session.authorized && roleAllowed) {
+      return {
+        authorized: true,
+        tenantId: session.tenantId || DEFAULT_TENANT_ID,
+        source: "admin_session",
+        user: session.user,
+      };
     }
   }
 

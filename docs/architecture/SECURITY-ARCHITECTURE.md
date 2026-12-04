@@ -10,6 +10,8 @@
 
 ### B. Administrative Authorization
 * Protected admin routes check a valid admin session token and role. User roles are `customer`, `admin` and `superadmin` (`src/models/User.ts`).
+* The database account is authoritative (`requireAdminSessionCore` in `src/server/auth/admin-auth.ts`): on every request the token's identifier must match an active account whose database role is `admin` or `superadmin`. A suspended or demoted administrator is refused at once, even with an unexpired token. The super-admin-only paths (`src/server/auth/admin-paths.ts`: Meta and pixel pages and APIs) are checked against the database role; the edge proxy's token-claim check for the same paths is only a fast path.
+* Cron routes that also accept an admin cookie (`authorizeCronOrAdmin` in `src/server/security/cron-auth.ts`, used by `/api/cron/*`) run the same database check.
 * Admin operations require explicit tenant identification and write immutable audit logs in `AdminAuditLog`.
 
 ---

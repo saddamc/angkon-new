@@ -10,6 +10,50 @@ import { executeMetaGraphApiPost } from "./event-dispatcher";
 
 const STALE_LEASE_MS = 5 * 60 * 1000; // 5 minutes
 
+type VisitorContext = { clientIp?: string; clientUserAgent?: string; fbp?: string; fbc?: string };
+const VISITOR_KEYS = ["clientIp", "clientUserAgent", "fbp", "fbc"] as const;
+
+/** The real, non-empty visitor fields of a user-data object. */
+function pickVisitorContext(source: VisitorContext | null | undefined): VisitorContext {
+  const out: VisitorContext = {};
+  for (const key of VISITOR_KEYS) {
+    const value = typeof source?.[key] === "string" ? source[key]!.trim() : "";
+    if (value) out[key] = value.slice(0, 1000);
+  }
+  return out;
+}
+
+/**
+ * User data for a retried event (audit M-5): the visitor data stored when the
+ * event was queued, the order's customer, and the order's checkout context for
+ * any visitor field still missing. Nothing is invented: an event without a
+ * real IP or user agent is sent without them.
+ */
+export function resolveQueuedUserData(
+  log: { clientContext?: VisitorContext | null },
+  order: {
+    customer?: { email?: string; phone?: string; fullName?: string; city?: string; district?: string; postalCode?: string } | null;
+    visitorContext?: VisitorContext | null;
+  } | null
+): MetaCapiUserData | undefined {
+  const visitor = { ...pickVisitorContext(order?.visitorContext), ...pickVisitorContext(log.clientContext) };
+  const customer = order?.customer;
+  const data: MetaCapiUserData = {
+    ...(customer
+      ? {
+          email: customer.email,
+          phone: customer.phone,
+          firstName: customer.fullName,
+          city: customer.city,
+          district: customer.district,
+          postalCode: customer.postalCode,
+        }
+      : {}),
+    ...visitor,
+  };
+  return Object.keys(data).length > 0 ? data : undefined;
+}
+
 /**
  * Calculates exponential backoff in milliseconds with random jitter.
  */
@@ -38,6 +82,8 @@ export async function queueMetaEventInLedger(
       event.customData?.order_id !== undefined ? String(event.customData.order_id) : undefined;
 
     const sanitizedParams = sanitizeEventParameters(event);
+    // Only the visitor fields are kept; customer details are read from the order.
+    const clientContext = pickVisitorContext(event.userData);
 
     const doc = await MetaEventLog.findOneAndUpdate(
       { tenantId: safeTenant, eventId: event.eventId, source },
@@ -52,6 +98,7 @@ export async function queueMetaEventInLedger(
           url: event.eventSourceUrl || "/",
           parameters: sanitizedParams,
           testEventCode: event.testEventCode || undefined,
+          ...(Object.keys(clientContext).length > 0 ? { clientContext } : {}),
           orderId,
           attemptCount: 0,
         },
@@ -166,43 +213,19 @@ export async function drainMetaCapiQueue(
 
       if (!claimedDoc) continue; // Claimed by another worker
 
-      let resolvedUserData: MetaCapiUserData | undefined = undefined;
+      let order: Parameters<typeof resolveQueuedUserData>[1] = null;
       if (claimedDoc.orderId) {
         try {
           const { Order } = await import("@/models/Order");
-          const order = await Order.findOne({ orderNumber: claimedDoc.orderId }).lean();
-          if (order?.customer) {
-            resolvedUserData = {
-              email: order.customer.email,
-              phone: order.customer.phone,
-              firstName: order.customer.fullName,
-              city: order.customer.city,
-              district: order.customer.district,
-              postalCode: order.customer.postalCode,
-            };
-          }
+          order = await Order.findOne({ orderNumber: claimedDoc.orderId })
+            .select("customer visitorContext")
+            .lean();
         } catch {
           // ignore order lookup errors in queue processor
         }
       }
-
-      // Ensure that every queued event has at least valid network user-agent and client IP
-      // so Meta Graph API validation accepts the payload without rejecting it with Code 100
-      if (!resolvedUserData) {
-        resolvedUserData = {
-          clientUserAgent:
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-          clientIp: "103.145.132.55",
-        };
-      } else {
-        if (!resolvedUserData.clientUserAgent) {
-          resolvedUserData.clientUserAgent =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
-        }
-        if (!resolvedUserData.clientIp) {
-          resolvedUserData.clientIp = "103.145.132.55";
-        }
-      }
+      // Real visitor data only (audit M-5); never a made-up IP or user agent.
+      const resolvedUserData = resolveQueuedUserData(claimedDoc, order);
 
       // Filter out internal telemetry boolean flags from customData
       const cleanCustomData: Record<string, unknown> = {};

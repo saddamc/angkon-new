@@ -64,3 +64,11 @@ ANGKON enforces strict separation across business concerns:
 ### D. Multi-Mode Courier Architecture
 * **Mock Mode (Default):** Zero external HTTP calls; deterministic IDs prefixed `MOCK-CID-` and `MOCK-TRK-`; simulated balance of ৳50,000 tagged `[MOCK]`.
 * **Live Mode:** Real Steadfast API; requires explicit administrator confirmation (`confirmLiveBooking: true`); test orders (`isTestOrder`, dummy phone/email) are hard-blocked server-side.
+
+### E. Meta Conversions API retries
+* A server event is written to `MetaEventLog` before it is sent; the queue worker
+  (`drainMetaCapiQueue`, `src/server/meta/capi/queue.ts`) resends queued and retrying entries.
+* The entry keeps the visitor's real IP, user agent, `fbp` and `fbc` (`clientContext`), never
+  email or phone; those are read from the order. A retry uses the stored values and fills gaps
+  from the order's checkout context (`visitorContext`). Nothing is invented: an event without a
+  real IP or user agent is sent without them. Tests: `tests/services/meta-queue-user-data.test.ts`.

@@ -47,7 +47,8 @@ src/
 │   ├── orders/                 # services/, schemas/, invoice/ (order workflow rules: lib/orders)
 │   ├── payments/               # domain/, services/, repositories/, providers/, tokens/,
 │   │                           #   reconciliation/, jobs/, utils/
-│   └── security/               # Rate limit, CSRF, idempotency, token encryption
+│   ├── security/               # Rate limit, CSRF, idempotency, token encryption
+│   └── users/                  # Administrator accounts: schemas/, services/
 └── types/                      # Shared TypeScript interfaces
 ```
 
@@ -69,6 +70,9 @@ src/
   `src/server/orders/services/admin-order-update.service.ts`. All `/api/admin/orders/**`
   and `/api/admin/categories/**` routes follow this pattern (categories:
   `src/server/categories/services/category.service.ts` and `category-admin.service.ts`).
+  The `/api/admin/users/**` routes call `src/server/users/services/admin-user.service.ts`,
+  which throws `Errors.*` (409, 404, 400) for `withAdminRoute` to map to JSON instead of
+  returning a `ServiceResult`; rate limiting and body parsing stay in the routes.
   A service returns the shared `ServiceResult` from `src/server/http/service-result.ts`.
   Many routes in other domains still query models directly and are being moved the same way.
 - Admin routes are wrapped in `withAdminRoute` (`src/server/http/with-admin-route.ts`). It

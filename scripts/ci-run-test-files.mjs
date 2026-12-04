@@ -3,12 +3,21 @@
  * Executes every `.test.mjs` file individually with per-file timing and a
  * bounded per-file timeout so CI logs reveal immediately where execution stops
  * or slows down without masking any test failure.
+ *
+ * Files in TSX_LOADER_FILES import application TypeScript that uses the `@/`
+ * path alias, which plain `node --test` cannot resolve. They run with the tsx
+ * loader (`node --import tsx`), which reads the alias from tsconfig.json. The
+ * rest stay on plain Node: several of them rely on its module behaviour.
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 const PER_FILE_TIMEOUT_MS = 60_000;
+const TSX_LOADER_FILES = new Set([
+  "meta-capi-ip-useragent-pairing.test.mjs",
+  "meta-token-encryption-at-rest.test.mjs",
+]);
 const testDir = path.resolve(process.cwd(), "tests");
 const files = fs
   .readdirSync(testDir)
@@ -27,7 +36,10 @@ for (const file of files) {
   const relPath = path.join("tests", file);
   console.log(`\n==> Running ${relPath}`);
   const startedAt = Date.now();
-  const res = spawnSync(process.execPath, ["--test", relPath], {
+  const nodeArgs = TSX_LOADER_FILES.has(file)
+    ? ["--import", "tsx", "--test", relPath]
+    : ["--test", relPath];
+  const res = spawnSync(process.execPath, nodeArgs, {
     stdio: "inherit",
     timeout: PER_FILE_TIMEOUT_MS,
   });

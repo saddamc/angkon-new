@@ -17,6 +17,16 @@ ANGKON provides 3 complementary tracking methods:
    * Endpoint: `POST /api/webhooks/steadfast`.
    * Receives real-time parcel state updates from Steadfast delivery riders.
    * Signature verified via `STEADFAST_WEBHOOK_SECRET`.
+   * The status in the body is applied as unverified (it cannot revive a cancelled shipment).
+   * `delivered`, `partial_delivered` and `returned` are never taken from the body: they mark COD
+     orders paid, commit or release stock. The webhook answers `{ deferred: true }` and a
+     background re-check applies them once the Steadfast API confirms them. The re-check uses the
+     shipment's own mode (live or mock), like the courier-sync cron.
+   * Every status change is a compare-and-set on the previous status
+     (`applyCourierStatus` in `src/server/courier/core/sync.ts`). When the webhook, its re-check
+     and the cron handle one shipment at once, only one applies the transition and its order and
+     stock effects; the others return `concurrent_update`.
+   * Tests: `tests/services/courier-status-sync.test.ts`.
 
 ---
 

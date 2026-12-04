@@ -1,6 +1,6 @@
 ﻿import { Order } from "@/models/Order";
 import { CourierLog } from "@/models/CourierLog";
-import type { IShipment } from "@/models/Shipment";
+import { Shipment, type IShipment } from "@/models/Shipment";
 import { commitStockForOrder, releaseStockForOrder } from "@/server/products/stock";
 import { computeOrderFinancials } from "@/lib/orders/workflow";
 import {
@@ -85,20 +85,35 @@ export async function applyCourierStatus(
   }
 
   // ── Handle Accepted Transition ───────────────────────────────────────────
+  // Compare-and-set on the previous status (audit M-3): the webhook, its
+  // background re-check and the cron may process one shipment at once. Only
+  // the update that still sees the previous status applies the transition and
+  // its order and stock side effects; the others stop here.
   const previousStatus = shipment.status;
-  shipment.status = status;
-  shipment.events.push({
+  const event = {
     status,
     at: now,
     note: rawStatus ? `${rawStatus} (${evaluation.reason})` : evaluation.reason,
     raw: sanitizeRaw(raw),
-  });
-
-  shipment.lastSyncedAt = now;
-  shipment.error = null;
+  };
   const safeRaw = sanitizeRaw(raw);
-  if (safeRaw) shipment.rawResponse = safeRaw;
-  await shipment.save();
+  const cas = await Shipment.updateOne(
+    { _id: shipment._id, status: previousStatus },
+    {
+      $set: { status, lastSyncedAt: now, error: null, ...(safeRaw ? { rawResponse: safeRaw } : {}) },
+      $push: { events: event },
+    }
+  );
+  if (!cas.modifiedCount) {
+    return { changed: false, reason: "concurrent_update" };
+  }
+  // Keep the caller's copy in step with what was stored.
+  shipment.set({ status, lastSyncedAt: now, error: null, ...(safeRaw ? { rawResponse: safeRaw } : {}) });
+  shipment.events.push(event);
+  // Already stored above: a later save() of this document must not write them again.
+  for (const path of ["status", "lastSyncedAt", "error", "rawResponse", "events"]) {
+    shipment.unmarkModified?.(path);
+  }
 
   try {
     await CourierLog.create({

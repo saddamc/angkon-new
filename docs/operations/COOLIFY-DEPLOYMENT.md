@@ -68,6 +68,34 @@ When configuring the application in Coolify:
 
 ---
 
+## 3a. Scheduled Tasks (required)
+
+The app has no in-process scheduler apart from the Meta CAPI queue worker. Payment reconciliation and expiry, courier sync, the email outbox and Meta sync run **only** when something calls their routes. `vercel.json` crons do not run on Coolify. Without these tasks, abandoned online orders keep their reserved stock, missed IPNs are never reconciled, failed emails are never retried, and courier statuses change only through webhooks.
+
+In Coolify, open the application → **Scheduled Tasks** and add one task per row. Each command runs inside the container, where `curl` and `CRON_SECRET` are available. The secret goes **only in the header**: the routes refuse `?secret=` and `?key=`.
+
+| Task | Frequency (cron) | Command |
+| :--- | :--- | :--- |
+| Payment reconciliation, expiry, refund sync | `*/10 * * * *` | `curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3000/api/payments/reconcile` |
+| Courier status sync | `*/30 * * * *` | `curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3000/api/cron/courier-sync` |
+| Email outbox | `*/5 * * * *` | `curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3000/api/cron/email-outbox` |
+| Meta sync | `0 0 * * *` | `curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3000/api/cron/meta-sync` |
+
+Check each task once with **Run now** and read its log: a JSON body with `"ok": true` means it worked; `401` means the header or `CRON_SECRET` is wrong. Run one replica only, or the in-process Meta CAPI worker runs in each.
+
+## 3b. Release Steps
+
+1. **Environment.** `CRON_SECRET` is required in production: at least 16 characters, different from `JWT_SECRET`, generated fresh (`openssl rand -hex 32`). `JWT_SECRET` must be fresh too. Production refuses to start with either missing or with a value that has appeared in this repository.
+2. **Indexes.** Production runs with `autoIndex: false`, so the indexes declared in `src/models` exist only if the migration creates them. From a machine whose `DATABASE_URL` targets the database you are releasing to, first report what is missing (read-only), then create it:
+   ```bash
+   npx tsx scripts/migrations/2026-12-04-ensure-model-indexes.ts
+   npx tsx scripts/migrations/2026-12-04-ensure-model-indexes.ts --apply
+   ```
+   `--apply` only creates missing indexes; it never drops or changes one. A unique index cannot be built while duplicates exist, and the script names the collection. Resolve the duplicates, then run it again. An index reported as `differs` (same keys, other options) must be fixed by hand. Run it on staging first.
+3. **Scheduled tasks** from section 3a exist and their last runs succeeded.
+
+---
+
 ## 4. Safety Invariants
 
 - **Database**: Temporary deployment uses `angkon_dev` replica set, strictly avoiding production `angkon`.

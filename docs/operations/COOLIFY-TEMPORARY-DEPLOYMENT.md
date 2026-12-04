@@ -39,6 +39,10 @@ Retain the existing MongoDB credentials; only verify that the database path is
 `angkon_dev` rather than `angkon`. Never place a production database URI or
 live payment/courier values in this temporary deployment.
 
+## Scheduled tasks and indexes
+
+The same scheduled tasks and index migration as production apply here: see `COOLIFY-DEPLOYMENT.md` §3a (Coolify Scheduled Tasks, Bearer header only) and §3b (`CRON_SECRET`, `scripts/migrations/2026-12-04-ensure-model-indexes.ts`). Point `DATABASE_URL` at the temporary database when running the migration.
+
 ## Post-deploy verification
 
 1. Confirm the deployment log reports `Ready` on `http://0.0.0.0:3000`.

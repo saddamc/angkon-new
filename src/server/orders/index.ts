@@ -2,6 +2,7 @@ export * from "./services/order-number";
 export * from "./services/order-lookup";
 export * from "@/lib/orders/workflow";
 export * from "./schemas/order.schema";
+export * from "./schemas/admin-order-bodies.schema";
 export * from "./services/admin-order.service";
 export * from "./services/order-create.service";
 export * from "./services/order-query.service";

@@ -13,11 +13,10 @@ const route = read("src/app/api/admin/orders/route.ts") + "\n" + read("src/serve
 
 test("admin manual order: POST handler is admin-session gated", () => {
   assert.match(route, /export async function POST\(/);
+  // POST runs through withAdminRoute, which calls requireAdminSessionCore(request) first.
+  assert.match(route, /const adminPost = withAdminRoute\(/, "manual order creation must require an admin session");
   const postBlock = route.slice(route.indexOf("export async function POST("));
-  assert.ok(
-    postBlock.includes("requireAdminSessionCore(request)"),
-    "manual order creation must require an admin session"
-  );
+  assert.ok(postBlock.includes("adminPost(request)"), "POST must go through the admin-gated handler");
 });
 
 test("admin manual order: rate limiter fails closed", () => {

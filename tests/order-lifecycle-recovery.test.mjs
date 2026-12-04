@@ -210,7 +210,7 @@ test("4. Reopen Cancelled Orders: Preconditions, stock re-reservation & non-auto
   // Dedicated route exists
   const reopenRouteSource = read("src/app/api/admin/orders/[id]/reopen/route.ts") + "\n" + read("src/server/orders/services/order-reopen.service.ts");
   assert.ok(reopenRouteSource.length > 0, "Dedicated reopen route must exist");
-  assert.match(reopenRouteSource, /requireAdminSessionCore/, "Reopen route must require admin authorization");
+  assert.match(reopenRouteSource, /requireAdminSessionCore|withAdminRoute\(/, "Reopen route must require admin authorization");
   assert.match(reopenRouteSource, /reserveStockForOrder/, "Reopen route must re-check and re-reserve inventory");
   assert.match(reopenRouteSource, /ADMIN_REASON_REQUIRED/, "Reopen route must enforce minimum 3-char admin reason");
   assert.match(reopenRouteSource, /AdminAuditLog\.create/, "Reopen route must write immutable audit log");

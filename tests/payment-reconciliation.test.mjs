@@ -99,7 +99,7 @@ test("reconcile cron is Hobby-compliant and registered", () => {
 });
 
 test("admin payments endpoint: authorized and sanitised", () => {
-  assert.ok(adminPayments.includes("requireAdminSessionCore"));
+  assert.match(adminPayments, /requireAdminSessionCore|withAdminRoute\(/);
   assert.ok(adminPayments.includes("Payment.find({ orderNumber: order.orderNumber })"));
   assert.ok(!adminPayments.includes("sessionKeyHash"), "never expose the session-key hash");
   assert.ok(!adminPayments.includes("gatewayPageUrl"), "never expose the gateway session URL");

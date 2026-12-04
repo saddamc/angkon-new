@@ -269,6 +269,6 @@ test("9. COD collection on delivery and independent settlement reconciliation", 
 
   // Settlement route exists and verifies admin session
   const settleRoute = read("src/app/api/admin/orders/[id]/settlement/route.ts") + "\n" + read("src/server/orders/services/order-settlement.service.ts");
-  assert.ok(settleRoute.includes("requireAdminSessionCore"));
+  assert.match(settleRoute, /requireAdminSessionCore|withAdminRoute\(/);
   assert.ok(settleRoute.includes("order.cod.settlement_reconcile"));
 });

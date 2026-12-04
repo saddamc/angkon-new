@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminSessionCore } from "@/server/auth/admin-auth";
+import { withAdminRoute, plainErrorResponse } from "@/server/http";
 import { getOrderPaymentHistory } from "@/server/orders/services/order-payment-history.service";
 
 export const dynamic = "force-dynamic";
@@ -10,24 +10,20 @@ export const dynamic = "force-dynamic";
  * Admin payment timeline. Returns provider evidence without ever exposing
  * gateway session URLs, session-key hashes or raw provider payloads.
  */
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const auth = await requireAdminSessionCore(request);
-  if (!auth.authorized) {
-    return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    const { id } = await params;
-    const result = await getOrderPaymentHistory(id);
+const adminGet = withAdminRoute(
+  async (_request, auth) => {
+    const result = await getOrderPaymentHistory(String(auth.params?.id || ""));
     return NextResponse.json(result.data, { status: result.status, headers: result.headers });
-  } catch (error) {
-    console.error("GET /api/admin/orders/[id]/payments error:", error);
-    return NextResponse.json(
-      { error: "Payment history is temporarily unavailable." },
+  },
+  {
+    onError: plainErrorResponse(
+      "GET /api/admin/orders/[id]/payments error:",
+      "Payment history is temporarily unavailable.",
       { status: 503 }
-    );
+    ),
   }
+);
+
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  return adminGet(request, context);
 }

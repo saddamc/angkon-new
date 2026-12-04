@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminSessionCore } from "@/server/auth/admin-auth";
+import { withAdminRoute, plainErrorResponse } from "@/server/http";
 import { clientIp } from "@/server/security/rate-limit";
 import { recordManualOrderPayment } from "@/server/orders/services/order-manual-payment.service";
+import { manualPaymentBodySchema, readAdminOrderBody } from "@/server/orders/schemas/admin-order-bodies.schema";
 
 /**
  * POST /api/admin/orders/[id]/payments/manual
@@ -10,27 +11,25 @@ import { recordManualOrderPayment } from "@/server/orders/services/order-manual-
  * Allows authorized admins to record verified advance/partial payments (e.g. bKash/Nagad/Cash advance)
  * or issue refund records, automatically recalculating expected COD without altering SSLCOMMERZ logs.
  */
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const auth = await requireAdminSessionCore(request);
-  if (!auth.authorized) {
-    return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    const { id } = await params;
-    const body = await request.json().catch(() => ({}));
-    const result = await recordManualOrderPayment(id, body, {
+const adminPost = withAdminRoute(
+  async (request, auth) => {
+    const body = await readAdminOrderBody(request, manualPaymentBodySchema);
+    const result = await recordManualOrderPayment(String(auth.params?.id || ""), body, {
       user: auth.user,
       tenantId: auth.tenantId,
       ip: clientIp(request),
       userAgent: request.headers.get("user-agent") || "",
     });
     return NextResponse.json(result.data, { status: result.status, headers: result.headers });
-  } catch (error) {
-    console.error("POST /api/admin/orders/[id]/payments/manual error:", error);
-    return NextResponse.json({ error: "Could not record payment entry." }, { status: 500 });
+  },
+  {
+    onError: plainErrorResponse(
+      "POST /api/admin/orders/[id]/payments/manual error:",
+      "Could not record payment entry."
+    ),
   }
+);
+
+export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  return adminPost(request, context);
 }

@@ -69,6 +69,17 @@ src/
   `src/server/orders/services/admin-order-update.service.ts`. All `/api/admin/orders/**`
   routes follow this pattern; many routes in other domains still query models directly
   and are being moved the same way.
+- Admin routes are wrapped in `withAdminRoute` (`src/server/http/with-admin-route.ts`). It
+  runs `requireAdminSessionCore` (401 / 403 exactly as that function returns them),
+  connects to the database and passes `{ user, tenantId, params, ... }` to the handler.
+  A route that must keep an older error body passes
+  `onError: plainErrorResponse(logLabel, message, { status })`; otherwise unexpected errors
+  go through `mapErrorToResponse` (`{ error, code, requestId }`).
+- Request bodies of the admin order write routes are described by Zod schemas in
+  `src/server/orders/schemas/admin-order-bodies.schema.ts` and read with
+  `readAdminOrderBody`. They accept everything the routes accepted before; the services
+  still check the values. `tests/services/admin-order-routes.test.ts` checks the auth and
+  error responses. The cancellation and shipment routes still check the session inline.
 
 ---
 

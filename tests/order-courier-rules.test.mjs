@@ -189,9 +189,9 @@ test("Stage 5 & Rules 9, 10, 11, 12 enforced in CourierService, sync, and admin 
   assert.ok(!sync.includes('orderUpdate.codSettlementStatus = "settled"'));
 
   // Rule 11 & 12: admin session + audit log on settlement and manual payments
-  assert.ok(settlementRoute.includes("requireAdminSessionCore"));
+  assert.match(settlementRoute, /requireAdminSessionCore|withAdminRoute\(/);
   assert.ok(settlementRoute.includes("AdminAuditLog.create"));
-  assert.ok(detailsRoute.includes("requireAdminSessionCore"));
-  assert.ok(manualPayRoute.includes("requireAdminSessionCore"));
+  assert.match(detailsRoute, /requireAdminSessionCore|withAdminRoute\(/);
+  assert.match(manualPayRoute, /requireAdminSessionCore|withAdminRoute\(/);
   assert.ok(manualPayRoute.includes("AdminAuditLog.create"));
 });

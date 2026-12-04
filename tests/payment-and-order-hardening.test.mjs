@@ -126,8 +126,9 @@ test("orders: no gateway session means no success screen", () => {
 });
 
 test("admin orders: authorize inside the route handlers", () => {
-  assert.ok(adminOrders.includes("requireAdminSessionCore"));
-  assert.ok(adminOrder.includes("requireAdminSessionCore"));
+  // withAdminRoute calls requireAdminSessionCore before the handler runs.
+  assert.match(adminOrders, /requireAdminSessionCore|withAdminRoute\(/);
+  assert.match(adminOrder, /requireAdminSessionCore|withAdminRoute\(/);
   assert.ok(adminAuth.includes("export async function requireAdminSessionCore"));
   assert.ok(
     adminAuth.includes("export async function requireAdminSession("),

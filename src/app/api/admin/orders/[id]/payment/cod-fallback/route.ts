@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminSessionCore } from "@/server/auth/admin-auth";
+import { withAdminRoute, plainErrorResponse } from "@/server/http";
 import { clientIp } from "@/server/security/rate-limit";
 import { applyCodFallback } from "@/server/orders/services/order-cod-fallback.service";
+import { codFallbackBodySchema, readAdminOrderBody } from "@/server/orders/schemas/admin-order-bodies.schema";
 
 export const dynamic = "force-dynamic";
 
@@ -15,30 +16,25 @@ export const dynamic = "force-dynamic";
  * - Recalculates COD collectible balance from outstanding balance.
  * - Never converts online orders to COD automatically.
  */
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const auth = await requireAdminSessionCore(request);
-  if (!auth.authorized) {
-    return auth.response || NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    const { id } = await params;
-    const body = await request.json().catch(() => ({}));
-    const result = await applyCodFallback(id, body, {
+const adminPost = withAdminRoute(
+  async (request, auth) => {
+    const body = await readAdminOrderBody(request, codFallbackBodySchema);
+    const result = await applyCodFallback(String(auth.params?.id || ""), body, {
       user: auth.user,
       tenantId: auth.tenantId,
       ip: clientIp(request),
       userAgent: request.headers.get("user-agent") || "",
     });
     return NextResponse.json(result.data, { status: result.status, headers: result.headers });
-  } catch (error) {
-    console.error("POST /api/admin/orders/[id]/payment/cod-fallback error:", error);
-    return NextResponse.json(
-      { error: "Could not apply COD fallback." },
-      { status: 500 }
-    );
+  },
+  {
+    onError: plainErrorResponse(
+      "POST /api/admin/orders/[id]/payment/cod-fallback error:",
+      "Could not apply COD fallback."
+    ),
   }
+);
+
+export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  return adminPost(request, context);
 }

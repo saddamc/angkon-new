@@ -157,7 +157,7 @@ function recordMappedError(
     requestId: requestMeta?.requestId,
     stack: error instanceof Error ? error.stack : undefined,
     severity: classifySeverity(statusCode, isInfraFailure),
-  });
+  }, error);
 }
 
 export function mapErrorToResponse(

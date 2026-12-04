@@ -1,23 +1,13 @@
-﻿import crypto from "crypto";
-import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+﻿import { NextRequest, NextResponse } from "next/server";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Shipment } from "@/models/Shipment";
 import { getCourierAdapter, courierService } from "@/server/courier";
 import { applyCourierStatus } from "@/server/courier/core/sync";
-import { getCronSecret } from "@/lib/env";
-import { verifyAdminToken } from "@/server/auth/admin-auth";
+import { authorizeCronOrAdmin } from "@/server/security/cron-auth";
 import { ACTIVE_SHIPMENT_STATUSES } from "@/server/courier/providers/steadfast/utils";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-
-function safeEqual(a: string, b: string): boolean {
-  if (typeof a !== "string" || typeof b !== "string") return false;
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
-}
 
 async function runCourierSync(actor: string) {
   await connectToDatabase();
@@ -95,31 +85,16 @@ async function runCourierSync(actor: string) {
 }
 
 async function handleRequest(request: NextRequest) {
-  const cronSecret = getCronSecret();
-  const authHeader = request.headers.get("authorization") || "";
-  const querySecret = request.nextUrl.searchParams.get("secret") || "";
+  // Cron secret, or an admin session checked against the database
+  // (a suspended or demoted admin is refused).
+  const auth = await authorizeCronOrAdmin(request);
+  const actor = auth.authorized
+    ? auth.source === "admin_session"
+      ? auth.user || "admin"
+      : "cron"
+    : "";
 
-  let authorized = false;
-  let actor = "cron";
-
-  if (
-    cronSecret &&
-    (safeEqual(authHeader, `Bearer ${cronSecret}`) || safeEqual(querySecret, cronSecret))
-  ) {
-    authorized = true;
-  } else {
-    // Check admin session
-    const token = request.cookies.get("nb_admin_token")?.value;
-    if (token) {
-      const verified = await verifyAdminToken(token);
-      if (verified.valid) {
-        authorized = true;
-        actor = verified.user || "admin";
-      }
-    }
-  }
-
-  if (!authorized) {
+  if (!auth.authorized) {
     return NextResponse.json(
       { ok: false, error: "Unauthorized. Valid CRON_SECRET or admin session required." },
       { status: 401 }

@@ -5,9 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Search, SlidersHorizontal, X } from "lucide-react";
 import type { WooProduct, WooCategory } from "@/types/product";
 import { ProductCard } from "@/components/product/product-card";
-import { formatPrice } from "@/utils/price";
-import { categoryEmoji, decodeHtmlCharCodes } from "@/utils/category-display";
-import { decodeEntities } from "@/utils/html";
+import { formatPrice } from "@/lib/storefront/price";
+import { categoryEmoji, decodeHtmlCharCodes } from "@/lib/storefront/category-display";
+import { decodeEntities } from "@/lib/storefront/html";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import type { AdminOrdersHookReturn } from "../_hooks/use-admin-orders";
-import { COURIER_PROVIDER_LIST } from "@/server/courier/core/tracking";
+import { COURIER_PROVIDER_LIST } from "@/lib/courier/tracking";
 
 interface OrdersHeaderProps {
   state?: AdminOrdersHookReturn;

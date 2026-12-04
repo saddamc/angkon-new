@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { User, type IUser } from "@/models/User";
 import { Order, type IOrder } from "@/models/Order";
 import { Shipment } from "@/models/Shipment";
@@ -10,7 +10,7 @@ import {
   ORDER_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
   SHIPMENT_STATUS_LABELS,
-} from "@/server/orders/workflow";
+} from "@/lib/orders/workflow";
 import {
   EMAIL_RESEND_COOLDOWN_MS,
   RESET_TOKEN_TTL_MS,
@@ -19,7 +19,7 @@ import {
   getEmailSiteUrl,
   hashToken,
 } from "@/server/auth";
-import { sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email/account-emails";
+import { sendPasswordResetEmail, sendVerificationEmail } from "@/server/email/account-emails";
 
 /** Shape returned to the browser — never includes hashes or tokens. */
 export function publicUser(user: IUser) {

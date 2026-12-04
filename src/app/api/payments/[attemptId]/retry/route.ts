@@ -1,12 +1,14 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { checkDualRateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
 import { RetryPaymentService } from "@/server/payments/services/retry-payment";
-import { PaymentError } from "@/server/payments/payment-errors";
-import { requireCustomerId, assertAttemptOwnership } from "@/server/payments/customer-auth";
+import { PaymentError } from "@/server/payments/domain/payment-errors";
+import { requireCustomerId, assertAttemptOwnership } from "@/server/payments/services/customer-auth";
 import { PaymentAttemptRepository } from "@/server/payments/repositories/payment-attempt.repository";
-import { verifyPaymentStatusToken } from "@/server/payments/status-token";
+import { verifyPaymentStatusToken } from "@/server/payments/tokens/status-token";
 import { isValidObjectId } from "@/server/payments/utils/object-id";
 import { getPaymentCallbackBaseUrl } from "@/server/payments/config/sslcommerz";
+import { reportError } from "@/server/observability/error-reporter";
+import { retryPaymentBodySchema, readPaymentBody } from "@/server/payments/schemas/payment-bodies.schema";
 
 export async function POST(
   req: NextRequest,
@@ -45,12 +47,13 @@ export async function POST(
 
     const appBaseUrl = getPaymentCallbackBaseUrl();
 
-    const body = await req.json().catch(() => ({}));
+    const parsed = readPaymentBody(retryPaymentBodySchema, await req.json().catch(() => ({})));
+    if (!parsed.ok) return parsed.response;
 
     const result = await RetryPaymentService.retry({
       attemptId,
       appBaseUrl,
-      idempotencyKey: body.idempotencyKey,
+      idempotencyKey: parsed.data.idempotencyKey || undefined,
     });
 
     return NextResponse.json({ ok: true, data: result });
@@ -62,6 +65,7 @@ export async function POST(
       );
     }
 
+    reportError(err, { area: "payments", action: "retry", extra: { attemptId } });
     const message = err instanceof Error ? err.message : "Retry initiation error";
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }

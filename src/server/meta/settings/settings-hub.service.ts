@@ -25,7 +25,7 @@ import { testMetaCapiConnection } from "@/server/meta/capi/meta-capi";
 import { MetaSyncSnapshot } from "@/models/MetaSyncSnapshot";
 import { Settings } from "@/models/Settings";
 import { Product } from "@/models/Product";
-import { maskSecret, encryptTokenString, decryptTokenString } from "@/lib/security/token-encryption";
+import { maskSecret, encryptTokenString, decryptTokenString } from "@/server/security/token-encryption";
 import { getServerConfig } from "@/server/env/config";
 
 export { buildCatalogVisibilityFilter };

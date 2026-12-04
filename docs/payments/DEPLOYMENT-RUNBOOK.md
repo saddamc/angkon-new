@@ -38,7 +38,7 @@ SSLCOMMERZ_MODE=live
 NEXT_PUBLIC_APP_URL=https://angkon.com.bd
 
 # Production Cron Secret
-CRON_SECRET=7f8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f
+CRON_SECRET=<openssl rand -hex 32; differs from JWT_SECRET>
 
 # Rate Limiter & Security Secrets
 JWT_SECRET=production_strong_jwt_secret_key_64_chars_min
@@ -48,7 +48,12 @@ JWT_SECRET=production_strong_jwt_secret_key_64_chars_min
 
 ## 3. Database Indexes Verification
 
-Run the migration script to verify that all compound and unique indexes exist on MongoDB Atlas:
+Production runs with `autoIndex: false`. The older script below covers only orders, payments, shipments, audit logs and rate limits, and misses indexes the code depends on (users' email, the IPN inbox, the email outbox, the Meta ledger, refunds, settings, TTL clean-ups). Use the model-wide migration, which builds its plan from `src/models`:
+```bash
+npx tsx scripts/migrations/2026-12-04-ensure-model-indexes.ts           # read-only report
+npx tsx scripts/migrations/2026-12-04-ensure-model-indexes.ts --apply   # create missing indexes
+```
+See `docs/operations/COOLIFY-DEPLOYMENT.md` §3b for duplicates and `differs` results. The older script still works:
 ```bash
 node scripts/migrations/2026-11-12-payments-shipments-indexes.mjs
 ```

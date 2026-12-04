@@ -55,9 +55,9 @@ flowchart TD
 |---|---|---|---|
 | **Frontend Framework** | React / Next.js (App Router, Turbopack) | React 19.2.6 / Next 16.3.8 | [`package.json`](file:///d:/Client%20Project/✅%20Agkon-New/package.json) |
 | **Styling & UI** | Tailwind CSS, Radix UI, Framer Motion, Lucide | Tailwind 3.4.17 | [`tailwind.config.ts`](file:///d:/Client%20Project/✅%20Agkon-New/tailwind.config.ts) |
-| **Database** | MongoDB Atlas via Mongoose ODM | Mongoose 9.11.1 | [`src/lib/mongodb.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/lib/mongodb.ts) |
-| **Image CDN / Storage** | Cloudinary & wsrv.nl Resizing Proxy | Cloudinary SDK 2.11.0 | [`src/lib/cloudinary.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/lib/cloudinary.ts), [`src/lib/image-loader.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/lib/image-loader.ts) |
-| **Email Gateway** | Resend API | Native HTTPS fetch | [`src/lib/email/resend.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/lib/email/resend.ts) |
+| **Database** | MongoDB Atlas via Mongoose ODM | Mongoose 9.11.1 | [`src/server/db/mongodb.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/server/db/mongodb.ts) |
+| **Image CDN / Storage** | Cloudinary & wsrv.nl Resizing Proxy | Cloudinary SDK 2.11.0 | [`src/server/integrations/cloudinary.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/server/integrations/cloudinary.ts), [`src/lib/image-loader.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/lib/image-loader.ts) |
+| **Email Gateway** | Resend API | Native HTTPS fetch | [`src/server/integrations/resend.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/server/integrations/resend.ts) |
 | **Admin Authentication** | Custom HMAC-SHA256 Cookie (`nb_admin_token`) | Native Web Crypto API | [`src/proxy.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/proxy.ts), [`src/app/api/admin/login/route.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/app/api/admin/login/route.ts) |
 | **Customer Auth** | Custom Scrypt + HMAC JWT (`angkon_user_token`) | Node.js `crypto` | [`src/server/auth.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/server/auth.ts) |
 | **Rate Limiter** | MongoDB-backed sliding window counter | Custom model | [`src/server/rate-limit.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/server/rate-limit.ts) |
@@ -91,7 +91,7 @@ The security evaluation maps directly against the OWASP Top 10 (2021/2026) and A
 During discovery, three major architectural bottlenecks were identified that directly impede scaling to 10,000 concurrent virtual users under the current deployment configuration:
 
 ### 4.1 Bottleneck 1: Database Connection Pool Starvation
-- **Source**: [`src/lib/mongodb.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/lib/mongodb.ts#L54)
+- **Source**: [`src/server/db/mongodb.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/server/db/mongodb.ts#L54)
 - **Code**: `maxPoolSize: 10` with a 5000ms global cooldown on connection failure (`FAILURE_COOLDOWN_MS = 5000`).
 - **Impact at Scale**:
   - A maximum of 10 concurrent database operations can execute in parallel per Node.js process.

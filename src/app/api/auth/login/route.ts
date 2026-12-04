@@ -1,7 +1,7 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { User } from "@/models/User";
-import { normalizeEmail, setSessionCookie, verifyPassword } from "@/server/auth/auth";
+import { normalizeEmail, sessionUserOf, setSessionCookie, verifyPassword } from "@/server/auth/auth";
 import { publicUser } from "@/server/auth/account";
 import {
   clientIp,
@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
     }
 
     const response = NextResponse.json({ ok: true, user: publicUser(user) }, { status: 200 });
-    setSessionCookie(response, { id: String(user._id), email: user.email, name: user.name, role: user.role });
+    setSessionCookie(response, sessionUserOf(user));
     return response;
   } catch (error) {
     console.error("User login error:", error);

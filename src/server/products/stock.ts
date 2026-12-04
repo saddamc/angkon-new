@@ -178,16 +178,39 @@ export async function releaseStockForOrder(
       .lean();
     const managed = new Set(products.map((product) => product.id as number));
 
-    await restoreReservedItems(
-      [...needed.entries()]
-        .filter(([productId]) => managed.has(productId))
-        .map(([productId, need]) => ({
-          productId,
-          quantity: need.quantity,
-          name: need.name,
-        }))
-    );
+    // Each product is claimed on the order before it is restored (audit M-4).
+    // If a later product fails, the release is retried and skips the products
+    // already restored, instead of incrementing them a second time.
+    for (const [productId, need] of needed) {
+      if (!managed.has(productId)) continue;
+      const claim = await Order.updateOne(
+        { _id: order._id, stockReleasedProductIds: { $ne: productId } },
+        { $addToSet: { stockReleasedProductIds: productId } }
+      );
+      if (!claim.modifiedCount) continue; // restored by an earlier, interrupted run
 
+      let updated: IProduct | null;
+      try {
+        updated = (await Product.findOneAndUpdate(
+          { id: productId, manage_stock: true, stock_quantity: { $ne: null } },
+          { $inc: { stock_quantity: need.quantity } },
+          { new: true }
+        )) as IProduct | null;
+      } catch (error) {
+        // The increment did not happen: give the product back to the retry.
+        await Order.updateOne({ _id: order._id }, { $pull: { stockReleasedProductIds: productId } });
+        throw error;
+      }
+      // The increment is stored; a failed status refresh must not undo the claim.
+      try {
+        if (updated) await syncStockStatus(productId, updated.stock_quantity);
+      } catch (error) {
+        console.warn(`[stock] stock_status refresh failed for product ${productId}:`, error);
+      }
+    }
+
+    // Done: clear the progress list so a reopened order can be released again.
+    await Order.updateOne({ _id: order._id }, { $set: { stockReleasedProductIds: [] } });
     return { released: true };
   } catch (error) {
     // Allow a later retry if the product updates failed.

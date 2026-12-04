@@ -9,10 +9,10 @@
  */
 import "dotenv/config";
 import { v2 as cloudinary } from "cloudinary";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Product } from "@/models/Product";
-import { bumpCatalogVersion } from "@/lib/catalog-version";
-import { extractPublicIdFromUrl } from "@/lib/cloudinary";
+import { bumpCatalogVersion } from "@/server/catalog/catalog-version";
+import { extractPublicIdFromUrl } from "@/server/integrations/cloudinary";
 
 interface CloudinaryResourceItem {
   public_id: string;

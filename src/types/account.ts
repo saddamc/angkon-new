@@ -1,4 +1,4 @@
-import type { CustomerCancellationDecision } from "@/server/orders/workflow";
+import type { CustomerCancellationDecision } from "@/lib/orders/workflow";
 
 export interface AccountAddress {
   fullName: string;

@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { Search, X, Loader2 } from "lucide-react";
-import { getProducts } from "@/services/products.service";
-import { formatPrice } from "@/utils/price";
-import { decodeEntities } from "@/utils/html";
+import { getProducts } from "@/lib/api/products.service";
+import { formatPrice } from "@/lib/storefront/price";
+import { decodeEntities } from "@/lib/storefront/html";
 
 interface SearchProduct {
   id: number;

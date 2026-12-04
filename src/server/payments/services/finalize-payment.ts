@@ -1,9 +1,11 @@
 import type { FinalizePaymentInput, FinalizePaymentResult } from "../types";
+import type { IPaymentAttempt } from "@/models/PaymentAttempt";
+import type { IOrder } from "@/models/Order";
 import { PaymentAttemptRepository } from "../repositories/payment-attempt.repository";
 import { PaymentEventRepository } from "../repositories/payment-event.repository";
 import { OrderPaymentRepository } from "../repositories/order-payment.repository";
-import { isSuccessfulStatus, normalizePaymentStatus } from "../payment-state-machine";
-import { sendVerifiedPurchaseCapi } from "../capi";
+import { isSuccessfulStatus, normalizePaymentStatus } from "../domain/payment-state-machine";
+import { sendVerifiedPurchaseCapi } from "./payment-capi";
 import { dispatchVerifiedPaidInvoiceEmails } from "@/server/email/email-outbox.service";
 
 export class FinalizePaymentService {
@@ -60,15 +62,20 @@ export class FinalizePaymentService {
       // Idempotency: if this attempt is already settled successfully, return
       // without writing another confirmation or re-committing inventory.
       if (isSuccessfulStatus(attempt.status) && !isHighRisk) {
-        const currentOrder = await OrderPaymentRepository.findByOrderNumber(attempt.orderNumber);
+        // ...unless an earlier run marked the attempt succeeded and then failed to
+        // settle the order (audit H-3): settle it now.
+        const healed = await FinalizePaymentService.settleIfUnpaid(attempt, input.source, input.correlationId);
         return {
-          ok: true,
-          alreadySettled: true,
+          ok: !healed.requiresManualReview,
+          alreadySettled: !healed.repaired,
           attemptStatus: attempt.status,
-          orderStatus: currentOrder?.orderStatus || "confirmed",
-          orderPaymentStatus: currentOrder?.paymentStatus || "paid",
+          orderStatus: healed.order?.orderStatus || "confirmed",
+          orderPaymentStatus: healed.order?.paymentStatus || "paid",
           orderNumber: attempt.orderNumber,
-          requiresManualReview: false,
+          requiresManualReview: healed.requiresManualReview,
+          ...(healed.requiresManualReview
+            ? { error: "Payment received for a closed order; manual review required." }
+            : {}),
         };
       }
 
@@ -202,68 +209,15 @@ export class FinalizePaymentService {
         correlationId: input.correlationId,
       });
 
-      if (!isHighRisk && orderSettlement.settled) {
-        await sendVerifiedPurchaseCapi(attempt.orderId);
-
-        // Dispatch Official Paid Invoice Email via persistent EmailDelivery outbox.
-        // Never mark invoiceSentAt prior to Resend confirmation, and never allow
-        // PDF or email failure to roll back a canonically verified payment.
-        try {
-          const targetOrder = orderSettlement.order;
-          if (targetOrder) {
-            await dispatchVerifiedPaidInvoiceEmails({
-              orderId: String(targetOrder._id),
-              userId: targetOrder.userId ? String(targetOrder.userId) : null,
-              orderNumber: targetOrder.orderNumber,
-              paymentMethod: targetOrder.paymentMethod,
-              paymentStatus: targetOrder.paymentStatus || "paid",
-              orderStatus: targetOrder.orderStatus || "confirmed",
-              paidAmount: targetOrder.paidAmount ?? targetOrder.total,
-              expectedCodAmount: 0,
-              subtotal: targetOrder.subtotal,
-              shippingFee: targetOrder.shippingFee,
-              discount: targetOrder.discount ?? 0,
-              promoCode: targetOrder.promoCode || "",
-              total: targetOrder.total,
-              notes: targetOrder.notes,
-              createdAt: targetOrder.createdAt ? new Date(targetOrder.createdAt).toISOString() : null,
-              paidAt: (targetOrder.paidAt || attempt.paidAt || new Date()).toISOString(),
-              customer: {
-                fullName: targetOrder.customer.fullName,
-                email: targetOrder.customer.email,
-                phone: targetOrder.customer.phone,
-                address: targetOrder.customer.address,
-                city: targetOrder.customer.city,
-                district: targetOrder.customer.district,
-                postalCode: targetOrder.customer.postalCode,
-              },
-              items: targetOrder.items.map((it) => ({
-                productId: it.productId,
-                slug: it.slug,
-                name: it.name,
-                price: it.price,
-                quantity: it.quantity,
-                size: it.size,
-                color: it.color,
-                image: it.image,
-              })),
-              payment: {
-                attemptId: String(attempt._id),
-                tranId: attempt.tranId,
-                valId: normalized.valId || null,
-                bankTranId: normalized.bankTranId || null,
-                cardType: normalized.cardType || null,
-                cardBrand: normalized.cardBrand || null,
-                cardIssuer: normalized.cardIssuer || null,
-                amount: normalized.amount || attempt.expectedAmount || targetOrder.total,
-                currency: attempt.currency || "BDT",
-                paidAt: (attempt.paidAt || new Date()).toISOString(),
-              },
-            });
-          }
-        } catch (err) {
-          console.warn("Paid invoice outbox dispatch warning:", err);
-        }
+      if (!isHighRisk && orderSettlement.settled && orderSettlement.order) {
+        await FinalizePaymentService.afterSettlement(attempt, orderSettlement.order, {
+          valId: normalized.valId || null,
+          bankTranId: normalized.bankTranId || null,
+          cardType: normalized.cardType || null,
+          cardBrand: normalized.cardBrand || null,
+          cardIssuer: normalized.cardIssuer || null,
+          amount: normalized.amount || attempt.expectedAmount || orderSettlement.order.total,
+        });
       }
 
       return {
@@ -408,5 +362,150 @@ export class FinalizePaymentService {
       requiresManualReview: decision === "review_required",
       error: details || reason,
     };
+  }
+
+  /**
+   * Effects of a newly settled, non-high-risk payment: the Meta Purchase event
+   * and the paid invoice email (outbox). Run once, when the order is settled.
+   */
+  public static async afterSettlement(
+    attempt: IPaymentAttempt,
+    order: IOrder,
+    payment: {
+      valId: string | null;
+      bankTranId: string | null;
+      cardType: string | null;
+      cardBrand: string | null;
+      cardIssuer: string | null;
+      amount: number;
+    }
+  ): Promise<void> {
+    await sendVerifiedPurchaseCapi(attempt.orderId);
+
+    // Dispatch Official Paid Invoice Email via persistent EmailDelivery outbox.
+    // Never mark invoiceSentAt prior to Resend confirmation, and never allow
+    // PDF or email failure to roll back a canonically verified payment.
+    try {
+      await dispatchVerifiedPaidInvoiceEmails({
+        orderId: String(order._id),
+        userId: order.userId ? String(order.userId) : null,
+        orderNumber: order.orderNumber,
+        paymentMethod: order.paymentMethod,
+        paymentStatus: order.paymentStatus || "paid",
+        orderStatus: order.orderStatus || "confirmed",
+        paidAmount: order.paidAmount ?? order.total,
+        expectedCodAmount: 0,
+        subtotal: order.subtotal,
+        shippingFee: order.shippingFee,
+        discount: order.discount ?? 0,
+        promoCode: order.promoCode || "",
+        total: order.total,
+        notes: order.notes,
+        createdAt: order.createdAt ? new Date(order.createdAt).toISOString() : null,
+        paidAt: (order.paidAt || attempt.paidAt || new Date()).toISOString(),
+        customer: {
+          fullName: order.customer.fullName,
+          email: order.customer.email,
+          phone: order.customer.phone,
+          address: order.customer.address,
+          city: order.customer.city,
+          district: order.customer.district,
+          postalCode: order.customer.postalCode,
+        },
+        items: order.items.map((it) => ({
+          productId: it.productId,
+          slug: it.slug,
+          name: it.name,
+          price: it.price,
+          quantity: it.quantity,
+          size: it.size,
+          color: it.color,
+          image: it.image,
+        })),
+        payment: {
+          attemptId: String(attempt._id),
+          tranId: attempt.tranId,
+          valId: payment.valId,
+          bankTranId: payment.bankTranId,
+          cardType: payment.cardType,
+          cardBrand: payment.cardBrand,
+          cardIssuer: payment.cardIssuer,
+          amount: payment.amount,
+          currency: attempt.currency || "BDT",
+          paidAt: (attempt.paidAt || new Date()).toISOString(),
+        },
+      });
+    } catch (err) {
+      console.warn("Paid invoice outbox dispatch warning:", err);
+    }
+  }
+
+  /**
+   * Settles the order behind an attempt that already succeeded, when an earlier
+   * run marked the attempt succeeded but failed before the order write (audit
+   * H-3). Idempotent: settleOrderPayment only claims an unpaid, open order.
+   * A paid order is left alone; a closed one is flagged for manual review.
+   */
+  public static async settleIfUnpaid(
+    attempt: IPaymentAttempt,
+    source: string,
+    correlationId?: string
+  ): Promise<{ repaired: boolean; requiresManualReview: boolean; order: IOrder | null }> {
+    const current = await OrderPaymentRepository.findByOrderNumber(attempt.orderNumber);
+    if (!current || current.paymentStatus === "paid") {
+      return { repaired: false, requiresManualReview: false, order: current };
+    }
+
+    const settlement = await OrderPaymentRepository.settleOrderPayment({
+      orderId: attempt.orderId,
+      orderNumber: attempt.orderNumber,
+      amount: attempt.gatewayAmount || attempt.expectedAmount || attempt.amount || 0,
+      paymentId: attempt._id,
+      valId: attempt.validationId,
+      isHighRisk: false,
+      actor: source,
+    });
+
+    if (settlement.orderClosed) {
+      await PaymentAttemptRepository.flagManualReview(
+        attempt._id,
+        `Verified payment received but order is ${settlement.order?.orderStatus || "closed"}; refund or reopen needed.`
+      );
+      await PaymentEventRepository.recordEvent({
+        attemptId: attempt._id,
+        orderId: attempt.orderId,
+        orderNumber: attempt.orderNumber,
+        tranId: attempt.tranId,
+        eventType: "payment_review_required",
+        source,
+        metadata: { reason: "paid_on_closed_order", orderStatus: settlement.order?.orderStatus, repair: true },
+        correlationId,
+      });
+      return { repaired: false, requiresManualReview: true, order: settlement.order };
+    }
+
+    if (settlement.settled && settlement.order) {
+      await PaymentEventRepository.recordEvent({
+        attemptId: attempt._id,
+        orderId: attempt.orderId,
+        orderNumber: attempt.orderNumber,
+        tranId: attempt.tranId,
+        eventType: "payment_confirmed",
+        source,
+        metadata: { valId: attempt.validationId, amount: attempt.gatewayAmount, repair: true },
+        correlationId,
+      });
+      await FinalizePaymentService.afterSettlement(attempt, settlement.order, {
+        valId: attempt.validationId || null,
+        bankTranId: attempt.bankTransactionId || null,
+        cardType: attempt.cardType || null,
+        cardBrand: attempt.cardBrand || null,
+        cardIssuer: attempt.cardIssuer || null,
+        amount: attempt.gatewayAmount || attempt.expectedAmount || settlement.order.total,
+      });
+      return { repaired: true, requiresManualReview: false, order: settlement.order };
+    }
+
+    return { repaired: false, requiresManualReview: false, order: settlement.order };
   }
 }

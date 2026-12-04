@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PaymentStateMachine } from "../../src/server/payments/payment-state-machine";
+import { PaymentStateMachine } from "../../src/server/payments/domain/payment-state-machine";
 
 test("payment refund: succeeded payment allows transition to refunded or partially_refunded", () => {
   // Succeeded payment retains original financial success and only transitions to refunded/partially_refunded

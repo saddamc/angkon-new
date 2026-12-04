@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import type { WooProduct } from "@/types/product";
-import { getDisplayPrice } from "@/utils/price";
+import { getDisplayPrice } from "@/lib/storefront/price";
 import { useCartStore } from "@/store/cart-store";
 import { QuickViewModal } from "@/components/product/quick-view-modal";
-import { decodeEntities } from "@/utils/html";
+import { decodeEntities } from "@/lib/storefront/html";
 import { trackAddToCart, generateEventId } from "@/lib/fpixel";
-import { resolveColorStyle, getColorDisplayName } from "@/utils/color-swatches";
+import { resolveColorStyle, getColorDisplayName } from "@/lib/storefront/color-swatches";
 
 interface ProductCardProps {
   product: WooProduct;

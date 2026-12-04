@@ -2,10 +2,10 @@
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
 import { PaymentAttemptRepository } from "@/server/payments/repositories/payment-attempt.repository";
 import { PaymentEventRepository } from "@/server/payments/repositories/payment-event.repository";
-import { PaymentError } from "@/server/payments/payment-errors";
+import { PaymentError } from "@/server/payments/domain/payment-errors";
 import { securityLog } from "@/server/security/security-log";
 import { PaymentAttempt } from "@/models/PaymentAttempt";
-import { normalizePaymentStatus } from "@/server/payments/payment-state-machine";
+import { normalizePaymentStatus } from "@/server/payments/domain/payment-state-machine";
 import { isValidObjectId } from "@/server/payments/utils/object-id";
 
 /**

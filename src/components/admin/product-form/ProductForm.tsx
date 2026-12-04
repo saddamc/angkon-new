@@ -22,9 +22,9 @@ import {
   Plus,
 } from "lucide-react";
 import type { WooCategory } from "@/types/product";
-import { toWpDescription } from "@/utils/html";
+import { toWpDescription } from "@/lib/storefront/html";
 import { DescriptionEditor } from "@/components/admin/description-editor";
-import { slugifyProductName } from "@/utils/product-url";
+import { slugifyProductName } from "@/lib/storefront/product-url";
 import {
   serializeSizeChart,
   sizeChartHasValues,
@@ -32,7 +32,7 @@ import {
   normalizeToMultiSectionChart,
   GARMENT_PRESETS,
   type MultiSectionSizeChart,
-} from "@/utils/size-chart";
+} from "@/lib/storefront/size-chart";
 import { SizeMeasurementBuilder } from "@/components/admin/size-measurement-builder";
 
 import {

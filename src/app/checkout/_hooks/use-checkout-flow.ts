@@ -79,12 +79,6 @@ export function useCheckoutFlow() {
   const [checkoutStep, setCheckoutStep] = useState<1 | 2>(1);
   const [policyAccepted, setPolicyAccepted] = useState(true);
 
-  // Post-order guest account creation state
-  const [postOrderPassword, setPostOrderPassword] = useState("");
-  const [showPostPassword, setShowPostPassword] = useState(false);
-  const [savingPostAccount, setSavingPostAccount] = useState(false);
-  const [postAccountSuccess, setPostAccountSuccess] = useState(false);
-  const [postAccountError, setPostAccountError] = useState<string | null>(null);
 
   // Cart store
   const items = useCartStore((state) => state.items);
@@ -637,34 +631,6 @@ export function useCheckoutFlow() {
     }
   };
 
-  // Post-order guest account password save
-  const handleSavePostAccountPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!postOrderPassword || postOrderPassword.length < 6) {
-      setPostAccountError("Password must be at least 6 characters.");
-      return;
-    }
-    setSavingPostAccount(true);
-    setPostAccountError(null);
-    try {
-      const res = await fetch("/api/auth/set-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: postOrderPassword }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setPostAccountError(data.error || "Could not save password. Please try again.");
-        return;
-      }
-      setPostAccountSuccess(true);
-    } catch {
-      setPostAccountError("Network error. Please try again.");
-    } finally {
-      setSavingPostAccount(false);
-    }
-  };
-
   const isLoggedIn = Boolean(checkoutConfig?.user);
   const loggedInEmail = checkoutConfig?.user?.email || "";
   const isEmailVerified = Boolean(checkoutConfig?.user?.emailVerified);
@@ -699,14 +665,6 @@ export function useCheckoutFlow() {
     setAuthModalView,
     handleAuthSuccess,
     handleSignOut,
-    postOrderPassword,
-    setPostOrderPassword,
-    showPostPassword,
-    setShowPostPassword,
-    savingPostAccount,
-    postAccountSuccess,
-    postAccountError,
-    handleSavePostAccountPassword,
     items,
     subtotal,
     clearCart,

@@ -1,4 +1,4 @@
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { PaymentWebhookInbox } from "@/models/PaymentWebhookInbox";
 import { ProcessIpnService } from "../services/process-ipn";
 

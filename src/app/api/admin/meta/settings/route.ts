@@ -1,13 +1,13 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { requireSuperAdminSession } from "@/server/auth/admin-auth";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import {
   getAggregatedMetaSettings,
   handleMetaSectionUpdate,
   buildCatalogVisibilityFilter,
   isMaskedPlaceholder,
 } from "@/server/meta/settings/settings-hub.service";
-import { maskSecret } from "@/lib/security/token-encryption";
+import { maskSecret } from "@/server/security/token-encryption";
 import { CANONICAL_ROOT_DOMAIN } from "@/server/meta/domain/meta-domain";
 
 export const dynamic = "force-dynamic";

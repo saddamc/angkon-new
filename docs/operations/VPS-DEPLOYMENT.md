@@ -156,63 +156,78 @@ sudo systemctl restart angkon
 File location: `/var/www/angkon/shared/.env`  
 Permissions: `chmod 600 /var/www/angkon/shared/.env` (owned by `angkon:angkon`)
 
+Build this file from the committed template, `.env.example`. It lists every variable the app reads,
+in order, and each line has a `Production:` note. On a development PC a ready-made `deploy/.env.production`
+(same keys, production values filled in, secrets left empty, git-ignored) can be completed and copied up.
+It lives in `deploy/` so Next.js does not load it during local builds:
+
+```bash
+scp deploy/.env.production angkon@<server>:/var/www/angkon/shared/.env
+sudo chmod 600 /var/www/angkon/shared/.env
+```
+
+Values that must be set for this VPS layout:
+
 ```env
-# ==============================================================================
-# ANGKON PRODUCTION ENVIRONMENT CONFIGURATION
-# ==============================================================================
-
-# Core Application & Isolation
-NODE_ENV=production
-APP_ENVIRONMENT=production
+# Application. PORT must match the Nginx proxy_pass and systemd unit below (3001).
 PORT=3001
-HOSTNAME=127.0.0.1
-NEXT_PUBLIC_SITE_URL=https://angkon.net
-NEXT_PUBLIC_APP_URL=https://angkon.net
+PRIMARY_TENANT_ID=angkon-main
+NEXT_PUBLIC_SITE_URL=https://www.angkon.net
+NEXT_PUBLIC_BASE_URL=https://www.angkon.net
+NEXT_PUBLIC_APP_URL=https://www.angkon.net
+SITE_URL=https://www.angkon.net
 
-# Database: MongoDB Atlas Production Cluster
-# STRICT RULE: Must connect to production database 'angkon', never 'angkon_dev'
-DATABASE_URL=mongodb+srv://<prod_db_user>:<prod_db_password>@cluster0.sdaudkh.mongodb.net/angkon?retryWrites=true&w=majority&appName=Cluster0
-MONGODB_MAX_POOL_SIZE=30
-MONGODB_MIN_POOL_SIZE=5
-MONGODB_MAX_IDLE_TIME_MS=30000
+# Database: the production database 'angkon', never 'angkon_dev'
+DATABASE_URL=mongodb+srv://<prod_db_user>:<prod_db_password>@<cluster>/angkon?retryWrites=true&w=majority
+MONGODB_DNS_SERVERS=8.8.8.8,1.1.1.1
+MONGODB_MAX_POOL_SIZE=10
 
-# High-Entropy Security Secrets (minimum 64 characters random)
-JWT_SECRET=<GENERATE_SECURE_512_BIT_SECRET_OPENSSL_HEX_64>
-CRON_SECRET=<GENERATE_SECURE_RANDOM_CRON_TOKEN_64>
-INTERNAL_TOKEN_KEY=<GENERATE_32_BYTE_HEX_KEY>
+# Secrets (openssl rand -hex 32). Keep the CURRENT JWT_SECRET when redeploying.
+JWT_SECRET=<64 hex chars>
+CRON_SECRET=<64 hex chars>
+META_TOKEN_ENCRYPTION_KEY=<see note below>
+RATE_LIMIT_HMAC_SECRET=<64 hex chars>
 
-# SSLCOMMERZ Hosted Payment Gateway (LIVE Production Credentials)
-# STRICT RULE: Never use SSLCOMMERZ_MODE=sandbox in production
+# Reverse proxy
+TRUST_PROXY_HEADERS=true
+TRUST_CLOUDFLARE_IP_HEADER=true          # only if traffic really passes through Cloudflare
+CSRF_TRUSTED_ORIGINS=https://www.angkon.net,https://angkon.net
+
+# SSLCOMMERZ (production refuses sandbox)
 SSLCOMMERZ_MODE=live
 SSLCOMMERZ_IS_LIVE=true
-SSLCOMMERZ_LIVE_STORE_ID=<LIVE_STORE_ID_FROM_SSLCOMMERZ>
-SSLCOMMERZ_LIVE_STORE_PASSWORD=<LIVE_STORE_PASSWORD_FROM_SSLCOMMERZ>
-SSLCOMMERZ_BASE_URL=https://securepay.sslcommerz.com
+SSLCOMMERZ_LIVE_STORE_ID=<live store id>
+SSLCOMMERZ_LIVE_STORE_PASSWORD=<live store password>
+PAYMENT_CALLBACK_BASE_URL=https://www.angkon.net
+PAYMENT_IPN_BASE_URL=https://www.angkon.net
 
-# Steadfast Courier (LIVE Logistics Credentials)
-# STRICT RULE: Never use COURIER_MODE=mock in production
+# Steadfast
 COURIER_MODE=live
 STEADFAST_LIVE_BOOKING_ENABLED=true
-STEADFAST_API_KEY=<LIVE_API_KEY_FROM_STEADFAST>
-STEADFAST_SECRET_KEY=<LIVE_SECRET_KEY_FROM_STEADFAST>
-STEADFAST_WEBHOOK_SECRET=<CONFIGURED_WEBHOOK_SECRET>
-STEADFAST_BASE_URL=https://portal.packzy.com/api/v1
 FORCE_LIVE_COURIER_TEST=false
+STEADFAST_API_KEY=<live api key>
+STEADFAST_SECRET_KEY=<live secret key>
+STEADFAST_WEBHOOK_TOKEN=<webhook secret set in the Steadfast portal>
 
-# Media Storage (Production Cloudinary Bucket)
-CLOUDINARY_CLOUD_NAME=<PRODUCTION_CLOUD_NAME>
-CLOUDINARY_API_KEY=<PRODUCTION_API_KEY>
-CLOUDINARY_API_SECRET=<PRODUCTION_API_SECRET>
-
-# Transactional Email (Resend Live Domain)
-RESEND_API_KEY=<PRODUCTION_RESEND_API_KEY>
+# Cloudinary, Resend, Meta: fill the keys listed in .env.example sections 6-8.
 ENABLE_REAL_EMAIL=true
-EMAIL_FROM=ANGKON <orders@angkon.net>
+META_CATALOG_BASE_URL=https://www.angkon.net
+```
 
-# Meta Suite (CAPI & Pixel)
-META_ACCESS_TOKEN=<PRODUCTION_SYSTEM_USER_TOKEN>
-META_PIXEL_ID=<PRODUCTION_DATASET_ID>
-META_CAPI_TEST_CODE=
+Do not add `NODE_ENV` (the systemd unit and `next start` set production) or removed variables
+such as `ALLOW_PRODUCTION_DB_ACCESS`, `APP_ENVIRONMENT`, `ADMIN_USERNAME` / `ADMIN_PASSWORD`
+or `NEXTAUTH_URL`.
+
+> [!IMPORTANT]
+> **`META_TOKEN_ENCRYPTION_KEY`.** Meta tokens saved in MongoDB are encrypted with this key, or with
+> `JWT_SECRET` when it was never set. If production already has saved Meta tokens and this key was
+> never set, set it to the current `JWT_SECRET` value. A different value makes Meta disconnect until
+> the tokens are entered again.
+
+Check the file before starting the service:
+
+```bash
+ENV_FILE=/var/www/angkon/shared/.env NODE_ENV=production node scripts/verify-vps-readiness.mjs
 ```
 
 ---
@@ -442,7 +457,7 @@ Before opening production traffic:
    # Run index migration in dry-run mode
    npm run verify:atlas-credentials
    ```
-4. **`autoIndex` Verification**: Production strictly disables `autoIndex` at runtime (`src/lib/mongodb.ts`) to avoid locking collections during customer checkouts.
+4. **`autoIndex` Verification**: Production strictly disables `autoIndex` at runtime (`src/server/db/mongodb.ts`) to avoid locking collections during customer checkouts.
 5. **Pre-Flight Backup Snapshot**: In MongoDB Atlas, click **`Take Snapshot Now`** under Backup.
 
 ---
@@ -517,13 +532,15 @@ top -p $(pgrep -f "node.*start")
 If an anomaly occurs during or immediately after deployment:
 
 ### Instant Fallback to Safety (Zero Code Changes)
-If live payment or courier issues occur, immediately switch modes safely in `/var/www/angkon/shared/.env`:
+If live courier bookings misbehave, stop new Steadfast bookings in `/var/www/angkon/shared/.env`:
 ```bash
-# Temporarily revert to COD-only while investigating
-sudo sed -i 's/SSLCOMMERZ_IS_LIVE=true/SSLCOMMERZ_IS_LIVE=false/' /var/www/angkon/shared/.env
 sudo sed -i 's/STEADFAST_LIVE_BOOKING_ENABLED=true/STEADFAST_LIVE_BOOKING_ENABLED=false/' /var/www/angkon/shared/.env
 sudo systemctl restart angkon
 ```
+
+There is no environment switch that turns off online payments in production: `SSLCOMMERZ_MODE`
+takes priority over `SSLCOMMERZ_IS_LIVE`, and production refuses sandbox mode. For a payment
+incident, roll back the release (below) or take the checkout offline at the proxy.
 
 ### Full Release Rollback
 If the new software release exhibits critical regressions:

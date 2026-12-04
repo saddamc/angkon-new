@@ -5,10 +5,42 @@ import { PAYMENT_CONSTANTS } from "../constants";
 import { validateSslcommerzTransaction } from "../providers/sslcommerz/validate-transaction";
 import { normalizeSslcommerzResponse } from "../providers/sslcommerz/normalize-response";
 import { getAppEnvironment } from "@/server/env/app-environment";
+import type { IPaymentAttempt } from "@/models/PaymentAttempt";
+import { PaymentAttemptRepository } from "../repositories/payment-attempt.repository";
 
 export class VerifyPaymentService {
+  /**
+   * Verifies a validated gateway result for one attempt (audit M-1): the
+   * gateway's tran_id must be this attempt's, and the val_id must not be
+   * stored on any other attempt. Used by the callback, IPN and reconciler.
+   */
+  public static async verifyForAttempt(args: {
+    attempt: Pick<IPaymentAttempt, "_id" | "orderNumber" | "tranId" | "expectedAmount" | "amount" | "currency" | "environment">;
+    valId?: string | null;
+    isProduction?: boolean;
+    normalized: NormalizedGatewayResult;
+  }): Promise<VerificationResult> {
+    const { attempt, normalized } = args;
+    const valId = String(args.valId || normalized.valId || "").trim();
+    const other = valId ? await PaymentAttemptRepository.findOtherByValId(valId, String(attempt._id)) : null;
+    return VerifyPaymentService.verifyResult({
+      expectedOrderNumber: attempt.orderNumber,
+      expectedTranId: attempt.tranId,
+      expectedAmount: attempt.expectedAmount ?? attempt.amount ?? 0,
+      expectedCurrency: attempt.currency,
+      attemptEnvironment: attempt.environment,
+      isProduction: args.isProduction,
+      valIdUsedByOtherAttempt: Boolean(other),
+      normalized,
+    });
+  }
+
   public static verifyResult(args: {
     expectedOrderNumber: string;
+    /** When given, the gateway's tran_id must equal it exactly. */
+    expectedTranId?: string;
+    /** True when another attempt already stored this val_id. */
+    valIdUsedByOtherAttempt?: boolean;
     expectedAmount: number;
     expectedCurrency?: string;
     attemptEnvironment?: "sandbox" | "live";
@@ -94,6 +126,28 @@ export class VerifyPaymentService {
         decision: "review_required",
         reason: "tran_id_mismatch",
         details: `Gateway tran_id "${normalized.tranId}" does not match order "${args.expectedOrderNumber}"`,
+        normalized,
+      };
+    }
+
+    if (args.expectedTranId && normalized.tranId !== args.expectedTranId.trim()) {
+      return {
+        isValid: false,
+        isTerminal: false,
+        decision: "review_required",
+        reason: "tran_id_mismatch",
+        details: `Gateway tran_id "${normalized.tranId}" belongs to another attempt than "${args.expectedTranId}"`,
+        normalized,
+      };
+    }
+
+    if (args.valIdUsedByOtherAttempt) {
+      return {
+        isValid: false,
+        isTerminal: false,
+        decision: "review_required",
+        reason: "val_id_reused",
+        details: "This val_id already confirmed another payment attempt.",
         normalized,
       };
     }

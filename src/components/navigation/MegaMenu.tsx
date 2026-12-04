@@ -4,9 +4,9 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronDown, ChevronRight, Menu as MenuIcon, Home, Sparkles, Tag, ShoppingBag, FolderOpen } from "lucide-react";
-import type { CategoryNode } from "@/types/woocommerce";
+import type { CategoryNode } from "@/types/catalog";
 import { FASHION_CATEGORIES } from "@/data/categories";
-import { categoryDisplayName } from "@/utils/category-display";
+import { categoryDisplayName } from "@/lib/storefront/category-display";
 
 interface MegaMenuProps {
   categoryTree: CategoryNode[];

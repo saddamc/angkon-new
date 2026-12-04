@@ -19,7 +19,7 @@ A rigorous, progressive load and stress test was conducted against the ANGKON e-
 2. **Empirical System Breaking Point**: Occurs between **100 and 250 Concurrent VUs**, where connection queues exhaust socket backlogs and trigger cascading timeouts.
 3. **Primary Scaling Constraints Identified**:
    - Single-threaded Node.js event loop in dev/single-worker mode.
-   - Database connection pool ceiling (`maxPoolSize: 10`) in [`src/lib/mongodb.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/lib/mongodb.ts#L54).
+   - Database connection pool ceiling (`maxPoolSize: 10`) in [`src/server/db/mongodb.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/server/db/mongodb.ts#L54).
    - Global 5000ms database error cooldown (`FAILURE_COOLDOWN_MS = 5000`) causing total request rejection during latency spikes.
    - Synchronous MongoDB write contention in [`src/server/rate-limit.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/server/rate-limit.ts#L22-L27).
 
@@ -59,7 +59,7 @@ xychart-beta
 ## 3. In-Depth Root Cause Analysis of System Limits
 
 ### 3.1 Database Connection Pool Bottleneck
-- **Location**: [`src/lib/mongodb.ts#L54`](file:///d:/Client%20Project/✅%20Agkon-New/src/lib/mongodb.ts#L54)
+- **Location**: [`src/server/db/mongodb.ts#L54`](file:///d:/Client%20Project/✅%20Agkon-New/src/server/db/mongodb.ts#L54)
 - **Observed Behavior**:
   ```typescript
   const opts: mongoose.ConnectOptions = {
@@ -124,7 +124,7 @@ flowchart TD
    - Replace MongoDB-backed sliding window counters in `src/server/rate-limit.ts` with Upstash Redis atomic `INCR` + `EXPIRE`.
    - Eliminates database write locks during high-traffic flash sales.
 3. **Database Pool Sizing & Atlas Proxy**:
-   - In production, set `maxPoolSize: 100` in `src/lib/mongodb.ts`.
+   - In production, set `maxPoolSize: 100` in `src/server/db/mongodb.ts`.
    - Remove the `FAILURE_COOLDOWN_MS = 5000` hard tripwire, replacing it with exponential backoff retries.
 4. **Asynchronous Background Email Processing**:
    - Decouple Resend email calls from the `/api/orders` HTTP response.

@@ -15,9 +15,9 @@ const read = (file) => fs.readFileSync(file, "utf8");
 
 const adapter = read((fs.existsSync("src/server/courier/providers/steadfast/adapter.ts") ? "src/server/courier/providers/steadfast/adapter.ts" : "src/server/courier/steadfast.ts"));
 const shipmentModel = read("src/models/Shipment.ts");
-const createRoute = read("src/app/api/admin/orders/[id]/shipment/route.ts");
+const createRoute = read("src/app/api/admin/orders/[id]/shipment/route.ts") + "\n" + read("src/server/orders/services/order-shipment.service.ts");
 const courierService = read((fs.existsSync("src/server/courier/core/courier-service.ts") ? "src/server/courier/core/courier-service.ts" : "src/server/courier/courier-service.ts"));
-const workflow = read("src/server/orders/workflow.ts");
+const workflow = read("src/lib/orders/workflow.ts");
 const refreshRoute = read("src/app/api/admin/shipments/[id]/refresh/route.ts");
 const webhook = read("src/app/api/webhooks/steadfast/route.ts");
 const sync = read((fs.existsSync("src/server/courier/core/sync.ts") ? "src/server/courier/core/sync.ts" : "src/server/courier/sync.ts"));

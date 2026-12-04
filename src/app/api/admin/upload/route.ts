@@ -8,7 +8,7 @@ import {
   buildCloudinaryFolderPath,
   buildCategoryFolderPath,
   extractPublicIdFromUrl,
-} from "@/lib/cloudinary";
+} from "@/server/integrations/cloudinary";
 import { getServerConfig } from "@/server/env/config";
 
 /**
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
     // Automatically resolve full category/subcategory hierarchy from database if only one level was passed
     if (uploadType !== "category" && (!finalCat || !finalSub)) {
       try {
-        const { connectToDatabase } = await import("@/lib/mongodb");
+        const { connectToDatabase } = await import("@/server/db/mongodb");
         await connectToDatabase();
         const Category = (await import("@/models/Category")).default;
 
@@ -258,7 +258,7 @@ export async function DELETE(request: NextRequest) {
     let ProductModel: typeof import("@/models/Product").Product | null = null;
     let CategoryModel: typeof import("@/models/Category").Category | null = null;
     try {
-      const { connectToDatabase } = await import("@/lib/mongodb");
+      const { connectToDatabase } = await import("@/server/db/mongodb");
       await connectToDatabase();
       ProductModel = (await import("@/models/Product")).default;
       CategoryModel = (await import("@/models/Category")).default;

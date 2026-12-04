@@ -22,7 +22,7 @@ import type {
   PackagingPresetUI,
   CreateOrderPayload,
 } from "../_types/orders.types";
-import { getCourierLabel } from "@/server/courier/core/tracking";
+import { getCourierLabel } from "@/lib/courier/tracking";
 
 const REFRESH_INTERVAL = 30_000;
 const DEFAULT_PER_PAGE = 25;
@@ -720,7 +720,7 @@ export function useAdminOrders() {
       try {
         const res = await authFetch(`/api/payments/${attemptId}/refund`, {
           method: "POST",
-          body: JSON.stringify({ amount, reason }),
+          body: JSON.stringify({ amount, reason, idempotencyKey: crypto.randomUUID() }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || data.ok === false) {

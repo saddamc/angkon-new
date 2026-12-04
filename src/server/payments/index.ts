@@ -1,8 +1,8 @@
 export * from "./types";
 export * from "./constants";
-export * from "./payment-errors";
-export * from "./payment-state-machine";
-export * from "./payment-idempotency";
+export * from "./domain/payment-errors";
+export * from "./domain/payment-state-machine";
+export * from "./domain/payment-idempotency";
 
 // Repositories
 export { PaymentAttemptRepository } from "./repositories/payment-attempt.repository";

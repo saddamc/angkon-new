@@ -1,7 +1,7 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { getSessionUserId } from "@/server/auth/auth";
+import { resolveSessionUserId } from "@/server/auth/auth";
 import { User, type IUser } from "@/models/User";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { mapErrorToResponse } from "./api-errors";
 import {
   buildErrorRequestContext,
@@ -38,7 +38,7 @@ export function withCustomerRoute(
         await connectToDatabase();
       }
 
-      const userId = getSessionUserId(request);
+      const userId = await resolveSessionUserId(request);
       let user: IUser | null = null;
 
       if (userId) {

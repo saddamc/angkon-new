@@ -9,7 +9,7 @@ import { ProcessRefundService } from "@/server/payments/services/process-refund"
 import {
   CUSTOMER_CANCELLABLE_ORDER_STATUSES,
   evaluateCustomerCancellationEligibility,
-} from "@/server/orders/workflow";
+} from "@/lib/orders/workflow";
 
 const ADMIN_CANCELABLE_ORDER_STATUSES = [
   "pending",

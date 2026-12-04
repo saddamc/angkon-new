@@ -1,5 +1,5 @@
 ﻿import { drainMetaCapiQueue } from "@/server/meta/capi/meta-capi";
-import { isTransientDatabaseError } from "@/lib/mongodb-dns";
+import { isTransientDatabaseError } from "@/server/db/mongodb-dns";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
 import { recordBackgroundError } from "@/server/observability/error-buffer";
 import { getServerConfig } from "@/server/env/config";

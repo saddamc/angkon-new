@@ -1,5 +1,5 @@
 import { Types } from "mongoose";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import {
   PaymentRefund,
   type IPaymentRefund,
@@ -87,6 +87,26 @@ export class PaymentRefundRepository {
    * Check idempotency: returns an existing refund for the same key + payment.
    * Returns null if none exists.
    */
+  /**
+   * A refund of the same payment, amount and reason created since `since`
+   * that has not failed: a double-submit (audit M-6).
+   */
+  public static async findRecentDuplicate(
+    paymentId: Types.ObjectId | string,
+    amount: number,
+    reason: string,
+    since: Date
+  ): Promise<IPaymentRefund | null> {
+    await connectToDatabase();
+    return await PaymentRefund.findOne({
+      paymentId,
+      amount,
+      reason,
+      status: { $in: ["initiated", "processing", "succeeded"] },
+      createdAt: { $gte: since },
+    }).sort({ createdAt: -1 });
+  }
+
   public static async findByIdempotencyKey(
     idempotencyKey: string,
     paymentId: Types.ObjectId | null

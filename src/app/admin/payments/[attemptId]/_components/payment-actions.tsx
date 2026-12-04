@@ -176,7 +176,7 @@ export function PaymentActions({
                 run(
                   "refund",
                   `/api/payments/${attemptId}/refund`,
-                  { amount: Number(refundAmount), reason: refundReason },
+                  { amount: Number(refundAmount), reason: refundReason, idempotencyKey: crypto.randomUUID() },
                   "Refund request submitted. Status will update after gateway confirmation."
                 ).then(() => setRefundReason(""))
               }

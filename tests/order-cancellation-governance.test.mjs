@@ -4,7 +4,7 @@ import fs from "node:fs";
 
 const read = (file) => fs.readFileSync(file, "utf8");
 
-const orderRoute = read("src/app/api/admin/orders/[id]/route.ts");
+const orderRoute = read("src/app/api/admin/orders/[id]/route.ts") + "\n" + read("src/server/orders/services/admin-order-update.service.ts");
 const processCancellation = read("src/server/payments/services/process-cancellation.ts");
 const processFailure = read("src/server/payments/services/process-failure.ts");
 const orderPaymentRepo = read("src/server/payments/repositories/order-payment.repository.ts");

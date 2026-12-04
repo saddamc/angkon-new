@@ -4,7 +4,7 @@ import fs from "node:fs";
 
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const service = read("src/server/orders/services/order-cancellation.service.ts");
-const workflow = read("src/server/orders/workflow.ts");
+const workflow = read("src/lib/orders/workflow.ts");
 const paymentRepo = read("src/server/payments/repositories/order-payment.repository.ts");
 const customerRoute = read("src/app/api/orders/[id]/cancellation/route.ts");
 const adminRoute = read("src/app/api/admin/orders/[id]/cancellation/route.ts");

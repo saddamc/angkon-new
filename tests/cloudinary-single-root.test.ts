@@ -11,9 +11,9 @@ import {
   moveAssetToFolder,
   normalizeToSingleCloudinaryRoot,
   uploadToCloudinary,
-} from "../src/lib/cloudinary";
+} from "../src/server/integrations/cloudinary";
 import { ENVIRONMENT_DATABASE_MAP, getAppEnvironment } from "../src/server/env/app-environment";
-import { buildCategoryTree, findCategoryPathBySlugs } from "../src/lib/woocommerce/categories";
+import { buildCategoryTree, findCategoryPathBySlugs } from "../src/server/categories/catalog-queries";
 import imageLoader from "../src/lib/image-loader";
 import type { WooCategory } from "../src/types/product";
 
@@ -66,6 +66,7 @@ describe("Final Single Cloudinary Root Architecture (ANGKON/)", () => {
       "src/app/api/admin/categories/relocate/route.ts",
       "src/app/api/admin/categories/reorder/route.ts",
       "src/app/api/admin/categories/move-products/route.ts",
+      "src/server/categories/services/category-admin.service.ts",
       "src/app/api/admin/products/[id]/route.ts",
       "src/server/products/services/product.service.ts",
     ];
@@ -82,18 +83,22 @@ describe("Final Single Cloudinary Root Architecture (ANGKON/)", () => {
       );
     }
 
-    const relocateSrc = fs.readFileSync(
-      path.resolve(process.cwd(), "src/app/api/admin/categories/relocate/route.ts"),
-      "utf8"
-    );
-    const reorderSrc = fs.readFileSync(
-      path.resolve(process.cwd(), "src/app/api/admin/categories/reorder/route.ts"),
-      "utf8"
-    );
-    const moveProductsSrc = fs.readFileSync(
-      path.resolve(process.cwd(), "src/app/api/admin/categories/move-products/route.ts"),
-      "utf8"
-    );
+    // The routes delegate to category-admin.service.ts; check the function each one calls.
+    const categoryAdminService = fs.readFileSync(path.resolve(process.cwd(), "src/server/categories/services/category-admin.service.ts"), "utf8");
+    const serviceFunction = (name: string) => {
+      const start = categoryAdminService.indexOf(`export async function ${name}(`);
+      assert.ok(start >= 0, `${name} must exist in category-admin.service.ts`);
+      const next = categoryAdminService.indexOf("export async function ", start + 1);
+      return categoryAdminService.slice(start, next < 0 ? undefined : next);
+    };
+    const routeCalls = (route: string, fn: string) =>
+      fs.readFileSync(path.resolve(process.cwd(), route), "utf8").includes(`${fn}(`);
+    assert.ok(routeCalls("src/app/api/admin/categories/relocate/route.ts", "relocateCategory"));
+    assert.ok(routeCalls("src/app/api/admin/categories/reorder/route.ts", "reorderCategories"));
+    assert.ok(routeCalls("src/app/api/admin/categories/move-products/route.ts", "moveCategoryProducts"));
+    const relocateSrc = serviceFunction("relocateCategory");
+    const reorderSrc = serviceFunction("reorderCategories");
+    const moveProductsSrc = serviceFunction("moveCategoryProducts");
     assert.ok(
       relocateSrc.includes("syncCloudinaryAssetFoldersForCategories"),
       "relocate route must sync asset_folder via syncCloudinaryAssetFoldersForCategories"
@@ -120,10 +125,8 @@ describe("Final Single Cloudinary Root Architecture (ANGKON/)", () => {
   });
 
   test("6. Category image replacement defers old asset deletion until after DB update succeeds", () => {
-    const content = fs.readFileSync(
-      path.resolve(process.cwd(), "src/app/api/admin/categories/[id]/route.ts"),
-      "utf8"
-    );
+    // PATCH /api/admin/categories/[id] delegates to updateAdminCategory in category-admin.service.ts.
+    const content = fs.readFileSync(path.resolve(process.cwd(), "src/server/categories/services/category-admin.service.ts"), "utf8");
     const updateIdx = content.indexOf("Category.findOneAndUpdate");
     const deleteIdx = content.indexOf("deleteFromCloudinary(oldCategory.image.src)");
     assert.ok(updateIdx > 0, "Category.findOneAndUpdate must exist");

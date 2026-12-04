@@ -17,7 +17,7 @@ import {
   getCourierModeConfig,
   isLocalTestOrder,
 } from "../src/server/courier/core/courier-mode";
-import { getDatabaseDiagnostics } from "../src/lib/mongodb";
+import { getDatabaseDiagnostics } from "../src/server/db/mongodb";
 
 /**
  * Helper to safely set or delete environment variables without leaving "undefined" strings
@@ -70,7 +70,6 @@ test("Permitted Combination 1: Development DB + Sandbox Payment + Mock Courier",
   assert.equal(dbValidation.valid, true);
   assert.equal(dbValidation.actualDatabase, "angkon_dev");
   assert.equal(dbValidation.isProductionDatabase, false);
-  assert.equal(dbValidation.productionWarning, null);
 
   const prevMode = process.env.SSLCOMMERZ_MODE;
   const prevLive = process.env.SSLCOMMERZ_IS_LIVE;
@@ -135,9 +134,8 @@ test("Permitted Combination 3: Production DB + Live Payment + Live Courier (in p
   assert.equal(dbValidation.valid, true);
   assert.equal(dbValidation.actualDatabase, "angkon");
   assert.equal(dbValidation.isProductionDatabase, true);
-  assert.equal(dbValidation.productionWarning, null);
 
-  const prevEnv = process.env.APP_ENVIRONMENT;
+  const prevEnv = process.env.NODE_ENV;
   const prevMode = process.env.SSLCOMMERZ_MODE;
   const prevLive = process.env.SSLCOMMERZ_IS_LIVE;
   const prevLiveId = process.env.SSLCOMMERZ_LIVE_STORE_ID;
@@ -148,7 +146,7 @@ test("Permitted Combination 3: Production DB + Live Payment + Live Courier (in p
   const prevSecretKey = process.env.STEADFAST_SECRET_KEY;
 
   try {
-    setEnv("APP_ENVIRONMENT", "production");
+    setEnv("NODE_ENV", "production");
     setEnv("SSLCOMMERZ_MODE", "live");
     setEnv("SSLCOMMERZ_IS_LIVE", "true");
     setEnv("SSLCOMMERZ_LIVE_STORE_ID", "angkon_live_official");
@@ -169,7 +167,7 @@ test("Permitted Combination 3: Production DB + Live Payment + Live Courier (in p
     assert.equal(courierConfig.isLive, true);
     assert.equal(courierConfig.liveBookingEnabled, true);
   } finally {
-    setEnv("APP_ENVIRONMENT", prevEnv);
+    setEnv("NODE_ENV", prevEnv);
     setEnv("SSLCOMMERZ_MODE", prevMode);
     setEnv("SSLCOMMERZ_IS_LIVE", prevLive);
     setEnv("SSLCOMMERZ_LIVE_STORE_ID", prevLiveId);
@@ -231,37 +229,19 @@ test("Permitted Combination 5: Production DB + Mock Courier (Decoupled mock cour
   }
 });
 
-test("Manual DB Selection: Non-production isolates by default and requires ALLOW_PRODUCTION_DB_ACCESS=true for 'angkon'", () => {
+test("Manual DB Selection: Single DATABASE_URL is honored directly without silent overrides", () => {
   const prodUri = "mongodb+srv://user:secret@cluster.mongodb.net/angkon?retryWrites=true";
-  const prevAllowProd = process.env.ALLOW_PRODUCTION_DB_ACCESS;
-  const prevDevUri = process.env.DATABASE_URL_DEV;
-  try {
-    delete process.env.DATABASE_URL_DEV;
-    delete process.env.ALLOW_PRODUCTION_DB_ACCESS;
-    const isolated = validateDatabaseConnection(prodUri, "development");
-    assert.equal(isolated.valid, true);
-    assert.equal(isolated.actualDatabase, "angkon_dev");
-    assert.equal(isolated.isProductionDatabase, false);
-
-    setEnv("ALLOW_PRODUCTION_DB_ACCESS", "true");
-    const res = validateDatabaseConnection(prodUri, "development");
-    assert.equal(res.valid, true);
-    assert.equal(res.actualDatabase, "angkon");
-    assert.equal(res.isProductionDatabase, true);
-    assert.match(res.productionWarning || "", /ALLOW_PRODUCTION_DB_ACCESS=true/);
-  } finally {
-    setEnv("ALLOW_PRODUCTION_DB_ACCESS", prevAllowProd);
-    setEnv("DATABASE_URL_DEV", prevDevUri);
-  }
-});
-
-test("Manual DB Selection: Production allows manually configured 'angkon_dev' via DATABASE_URL with notice", () => {
   const devUri = "mongodb+srv://user:pass@cluster.mongodb.net/angkon_dev?retryWrites=true";
-  const res = validateDatabaseConnection(devUri, "production");
-  assert.equal(res.valid, true);
-  assert.equal(res.actualDatabase, "angkon_dev");
-  assert.equal(res.isProductionDatabase, false);
-  assert.match(res.productionWarning || "", /angkon_dev/);
+
+  const devWithProdDb = validateDatabaseConnection(prodUri, "development");
+  assert.equal(devWithProdDb.valid, true);
+  assert.equal(devWithProdDb.actualDatabase, "angkon");
+  assert.equal(devWithProdDb.isProductionDatabase, true);
+
+  const prodWithDevDb = validateDatabaseConnection(devUri, "production");
+  assert.equal(prodWithDevDb.valid, true);
+  assert.equal(prodWithDevDb.actualDatabase, "angkon_dev");
+  assert.equal(prodWithDevDb.isProductionDatabase, false);
 });
 
 test("Safety Rejection: Live payment mode with sandbox store ID (testbox) is rejected", () => {
@@ -276,13 +256,13 @@ test("Safety Rejection: Live payment mode with sandbox store ID (testbox) is rej
 });
 
 test("Safety Rejection: Non-production live courier is downgraded to mock without FORCE_LIVE_COURIER_TEST", () => {
-  const prevEnv = process.env.APP_ENVIRONMENT;
+  const prevEnv = process.env.NODE_ENV;
   const prevCourier = process.env.COURIER_MODE;
   const prevLiveBooking = process.env.STEADFAST_LIVE_BOOKING_ENABLED;
   const prevForceLive = process.env.FORCE_LIVE_COURIER_TEST;
 
   try {
-    setEnv("APP_ENVIRONMENT", "development");
+    setEnv("NODE_ENV", "development");
     setEnv("COURIER_MODE", "live");
     setEnv("STEADFAST_LIVE_BOOKING_ENABLED", "true");
     setEnv("FORCE_LIVE_COURIER_TEST", "false");
@@ -293,7 +273,7 @@ test("Safety Rejection: Non-production live courier is downgraded to mock withou
     assert.equal(courierConfig.liveBookingEnabled, false);
     assert.ok(courierConfig.reason?.includes("Non-production environment"));
   } finally {
-    setEnv("APP_ENVIRONMENT", prevEnv);
+    setEnv("NODE_ENV", prevEnv);
     setEnv("COURIER_MODE", prevCourier);
     setEnv("STEADFAST_LIVE_BOOKING_ENABLED", prevLiveBooking);
     setEnv("FORCE_LIVE_COURIER_TEST", prevForceLive);
@@ -319,7 +299,6 @@ test("Diagnostics Snapshot: getDatabaseDiagnostics exposes active database, paym
     assert.ok(diag.database);
     assert.equal(diag.database.activeDatabase, "angkon_dev");
     assert.equal(diag.database.isProductionDatabase, false);
-    assert.equal(diag.database.productionWarning, null);
     assert.ok(diag.database.sanitizedHost);
     assert.equal(diag.database.sanitizedHost.includes("secret_password"), false, "Credentials must never leak in sanitized host");
     assert.equal(diag.database.sanitizedHost.includes("@"), false, "Credentials must never leak in sanitized host");

@@ -8,7 +8,7 @@ import {
   type MetaCatalogSettings,
 } from "@/server/meta/catalog/meta-catalog";
 import { getOrInitCatalogConfig } from "@/server/meta/catalog/meta-catalog-connection";
-import { buildFeedUrl, resolveProductionBaseUrl, resolvePublicBaseUrl } from "@/lib/meta-catalog";
+import { buildFeedUrl, resolveProductionBaseUrl, resolvePublicBaseUrl } from "@/lib/meta/meta-catalog";
 import { parseJsonBody, withAdminRoute, Errors } from "@/server/http";
 
 export const dynamic = "force-dynamic";

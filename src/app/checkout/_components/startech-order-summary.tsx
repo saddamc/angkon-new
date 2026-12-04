@@ -17,8 +17,8 @@ import {
 import type { CartItem } from "@/types/product";
 import type { ShippingQuote } from "@/lib/shipping";
 import type { AppliedPromo } from "../_types/checkout.types";
-import { getColorDisplayName } from "@/utils/color-swatches";
-import { normalizeKnownCloudinaryProductUrl } from "@/lib/cloudinary-tawakkal-assets";
+import { getColorDisplayName } from "@/lib/storefront/color-swatches";
+import { normalizeKnownCloudinaryProductUrl } from "@/lib/cloudinary/cloudinary-tawakkal-assets";
 
 const FALLBACK_CART_IMAGE = "/placeholder.webp";
 

@@ -1,4 +1,4 @@
-﻿import { connectToDatabase } from "@/lib/mongodb";
+﻿import { connectToDatabase } from "@/server/db/mongodb";
 import { Settings } from "@/models/Settings";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
 import { PIXEL_SETTINGS_KEY } from "../pixel/pixel-settings";
@@ -6,7 +6,7 @@ import {
   encryptTokenString,
   decryptTokenString,
   maskSecret as maskSecretSecure,
-} from "@/lib/security/token-encryption";
+} from "@/server/security/token-encryption";
 import { getServerConfig } from "@/server/env/config";
 
 export const META_MARKETING_SETTINGS_KEY = "meta_marketing";

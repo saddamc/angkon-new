@@ -21,6 +21,8 @@ export interface IMetaEventLog extends Document {
   url?: string;
   parameters?: Record<string, unknown>;
   testEventCode?: string;
+  /** Real visitor data captured when the event was first queued (audit M-5). */
+  clientContext?: { clientIp?: string; clientUserAgent?: string; fbp?: string; fbc?: string };
 
   // Delivery & Worker Claim metadata
   attemptCount: number;
@@ -96,6 +98,18 @@ const MetaEventLogSchema = new Schema<IMetaEventLog>(
       trim: true,
       sparse: true,
       index: true,
+    },
+    clientContext: {
+      type: new Schema(
+        {
+          clientIp: { type: String, trim: true },
+          clientUserAgent: { type: String, trim: true },
+          fbp: { type: String, trim: true },
+          fbc: { type: String, trim: true },
+        },
+        { _id: false }
+      ),
+      default: undefined,
     },
 
     // Worker claim & retry handling

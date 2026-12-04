@@ -1,5 +1,5 @@
 ﻿import { Types } from "mongoose";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Order, type IOrder } from "@/models/Order";
 import {
   commitStockForOrder,
@@ -140,7 +140,7 @@ export class OrderPaymentRepository {
           paymentStatus: "pending",
           failedAt: null,
           ...(stockWasReleased
-            ? { stockReservedAt: now, stockReleasedAt: null, stockCommittedAt: null }
+            ? { stockReservedAt: now, stockReleasedAt: null, stockCommittedAt: null, stockReleasedProductIds: [] }
             : {}),
         },
         $push: {

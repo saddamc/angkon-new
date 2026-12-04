@@ -15,7 +15,7 @@ const settle = [
   read("src/server/payments/repositories/order-payment.repository.ts"),
   read("src/server/payments/services/finalize-payment.ts"),
 ].join("\n");
-const adminOrder = read("src/app/api/admin/orders/[id]/route.ts");
+const adminOrder = read("src/app/api/admin/orders/[id]/route.ts") + "\n" + read("src/server/orders/services/admin-order-update.service.ts");
 const courierSync = read((fs.existsSync("src/server/courier/core/sync.ts") ? "src/server/courier/core/sync.ts" : "src/server/courier/sync.ts"));
 const orderModel = read("src/models/Order.ts");
 const pathao = read((fs.existsSync("src/server/courier/providers/pathao/adapter.ts") ? "src/server/courier/providers/pathao/adapter.ts" : "src/server/courier/pathao.ts"));

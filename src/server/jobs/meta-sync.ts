@@ -1,4 +1,5 @@
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
+import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
 import {
   MetaSyncSnapshot,
   IMetaSyncSnapshot,
@@ -137,7 +138,7 @@ async function releaseSyncLock(
  * Supports: bounded retries, concurrency locking, rate-limit defense, and granular snapshot storage.
  */
 export async function executeMetaSync(
-  tenantId: string = "primary_store",
+  tenantId: string = DEFAULT_TENANT_ID,
   syncType: MetaSyncType = "all",
   options: { forceFresh?: boolean } = {}
 ): Promise<SyncExecutionResult> {
@@ -434,7 +435,7 @@ export async function executeMetaSync(
  * Returns the current synchronization status and snapshot without triggering a new sync.
  */
 export async function getMetaSyncSnapshot(
-  tenantId: string = "primary_store",
+  tenantId: string = DEFAULT_TENANT_ID,
   syncType: MetaSyncType = "all"
 ): Promise<{
   status: MetaSyncStatus;

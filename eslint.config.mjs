@@ -27,6 +27,31 @@ const eslintConfig = [
     },
   },
   {
+    // src/server is server-only. Client-facing code may import its types, but
+    // never its runtime code. Shared pure logic belongs in src/lib.
+    files: [
+      "src/components/**/*.{ts,tsx}",
+      "src/hooks/**/*.{ts,tsx}",
+      "src/store/**/*.{ts,tsx}",
+      "src/lib/**/*.{ts,tsx}",
+    ],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/server/**"],
+              allowTypeImports: true,
+              message:
+                "src/server is server-only. Import only types here, or move shared pure code into src/lib.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     ignores: [
       "node_modules/**",
       ".next/**",
@@ -40,6 +65,12 @@ const eslintConfig = [
       "coverage/**",
       "scripts/**",
       "tests/**",
+      // Local-only folders (git-ignored): reference copies of other projects,
+      // scratch work and backups. Never part of this app.
+      "ShaplaTrade/**",
+      "PH-Health-Care/**",
+      "scratch/**",
+      "backups/**",
     ],
   },
 ];

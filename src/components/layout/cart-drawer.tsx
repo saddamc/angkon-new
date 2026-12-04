@@ -8,10 +8,10 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Minus, Plus, ShoppingBag, Trash2, X, ArrowRight, Truck } from "lucide-react";
 import { useCartStore } from "@/store/cart-store";
-import { formatPrice } from "@/utils/price";
-import { getColorDisplayName } from "@/utils/color-swatches";
+import { formatPrice } from "@/lib/storefront/price";
+import { getColorDisplayName } from "@/lib/storefront/color-swatches";
 import { useShippingQuote } from "@/hooks/use-shipping-quote";
-import { fetchLiveProductImageMap, STORED_IMAGE_FALLBACK } from "@/utils/live-product-images";
+import { fetchLiveProductImageMap, STORED_IMAGE_FALLBACK } from "@/lib/storefront/live-product-images";
 
 interface Props {
   open: boolean;

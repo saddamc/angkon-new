@@ -7,7 +7,7 @@ import {
   type MeasurementUnit,
   GARMENT_PRESETS,
   formatMeasurement,
-} from "@/utils/size-chart";
+} from "@/lib/storefront/size-chart";
 import { PRESET_ICONS } from "./types";
 
 interface LivePreviewCardProps {

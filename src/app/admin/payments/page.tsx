@@ -1,9 +1,9 @@
 import React from "react";
 import Link from "next/link";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { PaymentAttempt } from "@/models/PaymentAttempt";
-import { formatCurrency, formatPaymentDate } from "@/lib/payments/payment-display";
-import { getPaymentStatusInfo } from "@/lib/payments/payment-status-labels";
+import { formatCurrency, formatPaymentDate } from "@/server/payments/utils/payment-display";
+import { getPaymentStatusInfo } from "@/server/payments/utils/payment-status-labels";
 import {
   CreditCard,
   CheckCircle2,

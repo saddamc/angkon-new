@@ -1,8 +1,16 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { User } from "@/models/User";
-import { getSessionUserId, hashPassword, validatePassword, verifyPassword } from "@/server/auth/auth";
+import {
+  bumpSessionVersion,
+  hashPassword,
+  resolveSessionUserId,
+  sessionUserOf,
+  setSessionCookie,
+  validatePassword,
+  verifyPassword,
+} from "@/server/auth/auth";
 import { publicUser } from "@/server/auth/account";
 import { withPublicRoute, parseJsonBody, Errors } from "@/server/http";
 import {
@@ -39,7 +47,7 @@ export const POST = withPublicRoute(
       );
     }
 
-    const userId = getSessionUserId(request);
+    const userId = await resolveSessionUserId(request);
     if (!userId) {
       throw Errors.unauthorized("Please sign in first.");
     }
@@ -66,8 +74,11 @@ export const POST = withPublicRoute(
     // would let anyone who typed a stranger's address at checkout claim it as "verified", defeating
     // every verified-email ownership check. Only the emailed link/code may verify the address.
     user.password = hashPassword(body.password as string);
+    bumpSessionVersion(user); // a new password ends every other session
     await user.save();
-    return NextResponse.json({ ok: true, user: publicUser(user) });
+    const response = NextResponse.json({ ok: true, user: publicUser(user) });
+    setSessionCookie(response, sessionUserOf(user)); // the caller stays signed in
+    return response;
   },
   { autoConnectDb: false, defaultErrorMessage: "Something went wrong. Please try again." }
 );

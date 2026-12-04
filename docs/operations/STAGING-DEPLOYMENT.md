@@ -18,7 +18,8 @@ The staging environment mirrors production while using sandbox external gateways
    ```
 2. **VPS Staging Environment:**
    * Deploy a separate VPS release using the VPS runbook.
-   * Use the staging env file with `APP_ENVIRONMENT=preview` or `staging`.
+   * Staging runs `next start`, so `NODE_ENV=production` and the app treats it as production
+     (sandbox payments are refused). There is no separate preview environment.
    * Ensure `CRON_SECRET` matches the staging scheduler.
    * Never point staging at the production database or live courier credentials.
 3. **Automated Verification:**

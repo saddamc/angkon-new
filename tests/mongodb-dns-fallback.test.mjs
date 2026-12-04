@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   isSrvResolutionError,
   isTransientDatabaseError,
-} from "../src/lib/mongodb-dns.ts";
+} from "../src/server/db/mongodb-dns.ts";
 
 test("SRV resolver refusal is classified as a DNS failure", () => {
   const error = new Error(
@@ -25,7 +25,7 @@ test("application validation errors are not treated as DNS/transient", () => {
     false
   );
   assert.equal(
-    isTransientDatabaseError(new Error("Invalid APP_ENVIRONMENT")),
+    isTransientDatabaseError(new Error("Invalid environment configuration")),
     false
   );
 });

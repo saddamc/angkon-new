@@ -8,9 +8,9 @@ import { useMounted } from "@/hooks/use-mounted";
 import { ShoppingCart, Menu, User, Search, X } from "lucide-react";
 import { CartDrawer } from "@/components/layout/cart-drawer";
 import { useCartStore } from "@/store/cart-store";
-import type { CategoryNode } from "@/types/woocommerce";
-import { getProducts } from "@/services/products.service";
-import { decodeEntities } from "@/utils/html";
+import type { CategoryNode } from "@/types/catalog";
+import { getProducts } from "@/lib/api/products.service";
+import { decodeEntities } from "@/lib/storefront/html";
 
 interface SearchProduct {
   id: number;

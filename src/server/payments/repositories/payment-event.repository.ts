@@ -1,5 +1,5 @@
 import { Types } from "mongoose";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import {
   PaymentEvent,
   type IPaymentEventDocument,

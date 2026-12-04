@@ -21,7 +21,6 @@ export const POST = withPublicRoute(
   async (request: NextRequest) => {
     const cronAuth = await authorizeCronOrAdmin(request, {
       allowAdminCookie: false,
-      allowQuerySecret: false,
     });
 
     let tenantId: string;

@@ -1,11 +1,11 @@
 ﻿import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
-import { getCronSecret } from "@/lib/env";
+import { getCronSecret } from "@/server/env";
 import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
 import { securityLog } from "@/server/security/security-log";
-import { runAllPaymentJobs } from "@/server/payments/run-reconciliation";
-import { inspectReconciliationQueue } from "@/server/payments/reconcile-inspection";
+import { runAllPaymentJobs } from "@/server/payments/reconciliation/run-reconciliation";
+import { inspectReconciliationQueue } from "@/server/payments/reconciliation/reconcile-inspection";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -40,13 +40,8 @@ async function handle(request: NextRequest) {
 
   const cronSecret = getCronSecret();
   const authHeader = request.headers.get("authorization") || "";
-  const querySecret = request.nextUrl.searchParams.get("secret") || "";
-
-  const cronAuthorized = Boolean(
-    cronSecret &&
-      (safeEqual(authHeader, `Bearer ${cronSecret}`) ||
-        safeEqual(querySecret, cronSecret))
-  );
+  // Header only: a secret in the URL would be written to access logs.
+  const cronAuthorized = Boolean(cronSecret && safeEqual(authHeader, `Bearer ${cronSecret}`));
 
   let actor = "cron";
   if (!cronAuthorized) {

@@ -10,7 +10,7 @@
   AlertTriangle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { CourierSettings } from "@/server/courier/core/tracking";
+import type { CourierSettings } from "@/lib/courier/tracking";
 
 export interface WCLineItem {
   id?: number | string;

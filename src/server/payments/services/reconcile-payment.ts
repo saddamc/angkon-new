@@ -7,7 +7,7 @@ import { VerifyPaymentService } from "./verify-payment";
 import { FinalizePaymentService } from "./finalize-payment";
 import { PAYMENT_CONSTANTS } from "../constants";
 import { PaymentAttempt, type IPaymentAttempt } from "@/models/PaymentAttempt";
-import { isSuccessfulStatus } from "../payment-state-machine";
+import { isSuccessfulStatus } from "../domain/payment-state-machine";
 
 export interface ReconcilePaymentResult {
   ok: boolean;
@@ -27,8 +27,11 @@ export class ReconcilePaymentService {
       return { ok: false, status: "not_found", resolved: false, error: "Payment attempt not found" };
     }
 
-    // If already succeeded (including legacy `paid`), ensure reconciliation is resolved.
+    // If already succeeded (including legacy `paid`), make sure the order was
+    // settled (an earlier run may have failed between the two writes, audit H-3)
+    // and the reconciliation is resolved.
     if (isSuccessfulStatus(attempt.status)) {
+      await FinalizePaymentService.settleIfUnpaid(attempt, "payment_reconciler");
       if (attempt.reconciliationStatus !== "resolved") {
         await PaymentAttempt.findByIdAndUpdate(attempt._id, { $set: { reconciliationStatus: "resolved" } });
       }
@@ -136,11 +139,9 @@ export class ReconcilePaymentService {
       const gatewayStatus = (normalized.status || "").toUpperCase();
 
       if (gatewayStatus === "VALID" || gatewayStatus === "VALIDATED") {
-        const verification = VerifyPaymentService.verifyResult({
-          expectedOrderNumber: attempt.orderNumber,
-          expectedAmount: attempt.expectedAmount ?? attempt.amount ?? 0,
-          expectedCurrency: attempt.currency,
-          attemptEnvironment: attempt.environment,
+        const verification = await VerifyPaymentService.verifyForAttempt({
+          attempt,
+          valId: normalized.valId,
           normalized,
         });
 

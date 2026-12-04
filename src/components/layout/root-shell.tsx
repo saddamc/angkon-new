@@ -6,7 +6,7 @@ import { Footer } from "@/components/layout/footer";
 import { WhatsAppButton } from "@/components/layout/whatsapp-button";
 import { BackToTop } from "@/components/common/back-to-top";
 import { FloatingCartButton } from "@/components/layout/floating-cart-button";
-import type { CategoryNode } from "@/types/woocommerce";
+import type { CategoryNode } from "@/types/catalog";
 
 export function RootShell({
   children,

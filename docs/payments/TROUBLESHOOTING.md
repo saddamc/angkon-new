@@ -9,7 +9,7 @@ Common issues, causes, and step-by-step resolution steps for the payment subsyst
 **Symptom:** Payment initiation fails with code `PAYMENT_GATEWAY_NOT_CONFIGURED` (HTTP 503).  
 **Cause:** `SSLCOMMERZ_STORE_ID` or `SSLCOMMERZ_STORE_PASSWORD` is missing in environment variables.  
 **Resolution:**
-1. Check your `.env` or `.env.production` file.
+1. Check your `.env` (local) or the server's `/var/www/angkon/shared/.env` (production).
 2. Ensure both values are present:
    ```env
    SSLCOMMERZ_STORE_ID=angkon_store

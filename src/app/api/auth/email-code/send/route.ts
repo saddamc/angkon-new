@@ -2,7 +2,7 @@
 import { EMAIL_REGEX, normalizeEmail } from "@/server/auth/auth";
 import { CODE_TTL_MS, discardEmailCode, issueEmailCode } from "@/server/auth/email-code";
 import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
-import { sendVerificationCodeEmail } from "@/lib/email/account-emails";
+import { sendVerificationCodeEmail } from "@/server/email/account-emails";
 
 /**
  * POST /api/auth/email-code/send { email, name? }

@@ -1,7 +1,7 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Product } from "@/models/Product";
-import { generateMetaCatalogFeed } from "@/lib/integrations/meta";
+import { generateMetaCatalogFeed } from "@/server/meta/graph";
 import { buildCatalogVisibilityFilter } from "@/server/meta/catalog/meta-catalog";
 import { getServerConfig } from "@/server/env/config";
 

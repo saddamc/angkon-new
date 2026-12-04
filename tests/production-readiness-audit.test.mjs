@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { evaluateSslcommerzResult } from "../src/server/payments/sslcommerz-result.ts";
+import { evaluateSslcommerzResult } from "../src/server/payments/providers/sslcommerz/result.ts";
 import {
   computeOrderFinancials,
   canTransitionOrderStatus,
   normalizeOrderStatus,
   checkCourierBookingEligibility,
-} from "../src/server/orders/workflow.ts";
+} from "../src/lib/orders/workflow.ts";
 import {
   extractSteadfastPayloadError,
   mapSteadfastStatus,
@@ -162,7 +162,7 @@ test("T3: Idempotent duplicate status handling", () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 test("T4: Vercel serverless maxDuration and bounded timeouts configured", () => {
-  const shipmentRoute = read("src/app/api/admin/orders/[id]/shipment/route.ts");
+  const shipmentRoute = read("src/app/api/admin/orders/[id]/shipment/route.ts") + "\n" + read("src/server/orders/services/order-shipment.service.ts");
   assert.ok(shipmentRoute.includes("export const maxDuration = 60"), "Shipment route must set maxDuration = 60");
 
   const reconcileRoute = read("src/app/api/payment/sslcommerz/reconcile/route.ts");

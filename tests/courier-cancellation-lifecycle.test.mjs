@@ -12,10 +12,10 @@ import fs from "node:fs";
 
 const read = (file) => fs.readFileSync(file, "utf8");
 const courierService = read((fs.existsSync("src/server/courier/core/courier-service.ts") ? "src/server/courier/core/courier-service.ts" : "src/server/courier/courier-service.ts"));
-const orderRoute = read("src/app/api/admin/orders/[id]/route.ts");
-const reopenRoute = read("src/app/api/admin/orders/[id]/reopen/route.ts");
+const orderRoute = read("src/app/api/admin/orders/[id]/route.ts") + "\n" + read("src/server/orders/services/admin-order-update.service.ts");
+const reopenRoute = read("src/app/api/admin/orders/[id]/reopen/route.ts") + "\n" + read("src/server/orders/services/order-reopen.service.ts");
 const autoBook = read((fs.existsSync("src/server/courier/core/auto-book.ts") ? "src/server/courier/core/auto-book.ts" : "src/server/courier/auto-book.ts"));
-const shipmentRoute = read("src/app/api/admin/orders/[id]/shipment/route.ts");
+const shipmentRoute = read("src/app/api/admin/orders/[id]/shipment/route.ts") + "\n" + read("src/server/orders/services/order-shipment.service.ts");
 const orderDetailsContent = read("src/app/admin/orders/_components/order-details-content.tsx");
 
 test("live courier cancellation without an API requires portal confirmation", () => {

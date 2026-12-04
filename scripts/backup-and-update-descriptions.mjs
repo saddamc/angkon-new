@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { connectToDatabase } from "../src/lib/mongodb.ts";
+import { connectToDatabase } from "../src/server/db/mongodb.ts";
 import { Product } from "../src/models/Product.ts";
 
 const UPDATES = [

@@ -1,10 +1,11 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { User } from "@/models/User";
 import {
   EMAIL_REGEX,
   hashPassword,
   normalizeEmail,
+  sessionUserOf,
   setSessionCookie,
   validatePassword,
 } from "@/server/auth/auth";
@@ -76,7 +77,7 @@ export async function POST(request: NextRequest) {
       { ok: true, user: publicUser(user), emailSent },
       { status: 201 }
     );
-    setSessionCookie(response, { id: String(user._id), email: user.email, name: user.name, role: user.role });
+    setSessionCookie(response, sessionUserOf(user));
     return response;
   } catch (error) {
     console.error("User registration error:", error);

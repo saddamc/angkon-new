@@ -9,10 +9,12 @@ Use this authoritative checklist before authorizing any deployment to production
 - [ ] **Working Tree:** All changes reviewed; no untracked or unverified debug files.
 - [ ] **TypeScript Check:** `npm run typecheck` passes with **0 errors**.
 - [ ] **Lint Analysis:** `npm run lint` passes cleanly.
-- [ ] **Unit Tests:** `npm run test:unit` passes (46 tests covering rate limiting, weights, sanitization).
-- [ ] **Contract Tests:** `npm run test:contracts` passes (51 tests covering schemas, cancellation, admin order create).
-- [ ] **Payment Tests:** `npm run test:payments` passes (89 tests covering SSLCOMMERZ lifecycle, idempotency, refund safety).
+- [ ] **Unit Tests:** `npm run test:unit` passes (126 tests covering rate limiting, weights, sanitization).
+- [ ] **Contract Tests:** `npm run test:contracts` passes (59 tests covering schemas, cancellation, admin order create).
+- [ ] **Payment Tests:** `npm run test:payments` passes (103 tests covering SSLCOMMERZ lifecycle, idempotency, refund safety).
 - [ ] **Integration Tests:** `npm run test:integration` passes (91 tests covering Steadfast modes, live booking, weight calculations).
+- [ ] **Service Tests:** `npm run test:services` passes (285 tests: the order services in `src/server/orders/services/`, the admin order routes, the admin category routes, the admin user routes, the admin session guard, the startup and cron secrets, customer order access and sessions, payment settlement recovery, the production index plan, the checkout order body, the payment initiate, retry and refund bodies, the admin product bodies, server error reporting, payment val_id binding, courier status sync, stock release, Meta retry user data, and refund idempotency, with the database calls replaced).
+- [ ] **Regression Tests:** `npm run test:regression` passes (source and behaviour checks in `tests/*.test.mjs`).
 - [ ] **Full Test Suite:** `npm run test:all` executes all suites without failure.
 - [ ] **Production Build:** `npm run build` succeeds cleanly.
 
@@ -23,7 +25,7 @@ Use this authoritative checklist before authorizing any deployment to production
 > Refer to: [`docs/operations/ENVIRONMENT-SETUP.md`](../operations/ENVIRONMENT-SETUP.md)
 
 - [ ] **Database Connection:** `DATABASE_URL` / `MONGODB_URI` points strictly to the production Atlas cluster (`angkon` database).
-- [ ] **Isolation Guard:** Verify `APP_ENVIRONMENT=production` prevents any connection to staging/test databases.
+- [ ] **Single-DB Check:** Confirm the production `DATABASE_URL` ends in `/angkon` and no other connection variable (`MONGODB_URI`, `MONGODB_URL`) points elsewhere. The app uses the configured URI as-is.
 - [ ] **High-Entropy Secrets:** `JWT_SECRET` and `CRON_SECRET` are securely configured in Vercel / server environment.
 - [ ] **Server-Only Credentials:** Ensure no payment or courier secret keys carry the `NEXT_PUBLIC_` prefix.
 

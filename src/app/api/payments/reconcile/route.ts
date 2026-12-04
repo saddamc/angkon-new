@@ -1,10 +1,11 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
-import { getCronSecret } from "@/lib/env";
+import { getCronSecret } from "@/server/env";
 import { securityLog } from "@/server/security/security-log";
-import { runAllPaymentJobs } from "@/server/payments/run-reconciliation";
-import { inspectReconciliationQueue } from "@/server/payments/reconcile-inspection";
+import { reportError } from "@/server/observability/error-reporter";
+import { runAllPaymentJobs } from "@/server/payments/reconciliation/run-reconciliation";
+import { inspectReconciliationQueue } from "@/server/payments/reconciliation/reconcile-inspection";
 
 function safeEqual(a: string, b: string): boolean {
   if (typeof a !== "string" || typeof b !== "string") return false;
@@ -18,8 +19,8 @@ function safeEqual(a: string, b: string): boolean {
  * Canonical reconciliation trigger.
  *
  * Authorised by either:
- *  - a superadmin session (dashboard "Reconcile now"), or
- *  - `Authorization: Bearer <CRON_SECRET>` / `?key=<CRON_SECRET>` (cron).
+ *  - an admin or superadmin session (dashboard "Reconcile now"), or
+ *  - `Authorization: Bearer <CRON_SECRET>` (cron; header only, never the URL).
  *
  * Fails closed: with no CRON_SECRET configured and no admin session, the route
  * is not anonymously callable.
@@ -27,12 +28,7 @@ function safeEqual(a: string, b: string): boolean {
 async function executeReconcile(req: NextRequest) {
   const cronSecret = getCronSecret();
   const authHeader = req.headers.get("authorization") || "";
-  const passedKey = req.nextUrl.searchParams.get("key") || "";
-
-  const cronAuthorized = Boolean(
-    cronSecret &&
-      (safeEqual(authHeader, `Bearer ${cronSecret}`) || safeEqual(passedKey, cronSecret))
-  );
+  const cronAuthorized = Boolean(cronSecret && safeEqual(authHeader, `Bearer ${cronSecret}`));
 
   let actor = "cron";
   if (!cronAuthorized) {
@@ -67,6 +63,7 @@ async function executeReconcile(req: NextRequest) {
       actor,
       error: error instanceof Error ? error.message : String(error),
     });
+    reportError(error, { area: "payments", action: "reconcile_all" });
     return NextResponse.json({ ok: false, error: "Reconciliation failed." }, { status: 500 });
   }
 }

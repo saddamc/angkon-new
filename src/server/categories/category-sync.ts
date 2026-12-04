@@ -7,8 +7,8 @@ import {
   deleteCloudinaryFolderIfEmpty,
   extractPublicIdFromUrl,
   moveAssetToFolder,
-} from "@/lib/cloudinary";
-import { isCloudinaryUrl } from "@/lib/cloudinary-delivery";
+} from "@/server/integrations/cloudinary";
+import { isCloudinaryUrl } from "@/lib/cloudinary/cloudinary-delivery";
 import { getAppEnvironment } from "@/server/env/app-environment";
 import { getPublicCloudinaryDeliveryDomain } from "@/lib/public-env";
 

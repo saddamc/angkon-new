@@ -4,8 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 test("Customer-Intent SEO: Product Catalog SEO Dictionary Validation", async (t) => {
-  const filePath = path.resolve(process.cwd(), "src/config/product-seo.ts");
-  assert.ok(fs.existsSync(filePath), "src/config/product-seo.ts must exist");
+  const filePath = path.resolve(process.cwd(), "src/lib/seo/product-seo.ts");
+  assert.ok(fs.existsSync(filePath), "src/lib/seo/product-seo.ts must exist");
 
   const content = fs.readFileSync(filePath, "utf-8");
 
@@ -75,7 +75,7 @@ test("Customer-Intent SEO: Product Catalog SEO Dictionary Validation", async (t)
     );
 
     const categorySeoFile = fs.readFileSync(
-      path.resolve(process.cwd(), "src/config/category-seo.ts"),
+      path.resolve(process.cwd(), "src/lib/seo/category-seo.ts"),
       "utf-8"
     );
     assert.ok(
@@ -104,7 +104,7 @@ test("Customer-Intent SEO: Product Catalog SEO Dictionary Validation", async (t)
 
   await t.test("Category SEO dictionary descriptions are concise and within Google SERP limits (60 - 170 chars)", () => {
     const categorySeoFile = fs.readFileSync(
-      path.resolve(process.cwd(), "src/config/category-seo.ts"),
+      path.resolve(process.cwd(), "src/lib/seo/category-seo.ts"),
       "utf-8"
     );
     const catDescMatches = [...categorySeoFile.matchAll(/description:\s*\n?\s*"([^"]+)"/g)].map((m) => m[1]);

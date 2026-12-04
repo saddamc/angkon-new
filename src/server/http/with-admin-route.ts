@@ -1,4 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
+import { ZodError } from "zod";
 import {
   requireAdminSession,
   requireAdminSessionCore,
@@ -6,7 +7,7 @@ import {
   requireSuperAdminSessionCore,
 } from "@/server/auth/admin-auth";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { mapErrorToResponse } from "./api-errors";
 import {
   buildErrorRequestContext,
@@ -31,6 +32,32 @@ export interface AdminRouteOptions {
   requireMetaSuite?: boolean;
   autoConnectDb?: boolean;
   defaultErrorMessage?: string;
+  /**
+   * Builds the response for an error the handler did not catch, instead of
+   * `mapErrorToResponse`. Lets a route keep the exact error body and status it
+   * returned before it moved onto this wrapper (see `plainErrorResponse`).
+   * A request-body `ZodError` never reaches it: that is always answered with
+   * the standard 400 `VALIDATION_ERROR` from `mapErrorToResponse`.
+   */
+  onError?: (error: unknown) => NextResponse | Response;
+}
+
+/**
+ * An `onError` that logs the error under `logLabel` and answers with
+ * `{ error: message, ...extra }`: the body admin routes used before the wrapper.
+ */
+export function plainErrorResponse(
+  logLabel: string,
+  message: string,
+  init: { status?: number; headers?: Record<string, string>; extra?: Record<string, unknown> } = {}
+): (error: unknown) => NextResponse {
+  return (error: unknown) => {
+    console.error(logLabel, error);
+    return NextResponse.json(
+      { error: message, ...(init.extra || {}) },
+      { status: init.status ?? 500, ...(init.headers ? { headers: init.headers } : {}) }
+    );
+  };
 }
 
 export type AdminRouteHandler = (
@@ -78,6 +105,11 @@ export function withAdminRoute(
       await captureErrorResponse(res, requestMeta);
       return res;
     } catch (error) {
+      if (options.onError && !(error instanceof ZodError)) {
+        const res = options.onError(error);
+        await captureErrorResponse(res, requestMeta);
+        return res;
+      }
       return mapErrorToResponse(
         error,
         options.defaultErrorMessage || "Internal server error",

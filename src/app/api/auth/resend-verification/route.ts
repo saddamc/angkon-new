@@ -1,7 +1,7 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { User } from "@/models/User";
-import { getSessionUserId } from "@/server/auth/auth";
+import { resolveSessionUserId } from "@/server/auth/auth";
 import { canSendVerification, issueVerificationEmail } from "@/server/auth/account";
 import { withPublicRoute, Errors } from "@/server/http";
 import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
@@ -22,7 +22,7 @@ export const POST = withPublicRoute(
       );
     }
 
-    const userId = getSessionUserId(request);
+    const userId = await resolveSessionUserId(request);
     if (!userId) {
       throw Errors.unauthorized("Please sign in first.");
     }

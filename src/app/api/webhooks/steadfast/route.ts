@@ -1,11 +1,11 @@
 ﻿import crypto from "crypto";
 import { NextRequest, NextResponse, after } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Shipment } from "@/models/Shipment";
 import { CourierLog } from "@/models/CourierLog";
 import { getCourierAdapter } from "@/server/courier";
 import { applyCourierStatus } from "@/server/courier/core/sync";
-import { mapSteadfastStatus } from "@/server/courier/providers/steadfast/utils";
+import { isDeliveredStatus, mapSteadfastStatus } from "@/server/courier/providers/steadfast/utils";
 import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
 import { getServerConfig } from "@/server/env/config";
 
@@ -20,7 +20,10 @@ export const dynamic = "force-dynamic";
  *  2. Constant-time timingSafeEqual verification with length check.
  *  3. Durably persists the event to CourierLog and Shipment timeline.
  *  4. Evaluates status transitions via the finite state engine (preventing regression from
- *     delivered, while supporting legitimate returns).
+ *     delivered, while supporting legitimate returns). The body's status is applied as
+ *     unverified. Statuses with money or stock effects (delivered, partial_delivered,
+ *     returned) are never taken from the body: the background re-check applies them once
+ *     the Steadfast API confirms them (audit M-2).
  *  5. Synchronous re-fetch is REMOVED from the critical path: returns HTTP 200 immediately
  *     after local persistence so Steadfast never times out or drops notifications.
  *  6. Optional background tracking reconciliation executes asynchronously via Next.js `after()`.
@@ -141,13 +144,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, ignored: true });
     }
 
-    // Apply courier status synchronously into durable database storage
-    const syncResult = await applyCourierStatus(
-      shipment,
-      normalizedStatus,
-      payload,
-      rawStatus
-    );
+    // Delivered (COD paid, stock committed) and returned (stock released) are
+    // applied only after the courier API confirms them, below.
+    const needsCourierConfirmation =
+      isDeliveredStatus(normalizedStatus) || normalizedStatus === "returned";
+    const syncResult = needsCourierConfirmation
+      ? { changed: false, deferred: true, reason: "awaiting_courier_confirmation" }
+      : await applyCourierStatus(shipment, normalizedStatus, payload, rawStatus, {
+          isCourierVerifiedSync: false,
+        });
 
     // Asynchronous background tracking reconciliation:
     // Does NOT block HTTP 200 response to Steadfast
@@ -155,7 +160,12 @@ export async function POST(request: NextRequest) {
     const activeTracking = shipment.trackingCode || trackingCode;
     const runAsyncReconciliation = async () => {
       try {
-        const adapter = getCourierAdapter("steadfast");
+        // Same adapter choice as the courier-sync cron: a live shipment is
+        // checked against the live API even when live booking is off.
+        const adapter = getCourierAdapter("steadfast", {
+          mode: shipment.mode,
+          forceLive: shipment.mode === "live" || shipment.isMock === false,
+        });
         if (adapter.isConfigured() && (activeConsignment || activeTracking)) {
           const freshStatus = await adapter.getStatus({
             consignmentId: activeConsignment,
@@ -179,9 +189,10 @@ export async function POST(request: NextRequest) {
       }
     };
 
-    if (typeof after === "function") {
+    try {
       after(runAsyncReconciliation);
-    } else {
+    } catch {
+      // Outside a request scope (scripts, tests): run it without blocking.
       void runAsyncReconciliation();
     }
 
@@ -189,8 +200,9 @@ export async function POST(request: NextRequest) {
       ok: true,
       status: normalizedStatus,
       changed: syncResult.changed,
-      duplicate: syncResult.idempotent ?? false,
-      rejected: syncResult.rejected ?? false,
+      deferred: "deferred" in syncResult ? syncResult.deferred : false,
+      duplicate: "idempotent" in syncResult ? (syncResult.idempotent ?? false) : false,
+      rejected: "rejected" in syncResult ? (syncResult.rejected ?? false) : false,
       reason: syncResult.reason,
     });
   } catch (error) {

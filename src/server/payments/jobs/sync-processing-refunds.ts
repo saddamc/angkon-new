@@ -1,4 +1,4 @@
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { PaymentRefund } from "@/models/PaymentRefund";
 import { ProcessRefundService } from "../services/process-refund";
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateEventFingerprint } from "../../src/server/payments/payment-idempotency.ts";
+import { generateEventFingerprint } from "../../src/server/payments/domain/payment-idempotency.ts";
 import { normalizeSslcommerzResponse } from "../../src/server/payments/providers/sslcommerz/normalize-response.ts";
 
 test("payment ipn: generates deterministic event fingerprint", () => {

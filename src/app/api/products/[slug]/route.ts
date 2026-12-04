@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDbProductBySlug } from "@/lib/db/products";
+import { getDbProductBySlug } from "@/server/products/catalog-cache";
 import { withPublicRoute, Errors } from "@/server/http";
 
 const publicGet = withPublicRoute(

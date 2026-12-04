@@ -4,7 +4,7 @@
  * Cloudinary folder (404) are rewritten to the live `ANGKON/ETHNIC_WEAR/...` folder.
  *
  * Reuses the same normaliser the storefront applies at read time
- * (src/lib/cloudinary-tawakkal-assets.ts), so database and runtime agree.
+ * (src/lib/cloudinary/cloudinary-tawakkal-assets.ts), so database and runtime agree.
  *
  * Safety:
  *  - DRY RUN by default: prints what would change, writes nothing.
@@ -21,7 +21,7 @@ import fs from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
-import { normalizeTawakkalWadaImageReference } from "../src/lib/cloudinary-tawakkal-assets";
+import { normalizeTawakkalWadaImageReference } from "../src/lib/cloudinary/cloudinary-tawakkal-assets";
 
 dotenv.config();
 

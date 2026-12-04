@@ -17,7 +17,7 @@ const orderRow = read("src/app/admin/orders/_components/order-row.tsx");
 const ordersHeader = read("src/app/admin/orders/_components/orders-header.tsx");
 const ordersHook = read("src/app/admin/orders/_hooks/use-admin-orders.ts");
 const ordersModals = read("src/app/admin/orders/_components/orders-modals.tsx");
-const orderRoute = read("src/app/api/admin/orders/[id]/route.ts");
+const orderRoute = read("src/app/api/admin/orders/[id]/route.ts") + "\n" + read("src/server/orders/services/admin-order-update.service.ts");
 
 test("unknown courier status can never render as a successful booking", () => {
   assert.ok(

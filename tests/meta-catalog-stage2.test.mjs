@@ -7,7 +7,7 @@ import { registerHooks } from "node:module";
 import { setDatabaseFailure, resetDb } from "./stubs/db-state.mjs";
 
 const DB_STUBS = {
-  "@/lib/mongodb": "tests/stubs/mongodb-stub.mjs",
+  "@/server/db/mongodb": "tests/stubs/mongodb-stub.mjs",
 };
 
 registerHooks({
@@ -55,8 +55,8 @@ registerHooks({
   },
 });
 
-const cryptoUtils = await import("../src/lib/security/token-encryption.ts");
-const graphClient = await import("../src/lib/integrations/meta/client.ts");
+const cryptoUtils = await import("../src/server/security/token-encryption.ts");
+const graphClient = await import("../src/server/meta/graph/client.ts");
 const connectionModule = await import(
   fs.existsSync("src/server/meta/catalog/meta-catalog-connection.ts")
     ? "../src/server/meta/catalog/meta-catalog-connection.ts"

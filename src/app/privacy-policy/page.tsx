@@ -3,11 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  ShieldCheck,
   Lock,
   Eye,
-  Server,
-  Cookie,
   UserCheck,
   Phone,
   Mail,
@@ -147,7 +144,7 @@ export default function PrivacyPolicyPage() {
               </li>
               <li>
                 <strong>{lang === "en" ? "Account Credentials: " : "অ্যাকাউন্ট সিকিউরিটি: "}</strong>
-                {lang === "en" ? "Encrypted password hashes (passwords are one-way hashed using industry-standard bcrypt and cannot be viewed by our staff)." : "ওয়ান-ওয়ে এনক্রিপ্টেড পাসওয়ার্ড (bcrypt হ্যাশ), যা কেউ দেখতে পারে না।"}
+                {lang === "en" ? "Encrypted password hashes (passwords are one-way hashed using industry-standard scrypt and cannot be viewed by our staff)." : "ওয়ান-ওয়ে এনক্রিপ্টেড পাসওয়ার্ড (scrypt হ্যাশ), যা কেউ দেখতে পারে না।"}
               </li>
               <li>
                 <strong>{lang === "en" ? "Transaction Logs: " : "লেনদেন বিবরণ: "}</strong>

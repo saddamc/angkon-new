@@ -4,8 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronDown, X } from "lucide-react";
-import type { CategoryNode } from "@/types/woocommerce";
-import { categoryDisplayName } from "@/utils/category-display";
+import type { CategoryNode } from "@/types/catalog";
+import { categoryDisplayName } from "@/lib/storefront/category-display";
 
 interface MobileMenuProps {
   categoryTree: CategoryNode[];

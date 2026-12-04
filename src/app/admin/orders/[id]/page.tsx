@@ -282,7 +282,7 @@ export default function AdminOrderDetailsPage({
           try {
             const res = await authFetch(`/api/payments/${encodeURIComponent(attemptId)}/refund`, {
               method: "POST",
-              body: JSON.stringify({ amount, reason }),
+              body: JSON.stringify({ amount, reason, idempotencyKey: crypto.randomUUID() }),
             });
             const body = await res.json().catch(() => ({}));
             notify(

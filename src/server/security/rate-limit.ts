@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import crypto from "crypto";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { RateLimitBucket } from "@/models/RateLimitBucket";
-import { getJwtSecret } from "@/lib/env";
+import { getJwtSecret } from "@/server/env";
 import { getServerConfig } from "@/server/env/config";
 import { securityLog } from "./security-log";
 import { isInfrastructureError, recordError } from "@/server/observability/error-buffer";

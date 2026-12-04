@@ -12,7 +12,7 @@ import {
   normalizeOrderStatus,
   computeOrderFinancials,
   evaluateReopenOrderEligibility,
-} from "../src/server/orders/workflow.ts";
+} from "../src/lib/orders/workflow.ts";
 import {
   mapSteadfastStatus,
   evaluateShipmentTransition,
@@ -177,7 +177,7 @@ test("3. Controlled Manual Status Management: Transition gating & exceptional ch
   assert.deepEqual(getAllowedNextStatuses("cancelled"), []);
 
   // API route verification for mandatory reasons and conditions
-  const routeSource = read("src/app/api/admin/orders/[id]/route.ts");
+  const routeSource = read("src/app/api/admin/orders/[id]/route.ts") + "\n" + read("src/server/orders/services/admin-order-update.service.ts");
   assert.match(
     routeSource,
     /ADMIN_REASON_REQUIRED/,
@@ -208,9 +208,9 @@ test("3. Controlled Manual Status Management: Transition gating & exceptional ch
 // ── 4. REOPEN CANCELLED ORDERS RECOVERY SYSTEM ───────────────────────────────
 test("4. Reopen Cancelled Orders: Preconditions, stock re-reservation & non-automatic safeguards", () => {
   // Dedicated route exists
-  const reopenRouteSource = read("src/app/api/admin/orders/[id]/reopen/route.ts");
+  const reopenRouteSource = read("src/app/api/admin/orders/[id]/reopen/route.ts") + "\n" + read("src/server/orders/services/order-reopen.service.ts");
   assert.ok(reopenRouteSource.length > 0, "Dedicated reopen route must exist");
-  assert.match(reopenRouteSource, /requireAdminSessionCore/, "Reopen route must require admin authorization");
+  assert.match(reopenRouteSource, /requireAdminSessionCore|withAdminRoute\(/, "Reopen route must require admin authorization");
   assert.match(reopenRouteSource, /reserveStockForOrder/, "Reopen route must re-check and re-reserve inventory");
   assert.match(reopenRouteSource, /ADMIN_REASON_REQUIRED/, "Reopen route must enforce minimum 3-char admin reason");
   assert.match(reopenRouteSource, /AdminAuditLog\.create/, "Reopen route must write immutable audit log");

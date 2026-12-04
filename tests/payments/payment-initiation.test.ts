@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { generateTranId } from "../../src/server/payments/utils/generate-tran-id.ts";
 import { isAmountValid } from "../../src/server/payments/utils/validate-amount.ts";
 import { redactSensitiveData } from "../../src/server/payments/utils/redact-sensitive-data.ts";
-import { maskSessionKey } from "../../src/server/payments/payment-idempotency.ts";
-import { PaymentStateMachine } from "../../src/server/payments/payment-state-machine.ts";
+import { maskSessionKey } from "../../src/server/payments/domain/payment-idempotency.ts";
+import { PaymentStateMachine } from "../../src/server/payments/domain/payment-state-machine.ts";
 
 test("payment initiation: generates correct tranId for attempts", () => {
   const tranId1 = generateTranId("ANG-261120-1001", 1);

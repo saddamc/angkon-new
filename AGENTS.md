@@ -7,3 +7,33 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Project rules (ANGKON)
+
+Read these before changing code. They sit outside the Next.js block above, so `next dev` will not overwrite them.
+
+### Database and environment
+- **One database per environment, chosen only by `DATABASE_URL`.** The app connects to exactly that URI. There is no silent rewriting, redirecting or unlock flag. `ALLOW_PRODUCTION_DB_ACCESS` and `DATABASE_URL_DEV` no longer exist; do not reintroduce them.
+- **Environment = `NODE_ENV` only** (`development`, `production`, `test`). `next dev` sets development; `next build` / `next start` set production. `APP_ENVIRONMENT`, `VERCEL_ENV` overrides and a "preview" environment no longer exist; do not reintroduce them. Any `next start` deployment, including staging, therefore runs as production.
+- **Env files (ShaplaTrade layout):** `.env.example` is the only committed template. `.env` (local) and `deploy/.env.production` (production, copied to the server as `/var/www/angkon/shared/.env`) are private and git-ignored. Keep the production file in `deploy/`, never the project root: Next.js would load it during local builds. Add every new variable to `.env.example`, with its production value as a `# Production:` note.
+- **Startup validation is strict everywhere** (`validateStartupEnv` in `src/server/env/env-schema.ts`, called from `src/instrumentation.ts`). Missing or invalid `DATABASE_URL` or `JWT_SECRET` (min 16 chars) stops the server in development and production. `next build` checks syntax only.
+- Logic lives in `src/server/env/` (`app-environment.ts`, `config.ts`, `env-schema.ts`) and `src/server/db/mongodb.ts`. Add new variables to the Zod schema, `config.ts` and `.env.example`.
+- Local `.env`: `PORT=3000`, `PRIMARY_TENANT_ID=angkon-main`, `DATABASE_URL`, `JWT_SECRET`. Do not set `NODE_ENV` in `.env`.
+- Payment (`SSLCOMMERZ_MODE`) and courier (`COURIER_MODE`) modes are independent of the database. Use `sandbox` and `mock` locally.
+- Never read, print or commit `.env` files or credentials. Tell the user which database `DATABASE_URL` targets before running anything that writes.
+
+### Code layout
+- `src/server/**` is server-only; `src/lib/**` is client-safe helpers only (no database, no secrets). Never import `src/server` from a `"use client"` file.
+- New server code goes in the matching `src/server/<domain>/` folder, using `domain/`, `services/`, `repositories/`, `providers/`, `schemas/`, `jobs/`, `utils/` as needed, and an `index.ts` barrel. Do not add new `lib/`, `utils/` or `services/` folders at the top of `src`.
+- The MongoDB connection is `@/server/db/mongodb`; the typed config is `@/server/env/config`.
+
+### Security
+- Server secrets never get a `NEXT_PUBLIC_` prefix. Do not log secrets, tokens or connection strings.
+- Payment success is confirmed only by server-side gateway validation, never by a browser redirect. Webhooks are verified (SSLCOMMERZ validation call, Steadfast HMAC).
+- See `SECURITY.md` and `docs/architecture/SECURITY-ARCHITECTURE.md`.
+
+### Verify before saying "done"
+Run `npm run typecheck`, `npm run lint`, then the relevant suites: `test:unit`, `test:contracts`, `test:payments`, `test:integration`, `test:services`, `test:regression`. New service tests go in `tests/services/` and replace model methods with `t.mock.method` (see `tests/services/helpers/fake-db.ts`); they never connect to a database. Report failures with their output rather than working around them.
+
+### Docs
+Operational docs are in `docs/` (see `docs/README.md`). Update them when behaviour changes, and do not describe features the code no longer has.

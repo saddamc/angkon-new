@@ -7,11 +7,11 @@ Thank you for contributing to the ANGKON e-commerce platform. To ensure high sta
 ## 1. Development Workflow & Environment Isolation
 
 1. **Database Safety:**
-   - Development and testing **MUST ALWAYS** connect to `angkon_dev` (never production `angkon`).
-   - The environment isolation guard (`src/server/env/app-environment.ts`) strictly rejects connecting to production databases outside production.
+   - The app uses exactly the database named in `DATABASE_URL`. It never rewrites, redirects or blocks it, so the URI you set is the database you touch.
+   - Local development and tests **MUST** point `DATABASE_URL` at `angkon_dev` / `angkon_test` (never production `angkon`). This is a convention you enforce in your own `.env`, not something the app does for you.
 2. **Environment Variables:**
    - Server-only credentials (e.g. `SSLCOMMERZ_STORE_PASSWORD`, `STEADFAST_API_KEY`, `JWT_SECRET`) must **never** be prefixed with `NEXT_PUBLIC_`.
-   - Copy `.env.example` to `.env.local` to get started.
+   - Copy `.env.example` to `.env` to get started.
 3. **Local Dev Server:**
    ```bash
    npm run dev       # Starts Next.js dev server on port 3001
@@ -30,7 +30,9 @@ npm run test:unit         # Fast unit tests (rate-limiting, sanitization, weight
 npm run test:contracts    # API contracts, schemas, admin order creation, courier reconciliation
 npm run test:payments     # SSLCOMMERZ gateway verification, refund safety, idempotency
 npm run test:integration  # Multi-courier (Steadfast, Pathao), weight calculation, lifecycle workflows
-npm run test:all          # Runs all 4 test tiers systematically
+npm run test:services     # Order services run with stubbed models (tests/services/, no database)
+npm run test:regression   # Source and behaviour checks in tests/*.test.mjs
+npm run test:all          # Runs all of the above in order
 ```
 
 ---

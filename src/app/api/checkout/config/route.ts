@@ -1,7 +1,7 @@
 ﻿import { NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { User } from "@/models/User";
-import { getSessionUserId } from "@/server/auth/auth";
+import { resolveSessionUserId } from "@/server/auth/auth";
 import { getCheckoutSettings } from "@/server/settings/checkout-settings";
 import {
   getSupportedOnlineChannels,
@@ -29,7 +29,7 @@ export const GET = withPublicRoute(
     } | null = null;
 
     try {
-      const userId = getSessionUserId(request);
+      const userId = await resolveSessionUserId(request);
       if (userId) {
         await connectToDatabase();
         const doc = await User.findById(userId).lean();

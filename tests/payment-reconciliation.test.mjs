@@ -4,7 +4,7 @@ import fs from "node:fs";
 import {
   createReturnToken,
   verifyReturnToken,
-} from "../src/server/payments/return-token-core.ts";
+} from "../src/server/payments/tokens/return-token-core.ts";
 
 const RETURN_SECRET = "test-return-token-secret";
 const createPaymentReturnToken = (orderNumber, now = Date.now()) =>
@@ -21,11 +21,11 @@ const read = (file) => fs.readFileSync(file, "utf8");
 const reconcile = [
   read("src/server/payments/services/reconcile-payment.ts"),
   read("src/server/payments/repositories/payment-attempt.repository.ts"),
-  read("src/server/payments/run-reconciliation.ts"),
+  read("src/server/payments/reconciliation/run-reconciliation.ts"),
 ].join("\n");
 const reconcileRoute = read("src/app/api/payment/sslcommerz/reconcile/route.ts");
-const adminPayments = read("src/app/api/admin/orders/[id]/payments/route.ts");
-const initiate = read("src/server/payments/initiate.ts");
+const adminPayments = read("src/app/api/admin/orders/[id]/payments/route.ts") + "\n" + read("src/server/orders/services/order-payment-history.service.ts");
+const initiate = read("src/server/payments/services/initiate-order-payment.ts");
 const initiateService = read("src/server/payments/services/initiate-payment.ts");
 const sslcommerz = read(fs.existsSync("src/server/payments/config/sslcommerz.ts") ? "src/server/payments/config/sslcommerz.ts" : "src/server/sslcommerz.ts");
 const hook = read("src/app/admin/orders/_hooks/use-admin-orders.ts");
@@ -99,7 +99,7 @@ test("reconcile cron is Hobby-compliant and registered", () => {
 });
 
 test("admin payments endpoint: authorized and sanitised", () => {
-  assert.ok(adminPayments.includes("requireAdminSessionCore"));
+  assert.match(adminPayments, /requireAdminSessionCore|withAdminRoute\(/);
   assert.ok(adminPayments.includes("Payment.find({ orderNumber: order.orderNumber })"));
   assert.ok(!adminPayments.includes("sessionKeyHash"), "never expose the session-key hash");
   assert.ok(!adminPayments.includes("gatewayPageUrl"), "never expose the gateway session URL");

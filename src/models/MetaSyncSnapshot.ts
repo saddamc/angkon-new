@@ -89,7 +89,7 @@ export interface IMetaSyncSnapshot extends Document {
 
 const MetaSyncSnapshotSchema = new Schema<IMetaSyncSnapshot>(
   {
-    tenantId: { type: String, required: true, default: "primary_store", index: true },
+    tenantId: { type: String, required: true, default: "angkon-main", index: true },
     syncType: {
       type: String,
       enum: ["events_reporting", "integrations", "assets", "emq_quality", "all"],

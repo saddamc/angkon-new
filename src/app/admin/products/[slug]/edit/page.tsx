@@ -10,7 +10,7 @@ import { ProductFormSkeleton } from "@/components/admin/product-form-skeleton";
 import {
   getSizeChartFromMeta,
   normalizeToMultiSectionChart,
-} from "@/utils/size-chart";
+} from "@/lib/storefront/size-chart";
 
 /* ─── Raw WC / MongoDB product shape ── */
 interface WCProductRaw {

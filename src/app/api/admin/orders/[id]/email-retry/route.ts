@@ -1,19 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withAdminRoute } from "@/server/http/with-admin-route";
-import { EmailDelivery } from "@/models/EmailDelivery";
-import { AdminAuditLog } from "@/models/AdminAuditLog";
-import { retryEmailDeliveryById } from "@/server/email/email-outbox.service";
+import {
+  listOrderEmailDeliveries,
+  retryOrderEmailDelivery,
+} from "@/server/orders/services/order-email.service";
 
 export const dynamic = "force-dynamic";
 
 const adminGet = withAdminRoute(async (_request, context) => {
   const orderNumber = String(context.params?.id || "").trim();
-  const deliveries = await EmailDelivery.find({ orderNumber })
-    .select(
-      "deduplicationKey notificationType recipient subject hasPdfAttachment status attemptCount maxAttempts nextAttemptAt providerMessageId providerAcceptedAt deliveredAt failedAt lastEventType lastError failureCategory createdAt updatedAt"
-    )
-    .sort({ createdAt: -1 })
-    .lean();
+  const deliveries = await listOrderEmailDeliveries(orderNumber);
 
   return NextResponse.json(
     { ok: true, deliveries },
@@ -30,15 +26,7 @@ const adminPost = withAdminRoute(async (request: NextRequest, context) => {
     return NextResponse.json({ ok: false, error: "deliveryId is required." }, { status: 400 });
   }
 
-  const result = await retryEmailDeliveryById(deliveryId);
-
-  await AdminAuditLog.create({
-    actor: context.user,
-    action: "order.email.retry",
-    targetType: "order",
-    targetId: orderNumber,
-    after: { deliveryId, ok: result.ok, status: result.status, error: result.error || null },
-  }).catch(() => {});
+  const result = await retryOrderEmailDelivery(orderNumber, deliveryId, context.user);
 
   return NextResponse.json(result, {
     status: result.ok ? 200 : 400,

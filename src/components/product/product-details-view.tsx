@@ -20,14 +20,14 @@ import {
   ReadyToWearSizeGuideModal,
   ReadyToWearSizeGuideContent,
 } from "@/components/product/ready-to-wear-size-guide-modal";
-import { getProductSizeChart, isMultiSectionSizeChart } from "@/utils/size-chart";
+import { getProductSizeChart, isMultiSectionSizeChart } from "@/lib/storefront/size-chart";
 import { useCartStore } from "@/store/cart-store";
 import type { WooProduct } from "@/types/product";
-import { getDisplayPrice } from "@/utils/price";
-import { fixPlainTextTablesAndLists } from "@/utils/rich-text";
-import { saveRecentlyViewed } from "@/utils/recently-viewed";
+import { getDisplayPrice } from "@/lib/storefront/price";
+import { fixPlainTextTablesAndLists } from "@/lib/storefront/rich-text";
+import { saveRecentlyViewed } from "@/lib/storefront/recently-viewed";
 import { trackViewContent, trackAddToCart, generateEventId } from "@/lib/fpixel";
-import { resolveColorStyle, getColorDisplayName } from "@/utils/color-swatches";
+import { resolveColorStyle, getColorDisplayName } from "@/lib/storefront/color-swatches";
 
 /* ── Helpers ────────────────────────────────────────────────────────── */
 

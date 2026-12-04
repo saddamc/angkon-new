@@ -32,13 +32,46 @@ This document outlines the threat modeling, potential attack vectors, and engine
 | `POST /api/payments/[attemptId]/refund` | Administrator | Admin session + mandatory reason |
 | `POST /api/payments/[attemptId]/reconcile` | Administrator | Admin session |
 | `POST /api/payments/[attemptId]/note` | Administrator | Admin session + mandatory note |
-| `GET|POST /api/payments/reconcile` | Administrator or cron | Admin session, or `Bearer <CRON_SECRET>` / `?key=`; fails closed |
+| `GET|POST /api/payments/reconcile` | Administrator or cron | Admin session, or `Authorization: Bearer <CRON_SECRET>` (header only, never the URL); fails closed |
 | `POST /api/payments/sslcommerz/ipn` | SSLCOMMERZ only | Durable inbox + validator API; forged failures are ignored |
 | `POST /api/payments/sslcommerz/{success,fail,cancel}` | Browser return | Never trusted alone; success requires `val_id`, failure requires validator confirmation |
 
 Money-moving operations (`initiate`, `retry`) are never authorized by an order
 number alone. Order numbers are sequential and therefore enumerable; they are
 not secrets.
+
+The bodies of `initiate`, `retry` and `refund` are checked by Zod schemas in
+`src/server/payments/schemas/payment-bodies.schema.ts` before any payment work:
+the order number is text (at most 64 characters), an idempotency key is text (at
+most 128), a refund amount is a positive number or numeric string (`true` is no
+longer read as 1) and a refund reason is 1 to 500 characters. The old messages
+are kept for the cases the routes already refused; every refusal is 400 with
+`code: "VALIDATION_ERROR"`. Tests: `tests/services/payment-route-bodies.test.ts`.
+
+A validated payment counts only for the attempt it was made for
+(`VerifyPaymentService.verifyForAttempt`, used by the callback, IPN and
+reconciler): the gateway's `tran_id` must equal the attempt's own `tran_id`
+(another attempt of the same order is not enough), and a `val_id` already
+stored on another attempt is refused. Both cases send the attempt to manual
+review (`tran_id_mismatch`, `val_id_reused`) instead of confirming it. Tests:
+`tests/services/payment-val-id-binding.test.ts`.
+
+A gateway refund is sent once per submission. The admin pages send a new
+`idempotencyKey` with each click (the route also accepts an
+`Idempotency-Key` header); a request repeated with the same key, even
+concurrently, returns the first refund. A second identical refund (same
+payment, amount and reason) within 2 minutes is treated as a double-submit and
+returns the first refund; a different amount or reason is a new refund. Tests:
+`tests/services/refund-idempotency.test.ts`.
+
+### Admin role policy (decided 2026-12-04)
+
+"Administrator" in the matrix above means any active admin or superadmin. By
+decision of the store owner, gateway refunds, payment reconciliation, promo
+codes, shipping and policy settings, products and system diagnostics stay open
+to every admin. Only the checkout and courier settings and the Meta / pixel
+areas (`src/server/auth/admin-paths.ts`) are superadmin-only. Audit item M-7
+(inconsistent role policy) is therefore accepted as intended, not a defect.
 
 ## 3. Customer PII & IP Address Privacy
 

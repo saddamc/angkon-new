@@ -6,11 +6,11 @@ import {
   checkCourierBookingEligibility,
   computeOrderFinancials,
   getAllowedNextStatuses,
-} from "../src/server/orders/workflow.ts";
+} from "../src/lib/orders/workflow.ts";
 import {
   COURIER_PROVIDER_LIST,
   normalizeCourierSettings,
-} from "../src/server/courier/core/tracking.ts";
+} from "../src/lib/courier/tracking.ts";
 
 const read = (file) => fs.readFileSync(file, "utf8");
 
@@ -172,9 +172,9 @@ test("Stage 3 & Stage 7 courier UI list exposes only Steadfast active and Pathao
 test("Stage 5 & Rules 9, 10, 11, 12 enforced in CourierService, sync, and admin APIs", () => {
   const service = read((fs.existsSync("src/server/courier/core/courier-service.ts") ? "src/server/courier/core/courier-service.ts" : "src/server/courier/courier-service.ts"));
   const sync = read((fs.existsSync("src/server/courier/core/sync.ts") ? "src/server/courier/core/sync.ts" : "src/server/courier/sync.ts"));
-  const settlementRoute = read("src/app/api/admin/orders/[id]/settlement/route.ts");
-  const detailsRoute = read("src/app/api/admin/orders/[id]/details/route.ts");
-  const manualPayRoute = read("src/app/api/admin/orders/[id]/payments/manual/route.ts");
+  const settlementRoute = read("src/app/api/admin/orders/[id]/settlement/route.ts") + "\n" + read("src/server/orders/services/order-settlement.service.ts");
+  const detailsRoute = read("src/app/api/admin/orders/[id]/details/route.ts") + "\n" + read("src/server/orders/services/order-details.service.ts");
+  const manualPayRoute = read("src/app/api/admin/orders/[id]/payments/manual/route.ts") + "\n" + read("src/server/orders/services/order-manual-payment.service.ts");
 
   assert.ok(service.includes("checkCourierBookingEligibility"));
   assert.ok(service.includes("computeOrderFinancials"));
@@ -189,9 +189,9 @@ test("Stage 5 & Rules 9, 10, 11, 12 enforced in CourierService, sync, and admin 
   assert.ok(!sync.includes('orderUpdate.codSettlementStatus = "settled"'));
 
   // Rule 11 & 12: admin session + audit log on settlement and manual payments
-  assert.ok(settlementRoute.includes("requireAdminSessionCore"));
+  assert.match(settlementRoute, /requireAdminSessionCore|withAdminRoute\(/);
   assert.ok(settlementRoute.includes("AdminAuditLog.create"));
-  assert.ok(detailsRoute.includes("requireAdminSessionCore"));
-  assert.ok(manualPayRoute.includes("requireAdminSessionCore"));
+  assert.match(detailsRoute, /requireAdminSessionCore|withAdminRoute\(/);
+  assert.match(manualPayRoute, /requireAdminSessionCore|withAdminRoute\(/);
   assert.ok(manualPayRoute.includes("AdminAuditLog.create"));
 });

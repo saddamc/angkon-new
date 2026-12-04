@@ -51,7 +51,7 @@ Total: 29 passed (100%), 0 failed, 0 skipped
 
 | Finding | Severity | Description | Remediation Applied | Verification |
 |---|---|---|---|---|
-| **SEC-01** | **CRITICAL** | Account Takeover & Profile Overwrite via Guest Checkout | Restricted session cookie issuance and profile overwrite in [`src/app/api/orders/route.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/app/api/orders/route.ts) strictly to authorized sessions (`account.status === "signed_in" \|\| account.status === "created"`). Unauthenticated guests can no longer hijack accounts by entering existing emails. | Verified in `e2e/security-and-auth.spec.ts` |
+| **SEC-01** | **CRITICAL** | Account Takeover & Profile Overwrite via Guest Checkout | Restricted session cookie issuance and profile overwrite in [`src/app/api/orders/route.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/app/api/orders/route.ts) to customers already signed in with the order email (`checkoutSessionUser` in `src/server/orders/services/order-create.service.ts`). Since audit H-2 an account created at checkout is no longer signed in; see `tests/services/customer-order-access.test.ts`. Unauthenticated guests can no longer hijack accounts by entering existing emails. | Verified in `e2e/security-and-auth.spec.ts` |
 | **SEC-02** | **CRITICAL** | Hardcoded Admin Credentials & JWT Secrets | Added production runtime guards in [`src/app/api/admin/login/route.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/app/api/admin/login/route.ts) to prevent deployment with default credentials or fallback secrets. | Verified |
 | **SEC-03** | **HIGH** | Timing Attacks on Password & Token Comparisons | Implemented constant-time string comparison (`timingSafeEqualStr`) using Node.js `crypto.timingSafeEqual` in [`src/app/api/admin/login/route.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/app/api/admin/login/route.ts). | Verified in `e2e/security-and-auth.spec.ts` |
 | **SEC-04** | **HIGH** | Client IP Spoofing on Rate Limiting | Hardened `clientIp` in [`src/server/rate-limit.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/server/rate-limit.ts) to prioritize reverse proxy headers (`cf-connecting-ip`, `x-real-ip`) and read the rightmost non-spoofed IP from `x-forwarded-for`. | Verified |
@@ -76,8 +76,8 @@ Empirical benchmark execution conducted with `scripts/load-test.mjs` (Autocannon
 ### High-Concurrency Assessment & Roadmap for 10,000 VUs
 1. **Single-Node Physical Capacity**: Reliably handles **up to 100 concurrent VUs (~20 RPS)**. Above 100–250 concurrent VUs on a single Node process, CPU saturation from React Server Component (SSR) rendering and socket queue exhaustion occur.
 2. **Code-Level Bottlenecks Remediated**:
-   - `maxPoolSize` expanded from 10 to 25+ in [`src/lib/mongodb.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/lib/mongodb.ts#L54).
-   - Database tripwire failure cooldown reduced from 5,000ms to 1,000ms in [`src/lib/mongodb.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/lib/mongodb.ts#L27), eliminating cascading blackout rejections.
+   - `maxPoolSize` expanded from 10 to 25+ in [`src/server/db/mongodb.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/server/db/mongodb.ts#L54).
+   - Database tripwire failure cooldown reduced from 5,000ms to 1,000ms in [`src/server/db/mongodb.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/server/db/mongodb.ts#L27), eliminating cascading blackout rejections.
    - Public caching enabled on catalog routes (`s-maxage=30`) in [`src/app/api/categories/route.ts`](file:///d:/Client%20Project/✅%20Agkon-New/src/app/api/categories/route.ts#L11).
 3. **Architecture Required for 10,000 VUs in Production**:
    - **Edge CDN (Cloudflare / Fastly / Vercel Edge)**: Must cache catalog pages and product listings so 95% of the 10,000 users are served in < 30ms from edge POPs without reaching Node.js or MongoDB Atlas.

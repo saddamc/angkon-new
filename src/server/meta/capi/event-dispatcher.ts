@@ -1,7 +1,7 @@
 ﻿import crypto from "crypto";
 import { MetaEventLog } from "@/models/MetaEventLog";
 import { getAppEnvironment } from "@/server/env/app-environment";
-import { normalizeMetaContentId, normalizeMetaContentIds } from "@/lib/meta-product-id";
+import { normalizeMetaContentId, normalizeMetaContentIds } from "@/lib/meta/meta-product-id";
 import { getPixelSettings, DEFAULT_TENANT_ID } from "@/server/meta/pixel/pixel-settings";
 import type { MetaCapiEventPayload, MetaCapiResponse } from "./types";
 import { MAX_RETRY_ATTEMPTS } from "./types";

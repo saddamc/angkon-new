@@ -8,8 +8,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (file) => readFileSync(file, "utf8");
-const ordersApi = read("src/app/api/admin/orders/route.ts");
-const orderPatchApi = read("src/app/api/admin/orders/[id]/route.ts");
+const ordersApi = read("src/app/api/admin/orders/route.ts") + "\n" + read("src/server/orders/services/order-query.service.ts") + "\n" + read("src/server/orders/services/admin-order.service.ts");
+const orderPatchApi = read("src/app/api/admin/orders/[id]/route.ts") + "\n" + read("src/server/orders/services/admin-order-update.service.ts");
 const orderRow = read("src/app/admin/orders/_components/order-row.tsx");
 const statusModal = read("src/app/admin/orders/_components/orders-modals.tsx");
 const printLabel = read("src/app/admin/orders/_components/print-label.ts");

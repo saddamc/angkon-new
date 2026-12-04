@@ -1,4 +1,4 @@
-import { isTransientDatabaseError } from "@/lib/mongodb-dns";
+import { isTransientDatabaseError } from "@/server/db/mongodb-dns";
 
 /**
  * In-memory ring buffer of recent server and background errors, adapted from ShaplaTrade's
@@ -31,8 +31,21 @@ export interface RecentErrorEntry {
 
 const MAX_ENTRIES = 200;
 
+/**
+ * Receives every ERROR or CRITICAL entry, with the original error when the
+ * caller had one. `src/server/observability/error-reporter.ts` installs one
+ * that forwards to Sentry when SENTRY_DSN is set. This module never imports
+ * Sentry itself, so edge code that records errors stays light.
+ */
+export type ErrorSink = (entry: RecentErrorEntry, error?: unknown) => void;
+
 declare global {
   var __angkonErrorBuffer: RecentErrorEntry[] | undefined;
+  var __angkonErrorSink: ErrorSink | undefined;
+}
+
+export function setErrorSink(sink: ErrorSink | undefined): void {
+  globalThis.__angkonErrorSink = sink;
 }
 
 function getBuffer(): RecentErrorEntry[] {
@@ -73,11 +86,19 @@ export function isInfrastructureError(error: unknown): boolean {
   );
 }
 
-export function recordError(entry: RecentErrorEntry): void {
+export function recordError(entry: RecentErrorEntry, error?: unknown): void {
   const buf = getBuffer();
   buf.push(entry);
   if (buf.length > MAX_ENTRIES) {
     buf.splice(0, buf.length - MAX_ENTRIES);
+  }
+  const sink = globalThis.__angkonErrorSink;
+  if (sink && SEVERITY_RANK[entry.severity] >= SEVERITY_RANK.ERROR) {
+    try {
+      sink(entry, error);
+    } catch {
+      // Reporting must never break the request that failed.
+    }
   }
 }
 
@@ -100,7 +121,7 @@ export function recordBackgroundError(
     code,
     stack: err instanceof Error ? err.stack : undefined,
     severity: severity ?? (infra ? "CRITICAL" : "ERROR"),
-  });
+  }, err);
 }
 
 export function getRecentErrors(

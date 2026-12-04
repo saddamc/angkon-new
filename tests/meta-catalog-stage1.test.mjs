@@ -9,7 +9,7 @@ import { setProducts } from "./stubs/db-state.mjs";
 // Redirect the database modules to in-memory stubs so the endpoint tests do
 // not require a live MongoDB connection.
 const DB_STUBS = {
-  "@/lib/mongodb": "tests/stubs/mongodb-stub.mjs",
+  "@/server/db/mongodb": "tests/stubs/mongodb-stub.mjs",
   "@/models/Product": "tests/stubs/product-stub.mjs",
 };
 
@@ -58,7 +58,7 @@ registerHooks({
   },
 });
 
-const meta = await import("../src/lib/integrations/meta/index.ts");
+const meta = await import("../src/server/meta/graph/index.ts");
 const realProducts = JSON.parse(
   fs.readFileSync(path.resolve(process.cwd(), "src/data/real-products.json"), "utf8")
 );

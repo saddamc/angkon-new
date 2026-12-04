@@ -56,7 +56,7 @@ import type {
   CatalogCategoryCoverage,
   CatalogFeedCounts,
   FeedValidationIssue,
-} from "@/lib/meta-catalog";
+} from "@/lib/meta/meta-catalog";
 
 interface FeedInfo {
   environment: string;

@@ -2,9 +2,11 @@
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
 import { ProcessRefundService } from "@/server/payments/services/process-refund";
 import { PaymentRefundRepository } from "@/server/payments/repositories/payment-refund.repository";
-import { PaymentError } from "@/server/payments/payment-errors";
+import { PaymentError } from "@/server/payments/domain/payment-errors";
 import { isValidObjectId } from "@/server/payments/utils/object-id";
 import { clientIp, createRateLimitResponse, hashIp, rateLimit } from "@/server/security/rate-limit";
+import { reportError } from "@/server/observability/error-reporter";
+import { refundPaymentBodySchema, readPaymentBody } from "@/server/payments/schemas/payment-bodies.schema";
 
 export async function POST(
   req: NextRequest,
@@ -35,23 +37,24 @@ export async function POST(
   }
 
   try {
-    const body = await req.json().catch(() => ({}));
-    const amount = Number(body.amount);
-    const reason = typeof body.reason === "string" ? body.reason.trim() : "";
-
-    if (!amount || isNaN(amount) || amount <= 0) {
-      return NextResponse.json({ ok: false, error: "Valid refund amount is required." }, { status: 400 });
-    }
-
-    if (!reason) {
-      return NextResponse.json({ ok: false, error: "Refund reason is required." }, { status: 400 });
-    }
+    // The Idempotency-Key header wins over a body idempotencyKey (audit M-6).
+    const rawBody = await req.json().catch(() => ({}));
+    const headerKey = req.headers.get("idempotency-key");
+    const parsed = readPaymentBody(
+      refundPaymentBodySchema,
+      headerKey !== null && rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
+        ? { ...rawBody, idempotencyKey: headerKey }
+        : rawBody
+    );
+    if (!parsed.ok) return parsed.response;
+    const { amount, reason, idempotencyKey } = parsed.data;
 
     const result = await ProcessRefundService.initiateRefund({
       attemptId,
       amount,
       reason,
       requestedBy: auth.user || "admin",
+      idempotencyKey: idempotencyKey || undefined,
     });
 
     return NextResponse.json({ ok: true, data: result });
@@ -62,6 +65,7 @@ export async function POST(
         { status: err.statusCode || 400 }
       );
     }
+    reportError(err, { area: "payments", action: "refund", extra: { attemptId } });
     const message = err instanceof Error ? err.message : "Internal refund processing error";
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }

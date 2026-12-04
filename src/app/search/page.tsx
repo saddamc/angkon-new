@@ -1,4 +1,4 @@
-import { getProducts } from "@/services/products.service";
+import { getStorefrontProducts as getProducts } from "@/server/products/storefront";
 import { ProductGrid } from "@/components/product/product-grid";
 
 export const dynamic = "force-dynamic";

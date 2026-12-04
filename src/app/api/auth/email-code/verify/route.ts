@@ -1,8 +1,8 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { User } from "@/models/User";
-import { EMAIL_REGEX, normalizeEmail, setSessionCookie } from "@/server/auth/auth";
+import { EMAIL_REGEX, bumpSessionVersion, normalizeEmail, sessionUserOf, setSessionCookie } from "@/server/auth/auth";
 import { consumeEmailCode, isWellFormedCode } from "@/server/auth/email-code";
 import { withPublicRoute, parseJsonBody, Errors } from "@/server/http";
 import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
@@ -101,6 +101,8 @@ export const POST = withPublicRoute(
     }
 
     if (!user.emailVerified) {
+      // Verifying ends sessions issued before for this address.
+      bumpSessionVersion(user);
       user.emailVerified = true;
       user.emailVerifiedAt = new Date();
       user.verifyTokenHash = null; // any older link is no longer needed
@@ -111,7 +113,7 @@ export const POST = withPublicRoute(
     await user.save();
 
     const response = NextResponse.json({ ok: true, user: publicUser(user) });
-    setSessionCookie(response, { id: String(user._id), email: user.email, name: user.name, role: user.role });
+    setSessionCookie(response, sessionUserOf(user));
     return response;
   },
   { autoConnectDb: false, defaultErrorMessage: "Verification failed. Please try again." }

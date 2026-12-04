@@ -4,7 +4,7 @@ import fs from "node:fs";
 import {
   createReturnToken,
   verifyReturnToken,
-} from "../src/server/payments/return-token-core.ts";
+} from "../src/server/payments/tokens/return-token-core.ts";
 
 /**
  * Enterprise payment hardening regression suite.
@@ -17,7 +17,7 @@ import {
 
 const read = (file) => fs.readFileSync(file, "utf8");
 
-const stateMachine = read("src/server/payments/payment-state-machine.ts");
+const stateMachine = read("src/server/payments/domain/payment-state-machine.ts");
 const attemptRepository = read("src/server/payments/repositories/payment-attempt.repository.ts");
 const initiateRoute = read("src/app/api/payments/sslcommerz/initiate/route.ts");
 const retryRoute = read("src/app/api/payments/[attemptId]/retry/route.ts");
@@ -33,7 +33,7 @@ const refundService = read("src/server/payments/services/process-refund.ts");
 const expireService = read("src/server/payments/services/expire-payment-attempts.ts");
 const adminPage = read("src/app/admin/payments/page.tsx");
 const statusPage = read("src/app/checkout/payment/result/page.tsx");
-const capi = read("src/server/payments/capi.ts");
+const capi = read("src/server/payments/services/payment-capi.ts");
 const csrf = read(fs.existsSync("src/server/security/csrf.ts") ? "src/server/security/csrf.ts" : "src/server/csrf.ts");
 const vercel = JSON.parse(read("vercel.json"));
 
@@ -155,15 +155,19 @@ test("status token is bound to the attempt and expires", () => {
 });
 
 test("legacy rows without expectedAmount are still verified against their amount", () => {
+  // The callback and IPN verify through verifyForAttempt (audit M-1), which
+  // applies the fallback; tests/services/payment-val-id-binding.test.ts runs it.
   const successService = read("src/server/payments/services/process-success.ts");
   const ipn = read("src/server/payments/services/process-ipn.ts");
-  assert.ok(successService.includes("attempt.expectedAmount ?? attempt.amount"));
-  assert.ok(ipn.includes("attempt.expectedAmount ?? attempt.amount"));
+  const verify = read("src/server/payments/services/verify-payment.ts");
+  assert.ok(successService.includes("VerifyPaymentService.verifyForAttempt("));
+  assert.ok(ipn.includes("VerifyPaymentService.verifyForAttempt("));
+  assert.ok(verify.includes("attempt.expectedAmount ?? attempt.amount"));
   assert.ok(adminPage.includes('$ifNull: ["$expectedAmount", "$amount"]'));
 });
 
 test("reconciliation dry-run is read-only and reports queue counters", () => {
-  const inspection = read("src/server/payments/reconcile-inspection.ts");
+  const inspection = read("src/server/payments/reconciliation/reconcile-inspection.ts");
   const probe = read("scripts/sandbox/probe-integrations.mjs");
   assert.ok(reconcileRoute.includes("dryRun"));
   assert.ok(reconcileRoute.includes("inspectReconciliationQueue"));

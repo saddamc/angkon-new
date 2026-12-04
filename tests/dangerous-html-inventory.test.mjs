@@ -83,7 +83,7 @@ test("the Meta Pixel id is validated before it is interpolated into a script", (
 });
 
 test("product HTML is sanitised with an allow-list, not a regex strip", () => {
-  const source = fs.readFileSync("src/lib/security/sanitize-product-html.ts", "utf8");
+  const source = fs.readFileSync("src/server/security/sanitize-product-html.ts", "utf8");
 
   assert.ok(source.includes('import "server-only"'), "sanitiser must stay server-only");
   assert.ok(source.includes("sanitize-html"), "use a maintained sanitiser");

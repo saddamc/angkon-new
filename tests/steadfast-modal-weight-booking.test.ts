@@ -14,7 +14,7 @@ import {
 import {
   computeOrderFinancials,
   checkCourierBookingEligibility,
-} from "../src/server/orders/workflow";
+} from "../src/lib/orders/workflow";
 import { normalizeBdPhone } from "../src/server/courier/providers/steadfast/utils";
 import { MockSteadfastProvider } from "../src/server/courier/mock/steadfast";
 

@@ -1,7 +1,7 @@
 import "server-only";
 import { EJSON } from "bson";
 import type { AnyBulkWriteOperation, Document } from "mongodb";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 
 /**
  * Whole-database backup and restore.

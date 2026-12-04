@@ -1,9 +1,9 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 import type { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { User, IUser } from "@/models/User";
-import { getJwtSecret } from "@/lib/env";
+import { getJwtSecret } from "@/server/env";
 import { getServerConfig, resolveSiteUrlFromEnv } from "@/server/env/config";
 
 export const AUTH_COOKIE_NAME = "angkon_user_token";
@@ -13,8 +13,20 @@ export interface AuthTokenPayload {
   email: string;
   name: string;
   role: "customer" | "admin" | "superadmin";
+  /** Session version (User.sessionVersion) at issue time. Absent on tokens issued before versions existed. */
+  sv?: number;
   iat: number;
   exp: number;
+}
+
+/** What a customer session token is issued for. */
+export interface SessionUser {
+  id: string;
+  email: string;
+  name: string;
+  role: "customer" | "admin" | "superadmin";
+  /** The account's current User.sessionVersion (0 when unset). */
+  sessionVersion?: number;
 }
 
 // ── 1. Secure Password Hashing via crypto.scryptSync ─────────────────────────
@@ -53,12 +65,7 @@ function base64UrlDecode(str: string): string {
   return Buffer.from(base64, "base64").toString("utf-8");
 }
 
-export function createAuthToken(user: {
-  id: string;
-  email: string;
-  name: string;
-  role: "customer" | "admin" | "superadmin";
-}): string {
+export function createAuthToken(user: SessionUser): string {
   const header = base64UrlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }));
   const now = Math.floor(Date.now() / 1000);
   const payload: AuthTokenPayload = {
@@ -66,6 +73,7 @@ export function createAuthToken(user: {
     email: user.email.toLowerCase(),
     name: user.name,
     role: user.role,
+    sv: user.sessionVersion ?? 0,
     iat: now,
     exp: now + 60 * 60 * 24 * 30, // 30 days session
   };
@@ -125,7 +133,8 @@ export async function getCurrentUser(): Promise<IUser | null> {
 
     await connectToDatabase();
     const user = await User.findById(payload.sub).select("-password").lean();
-    return (user as unknown as IUser) ?? null;
+    if (!user || !isSessionCurrent(payload, user)) return null;
+    return user as unknown as IUser;
   } catch {
     return null;
   }
@@ -134,10 +143,7 @@ export async function getCurrentUser(): Promise<IUser | null> {
 // ── 4. Session cookie helpers ────────────────────────────────────────────────
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
-export function setSessionCookie(
-  response: NextResponse,
-  user: { id: string; email: string; name: string; role: "customer" | "admin" | "superadmin" },
-): void {
+export function setSessionCookie(response: NextResponse, user: SessionUser): void {
   response.cookies.set(AUTH_COOKIE_NAME, createAuthToken(user), {
     httpOnly: true,
     secure: getServerConfig().env.nodeEnvIsProduction,
@@ -147,11 +153,58 @@ export function setSessionCookie(
   });
 }
 
-/** User id from the session cookie on an API request, or null. */
-export function getSessionUserId(request: NextRequest): string | null {
+/**
+ * True when a verified token still matches the account: its version equals
+ * User.sessionVersion. A token issued before versions existed (no `sv`) is
+ * accepted only for a verified email, so sessions handed out for unverified
+ * emails (for example at checkout) end now.
+ */
+export function isSessionCurrent(
+  payload: Pick<AuthTokenPayload, "sv">,
+  user: { sessionVersion?: number | null; emailVerified?: boolean | null }
+): boolean {
+  if (payload.sv === undefined || payload.sv === null) {
+    return Boolean(user.emailVerified) && !user.sessionVersion;
+  }
+  return payload.sv === (user.sessionVersion ?? 0);
+}
+
+/**
+ * User id from the session cookie on an API request, or null. Checks the
+ * account still exists and the session has not been ended (session version),
+ * so it reads the database.
+ */
+export async function resolveSessionUserId(request: NextRequest): Promise<string | null> {
   const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
   if (!token) return null;
-  return verifyAuthToken(token)?.sub ?? null;
+  const payload = verifyAuthToken(token);
+  if (!payload?.sub) return null;
+  await connectToDatabase();
+  const user = await User.findById(payload.sub).select("sessionVersion emailVerified").lean();
+  if (!user || !isSessionCurrent(payload, user)) return null;
+  return payload.sub;
+}
+
+/** Ends every session of this account; issue a new cookie afterwards if the caller stays signed in. */
+export function bumpSessionVersion(user: { sessionVersion?: number }): void {
+  user.sessionVersion = (user.sessionVersion ?? 0) + 1;
+}
+
+/** The SessionUser for a user document. */
+export function sessionUserOf(user: {
+  _id: unknown;
+  email: string;
+  name: string;
+  role: "customer" | "admin" | "superadmin";
+  sessionVersion?: number;
+}): SessionUser {
+  return {
+    id: String(user._id),
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    sessionVersion: user.sessionVersion ?? 0,
+  };
 }
 
 // ── 5. Passwords ─────────────────────────────────────────────────────────────

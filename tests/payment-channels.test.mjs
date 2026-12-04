@@ -15,16 +15,16 @@ import { readFileSync } from "node:fs";
 const read = (file) => readFileSync(file, "utf8");
 const orderModel = read("src/models/Order.ts");
 const ordersRoute = read("src/app/api/orders/route.ts");
-const initiate = read("src/server/payments/initiate.ts");
-const adminOrderRoute = read("src/app/api/admin/orders/[id]/route.ts");
-const adminOrdersList = read("src/app/api/admin/orders/route.ts");
+const initiate = read("src/server/payments/services/initiate-order-payment.ts");
+const adminOrderRoute = read("src/app/api/admin/orders/[id]/route.ts") + "\n" + read("src/server/orders/services/admin-order-update.service.ts");
+const adminOrdersList = read("src/app/api/admin/orders/route.ts") + "\n" + read("src/server/orders/services/order-query.service.ts") + "\n" + read("src/server/orders/services/admin-order.service.ts");
 const orderRow = read("src/app/admin/orders/_components/order-row.tsx");
 const myAccount = [
   read("src/components/account/account-invoice-modal.tsx"),
   read("src/components/account/account-order-card.tsx"),
 ].join("\n");
 const trackPage = read("src/app/track/page.tsx");
-const emailTemplates = read("src/lib/email/templates.ts");
+const emailTemplates = read("src/server/email/templates.ts");
 const sharedHelper = read("src/lib/payment-methods.ts");
 
 test("Order schema accepts the storefront card channel", () => {

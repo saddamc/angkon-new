@@ -1,5 +1,5 @@
 /**
- * Controllable stand-in for `@/lib/integrations/meta/client`.
+ * Controllable stand-in for `@/server/meta/graph/client`.
  *
  * Tests drive the Graph response (or failure) directly instead of reaching
  * Meta over the network.

@@ -7,7 +7,7 @@ import {
   checkCourierBookingEligibility,
   computeOrderFinancials,
   normalizeOrderStatus,
-} from "@/server/orders/workflow";
+} from "@/lib/orders/workflow";
 import { commitStockForOrder, releaseStockForOrder } from "@/server/products/stock";
 import { steadfastAdapter } from "../providers/steadfast";
 import { mockSteadfastProvider } from "../mock/steadfast";
@@ -22,7 +22,7 @@ import {
   getCourierLabel,
   type ApiCourierProvider,
   type CourierSettings,
-} from "./tracking";
+} from "@/lib/courier/tracking";
 import type {
   CourierAdapter,
   CourierErrorCode,

@@ -1,17 +1,17 @@
 import crypto from "node:crypto";
 import { Types } from "mongoose";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import {
   EmailDelivery,
   type IEmailDelivery,
   type EmailNotificationType,
 } from "@/models/EmailDelivery";
 import { Order } from "@/models/Order";
-import { sendEmail, getOrderNotificationEmails, type SendEmailResult, type EmailAttachment } from "@/lib/email/resend";
-import { getCustomerOrderEmailHtml, getAdminOrderEmailHtml, type EmailOrderData } from "@/lib/email/templates";
-import { getPaymentInvoiceEmailHtml, type PaymentInvoiceEmailData } from "@/lib/email/invoice-email";
-import { generateOrderInvoicePdf, type InvoicePdfInput } from "@/lib/invoice/invoice-pdf";
-import type { ResendWebhookPayload } from "@/lib/email/resend-webhook";
+import { sendEmail, getOrderNotificationEmails, type SendEmailResult, type EmailAttachment } from "@/server/integrations/resend";
+import { getCustomerOrderEmailHtml, getAdminOrderEmailHtml, type EmailOrderData } from "@/server/email/templates";
+import { getPaymentInvoiceEmailHtml, type PaymentInvoiceEmailData } from "@/server/email/invoice-email";
+import { generateOrderInvoicePdf, type InvoicePdfInput } from "@/server/orders/invoice/invoice-pdf";
+import type { ResendWebhookPayload } from "@/server/email/resend-webhook";
 
 const STALE_CLAIM_MS = 5 * 60 * 1000; // 5 minutes
 const DEFAULT_MAX_ATTEMPTS = 6;

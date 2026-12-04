@@ -37,6 +37,15 @@ function assertCheck(name, passed, detail) {
   }
 }
 
+/** Advisory check: prints a warning but does not fail the run (operator's choice). */
+function warnCheck(name, ok, detail) {
+  if (ok) {
+    console.log(`  [PASS] ${name}${detail ? ` (${detail})` : ""}`);
+  } else {
+    console.warn(`  [WARN] ${name}${detail ? `: ${detail}` : ""}`);
+  }
+}
+
 async function run() {
   console.log("================================================================================");
   console.log(" ANGKON — Master Engineering Audit: Environment Isolation Verification");
@@ -57,7 +66,7 @@ async function run() {
   } = await import("../src/server/payments/config/sslcommerz.ts");
 
   const { getCourierModeConfig } = await import("../src/server/courier/core/courier-mode.ts");
-  const { connectToDatabase } = await import("../src/lib/mongodb.ts");
+  const { connectToDatabase } = await import("../src/server/db/mongodb.ts");
 
   // ── 1. Resolved Environment ──
   console.log("1. Environment Resolution:");
@@ -106,15 +115,21 @@ async function run() {
   try {
     const conn = await connectToDatabase();
     const actualConnectedDb = conn.connection.name;
+    // Single-DB model: the app must connect to exactly the configured database.
     assertCheck(
-      "Connected Database Matches Expected Name Exactly",
-      actualConnectedDb === expectedDb,
-      `Connected: "${actualConnectedDb}" (Expected: "${expectedDb}")`
+      "Connected Database Matches DATABASE_URL Exactly (no rewriting)",
+      actualConnectedDb === isolationResult.actualDatabase,
+      `Connected: "${actualConnectedDb}" (Configured: "${isolationResult.actualDatabase}")`
     );
-    assertCheck(
-      "Connected Database is NOT Production 'angkon' in Development/Preview",
+    warnCheck(
+      `Connected Database Is the Recommended "${expectedDb}" for ${currentEnv}`,
+      actualConnectedDb === expectedDb,
+      `Connected to "${actualConnectedDb}" by choice in DATABASE_URL`
+    );
+    warnCheck(
+      "Non-Production Server Is Not Using Production 'angkon'",
       currentEnv === "production" ? true : actualConnectedDb !== "angkon",
-      `Database "${actualConnectedDb}" verified non-production`
+      `Database "${actualConnectedDb}"`
     );
   } catch (err) {
     assertCheck("Database Connection Succeeded", false, err.message);
@@ -124,27 +139,19 @@ async function run() {
   console.log("\n5. Cross-Environment Access Denial Tests:");
   const mockProdUri = "mongodb+srv://user:pass@cluster0.sdaudkh.mongodb.net/angkon?retryWrites=true";
 
-  // Check Development trying to connect to production
+  // Check Development using configured database directly
   const devCheck = validateDatabaseConnection(mockProdUri, "development");
   assertCheck(
-    "Development allows manual 'angkon' in DATABASE_URL with security warning",
-    devCheck.valid && devCheck.isProductionDatabase && Boolean(devCheck.productionWarning),
+    "Development uses configured DATABASE_URL directly without silent rewriting",
+    devCheck.valid && devCheck.isProductionDatabase && devCheck.actualDatabase === "angkon",
     devCheck.error
   );
 
-  // Check Preview trying to connect to production
-  const previewCheck = validateDatabaseConnection(mockProdUri, "preview");
-  assertCheck(
-    "Preview allows manual 'angkon' in DATABASE_URL with security warning",
-    previewCheck.valid && previewCheck.isProductionDatabase && Boolean(previewCheck.productionWarning),
-    previewCheck.error
-  );
-
-  // Check Test trying to connect to production
+  // Check Test using configured database directly
   const testCheck = validateDatabaseConnection(mockProdUri, "test");
   assertCheck(
-    "Test allows manual 'angkon' in DATABASE_URL with security warning",
-    testCheck.valid && testCheck.isProductionDatabase && Boolean(testCheck.productionWarning),
+    "Test uses configured DATABASE_URL directly without silent rewriting",
+    testCheck.valid && testCheck.isProductionDatabase && testCheck.actualDatabase === "angkon",
     testCheck.error
   );
 

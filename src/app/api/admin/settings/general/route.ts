@@ -1,5 +1,5 @@
 ﻿import { NextResponse } from "next/server";
-import { getOrderNotificationEmails } from "@/lib/email/resend";
+import { getOrderNotificationEmails } from "@/server/integrations/resend";
 import { getServerConfig } from "@/server/env/config";
 import { withAdminRoute } from "@/server/http";
 

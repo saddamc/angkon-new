@@ -1,12 +1,12 @@
 import { Types } from "mongoose";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { PaymentAttempt, type IPaymentAttempt } from "@/models/PaymentAttempt";
 import type {
   PaymentAttemptStatus,
   CustomerActivityStatus,
   ReconciliationStatus,
 } from "../types";
-import { PaymentStateMachine, normalizePaymentStatus } from "../payment-state-machine";
+import { PaymentStateMachine, normalizePaymentStatus } from "../domain/payment-state-machine";
 import { isValidObjectId } from "../utils/object-id";
 
 export class PaymentAttemptRepository {
@@ -79,6 +79,18 @@ export class PaymentAttemptRepository {
   public static async findByTranId(tranId: string): Promise<IPaymentAttempt | null> {
     await connectToDatabase();
     return await PaymentAttempt.findOne({ tranId: tranId.trim() });
+  }
+
+  /** Another attempt that already stored this val_id (audit M-1), if any. */
+  public static async findOtherByValId(valId: string, attemptId: string): Promise<IPaymentAttempt | null> {
+    await connectToDatabase();
+    const id = valId.trim();
+    return await PaymentAttempt.findOne({
+      $or: [{ valId: id }, { validationId: id }],
+      _id: { $ne: attemptId },
+    })
+      .select("_id tranId")
+      .lean<IPaymentAttempt>();
   }
 
   public static async findByIdempotencyKey(key: string): Promise<IPaymentAttempt | null> {

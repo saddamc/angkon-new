@@ -1,7 +1,7 @@
 import { getSslcommerzConfig } from "./config";
 import { SslcommerzClient } from "./client";
 import type { SslcommerzRefundInitiateResponse } from "./types";
-import { PaymentError } from "../../payment-errors";
+import { PaymentError } from "../../domain/payment-errors";
 
 export interface InitiateRefundInput {
   bankTranId: string;

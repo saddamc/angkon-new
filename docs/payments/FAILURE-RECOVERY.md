@@ -53,6 +53,18 @@ When an attempt fails or is cancelled:
 
 ---
 
+## 3a. Paid Attempt, Unsettled Order (self-healing)
+
+Confirming a payment is two writes: the attempt is marked `succeeded`, then the order is settled (`paid`, `confirmed`, stock committed). MongoDB transactions are not used, so a failure between the two writes can leave a succeeded attempt on an unpaid order.
+
+Every later path repairs it with `FinalizePaymentService.settleIfUnpaid` (`src/server/payments/services/finalize-payment.ts`):
+- a repeated callback or IPN for the attempt (`finalize`, and the IPN "already processed" branch in `process-ipn.ts`);
+- the reconciler (`reconcile-payment.ts`) for any succeeded attempt.
+
+`settleOrderPayment` only claims an unpaid, open order, so the repair runs at most once. A paid order is left alone. A closed order (cancelled, failed or stock released) is flagged for manual review instead of being paid. When the repair settles the order it records a `payment_confirmed` event with `repair: true` and sends the Purchase event and paid invoice email, which the failed run never sent. Covered by `tests/services/payment-settlement-recovery.test.ts`.
+
+---
+
 ## 4. Cron Scheduling
 
 The background reconciliation job is triggered via `/api/payments/reconcile` (or `/api/payment/sslcommerz/reconcile`).

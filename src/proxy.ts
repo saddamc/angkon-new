@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSameOriginRequest, needsCsrfProtection } from "./server/security/csrf";
 import { securityLog } from "./server/security/security-log";
+import { isSuperAdminOnlyPath } from "./server/auth/admin-paths";
 
 // ── Verify HMAC-SHA256 token ──────────────────────────────────────────────────
 async function verifyToken(token: string): Promise<Record<string, unknown> | null> {
@@ -102,12 +103,9 @@ export async function proxy(request: NextRequest) {
 
   // Superadmin-only guard:
   // Meta Events Manager (/admin/meta*, /admin/pixel*) & Meta CAPI/Catalog APIs are strictly Super Admin only
-  const isSuperAdminRoute =
-    pathname.startsWith("/admin/meta") ||
-    pathname.startsWith("/admin/pixel") ||
-    pathname.startsWith("/api/admin/meta") ||
-    pathname.startsWith("/api/admin/pixel") ||
-    pathname.startsWith("/api/admin/settings/pixel");
+  // The token claim is a fast path; requireAdminSessionCore re-checks the
+  // database role for the same paths.
+  const isSuperAdminRoute = isSuperAdminOnlyPath(pathname);
 
   if (isSuperAdminRoute && payload.role !== "superadmin") {
     if (isAdminApi) {

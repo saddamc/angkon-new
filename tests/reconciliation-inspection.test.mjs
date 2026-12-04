@@ -4,11 +4,11 @@ import fs from "node:fs";
 import {
   computePendingCount,
   assertQueueInvariant,
-} from "../src/server/payments/reconcile-counts.ts";
+} from "../src/server/payments/reconciliation/reconcile-counts.ts";
 
 const read = (file) => fs.readFileSync(file, "utf8");
 
-const inspection = read("src/server/payments/reconcile-inspection.ts");
+const inspection = read("src/server/payments/reconciliation/reconcile-inspection.ts");
 const webhookRepo = read("src/server/payments/repositories/payment-webhook.repository.ts");
 const retryJob = read("src/server/payments/jobs/retry-failed-verifications.ts");
 const reconcileService = read("src/server/payments/services/reconcile-payment.ts");

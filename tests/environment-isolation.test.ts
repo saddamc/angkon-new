@@ -13,8 +13,14 @@ import fs from "node:fs";
  * 5. Side-effect containment (Resend emails, Cloudinary, Meta CAPI)
  */
 
+/** Restores an env var, deleting it when it was originally unset (assigning undefined stores the string "undefined"). */
+function restoreEnv(key: string, value: string | undefined) {
+  if (value === undefined) delete process.env[key];
+  else process.env[key] = value;
+}
+
 const appEnvModule = fs.readFileSync("src/server/env/app-environment.ts", "utf8");
-const mongodbModule = fs.readFileSync("src/lib/mongodb.ts", "utf8");
+const mongodbModule = fs.readFileSync("src/server/db/mongodb.ts", "utf8");
 const sslcommerzModule = fs.readFileSync(
   fs.existsSync("src/server/payments/config/sslcommerz.ts")
     ? "src/server/payments/config/sslcommerz.ts"
@@ -24,8 +30,8 @@ const sslcommerzModule = fs.readFileSync(
 const courierModeModule = fs.readFileSync((fs.existsSync("src/server/courier/core/courier-mode.ts") ? "src/server/courier/core/courier-mode.ts" : "src/server/courier/courier-mode.ts"), "utf8");
 const initiatePaymentService = fs.readFileSync("src/server/payments/services/initiate-payment.ts", "utf8");
 const verifyPaymentService = fs.readFileSync("src/server/payments/services/verify-payment.ts", "utf8");
-const emailModule = fs.readFileSync("src/lib/email/resend.ts", "utf8");
-const cloudinaryModule = fs.readFileSync("src/lib/cloudinary.ts", "utf8");
+const emailModule = fs.readFileSync("src/server/integrations/resend.ts", "utf8");
+const cloudinaryModule = fs.readFileSync("src/server/integrations/cloudinary.ts", "utf8");
 const metaCapiModule = fs.readFileSync(
   fs.existsSync("src/server/meta/capi/meta-capi.ts")
     ? "src/server/meta/capi/meta-capi.ts"
@@ -33,7 +39,7 @@ const metaCapiModule = fs.readFileSync(
   "utf8"
 );
 
-test("environment isolation: explicit APP_ENVIRONMENT and database mappings", async () => {
+test("environment: NODE_ENV is the only switch, and recommended database names", async () => {
   const {
     ENVIRONMENT_DATABASE_MAP,
     parseMongoUri,
@@ -42,7 +48,7 @@ test("environment isolation: explicit APP_ENVIRONMENT and database mappings", as
 
   assert.equal(ENVIRONMENT_DATABASE_MAP.production, "angkon");
   assert.equal(ENVIRONMENT_DATABASE_MAP.development, "angkon_dev");
-  assert.equal(ENVIRONMENT_DATABASE_MAP.preview, "angkon_preview");
+  assert.equal("preview" in ENVIRONMENT_DATABASE_MAP, false);
   assert.equal(ENVIRONMENT_DATABASE_MAP.test, "angkon_test");
 
   // Valid URI parsing
@@ -52,57 +58,53 @@ test("environment isolation: explicit APP_ENVIRONMENT and database mappings", as
   assert.equal(parsed.sanitizedUri.includes("pass"), false);
 });
 
-test("environment isolation: non-production isolates away from 'angkon' unless ALLOW_PRODUCTION_DB_ACCESS=true", async () => {
-  const { validateDatabaseConnection } = await import("../src/server/env/app-environment.ts");
+test("environment: resolveAppEnvironment maps NODE_ENV and ignores APP_ENVIRONMENT / VERCEL_ENV", async () => {
+  const { resolveAppEnvironment, getAppEnvironment } = await import("../src/server/env/app-environment.ts");
 
-  const prodUri = "mongodb+srv://user:secret@cluster0.sdaudkh.mongodb.net/angkon?retryWrites=true";
-  const prevAllowProd = process.env.ALLOW_PRODUCTION_DB_ACCESS;
-  const prevDevUri = process.env.DATABASE_URL_DEV;
+  assert.equal(resolveAppEnvironment("production"), "production");
+  assert.equal(resolveAppEnvironment(" Production "), "production");
+  assert.equal(resolveAppEnvironment("test"), "test");
+  assert.equal(resolveAppEnvironment("development"), "development");
+  assert.equal(resolveAppEnvironment(undefined), "development");
+  assert.equal(resolveAppEnvironment("staging"), "development");
 
+  const saved = {
+    NODE_ENV: process.env.NODE_ENV,
+    APP_ENVIRONMENT: process.env.APP_ENVIRONMENT,
+    VERCEL_ENV: process.env.VERCEL_ENV,
+  };
   try {
-    delete process.env.DATABASE_URL_DEV;
-
-    delete process.env.ALLOW_PRODUCTION_DB_ACCESS;
-    for (const [env, expectedDb] of [
-      ["development", "angkon_dev"],
-      ["preview", "angkon_preview"],
-      ["test", "angkon_test"],
-    ] as const) {
-      const isolated = validateDatabaseConnection(prodUri, env);
-      assert.equal(isolated.valid, true);
-      assert.equal(isolated.actualDatabase, expectedDb);
-      assert.equal(isolated.isProductionDatabase, false);
-      assert.equal((isolated.sanitizedHost || "").includes("secret"), false, "Credentials must never leak");
-    }
-
-    process.env.ALLOW_PRODUCTION_DB_ACCESS = "true";
-    for (const env of ["development", "preview", "test"] as const) {
-      const res = validateDatabaseConnection(prodUri, env);
-      assert.equal(res.valid, true);
-      assert.equal(res.actualDatabase, "angkon");
-      assert.equal(res.isProductionDatabase, true);
-      assert.match(res.productionWarning || "", /ALLOW_PRODUCTION_DB_ACCESS=true/);
-      assert.equal((res.sanitizedHost || "").includes("secret"), false, "Credentials must never leak");
-    }
+    (process.env as Record<string, string>).NODE_ENV = "development";
+    process.env.APP_ENVIRONMENT = "production";
+    process.env.VERCEL_ENV = "production";
+    assert.equal(getAppEnvironment(), "development", "only NODE_ENV decides the environment");
   } finally {
-    if (prevAllowProd === undefined) delete process.env.ALLOW_PRODUCTION_DB_ACCESS;
-    else process.env.ALLOW_PRODUCTION_DB_ACCESS = prevAllowProd;
-    if (prevDevUri === undefined) delete process.env.DATABASE_URL_DEV;
-    else process.env.DATABASE_URL_DEV = prevDevUri;
+    restoreEnv("NODE_ENV", saved.NODE_ENV);
+    restoreEnv("APP_ENVIRONMENT", saved.APP_ENVIRONMENT);
+    restoreEnv("VERCEL_ENV", saved.VERCEL_ENV);
   }
 });
 
-test("environment isolation: production allows any database configured in DATABASE_URL", async () => {
+test("environment isolation: configured DATABASE_URL is used directly across environments (ShaplaTrade single-DB style)", async () => {
   const { validateDatabaseConnection } = await import("../src/server/env/app-environment.ts");
 
+  const prodUri = "mongodb+srv://user:secret@cluster0.sdaudkh.mongodb.net/angkon?retryWrites=true";
   const devUri = "mongodb+srv://user:secret@cluster0.sdaudkh.mongodb.net/angkon_dev?retryWrites=true";
-  const devRes = validateDatabaseConnection(devUri, "production");
-  assert.equal(devRes.valid, true);
-  assert.equal(devRes.actualDatabase, "angkon_dev");
-  assert.equal(devRes.isProductionDatabase, false);
-  assert.match(devRes.productionWarning || "", /manually configured to 'angkon_dev' instead of 'angkon'/);
-
   const customUri = "mongodb+srv://user:secret@cluster0.sdaudkh.mongodb.net/angkon_v2_custom?retryWrites=true";
+
+  for (const env of ["development", "test", "production"] as const) {
+    const prodRes = validateDatabaseConnection(prodUri, env);
+    assert.equal(prodRes.valid, true);
+    assert.equal(prodRes.actualDatabase, "angkon");
+    assert.equal(prodRes.isProductionDatabase, true);
+    assert.equal((prodRes.sanitizedHost || "").includes("secret"), false, "Credentials must never leak");
+
+    const devRes = validateDatabaseConnection(devUri, env);
+    assert.equal(devRes.valid, true);
+    assert.equal(devRes.actualDatabase, "angkon_dev");
+    assert.equal(devRes.isProductionDatabase, false);
+  }
+
   const customRes = validateDatabaseConnection(customUri, "production");
   assert.equal(customRes.valid, true);
   assert.equal(customRes.actualDatabase, "angkon_v2_custom");
@@ -122,9 +124,38 @@ test("environment isolation: conflicting connection variables are rejected", asy
     assert.equal(res.valid, false);
     assert.match(res.error || "", /Conflicting database connection strings/);
   } finally {
-    process.env.DATABASE_URL = origUrl;
-    process.env.MONGODB_URI = origMongo;
+    restoreEnv("DATABASE_URL", origUrl);
+    restoreEnv("MONGODB_URI", origMongo);
   }
+});
+
+test("environment isolation: a malformed secondary connection variable returns a clean error", async () => {
+  const { validateDatabaseConnection } = await import("../src/server/env/app-environment.ts");
+
+  const origUrl = process.env.DATABASE_URL;
+  const origMongo = process.env.MONGODB_URI;
+
+  try {
+    process.env.DATABASE_URL = "mongodb+srv://user:secret@cluster0.sdaudkh.mongodb.net/angkon_dev";
+    process.env.MONGODB_URI = "not-a-mongodb-uri";
+
+    const res = validateDatabaseConnection(undefined, "development");
+    assert.equal(res.valid, false);
+    assert.equal(res.uri, "");
+    assert.match(res.error || "", /Invalid database connection variable/);
+    assert.equal((res.error || "").includes("secret"), false, "Credentials must never leak in errors");
+  } finally {
+    restoreEnv("DATABASE_URL", origUrl);
+    restoreEnv("MONGODB_URI", origMongo);
+  }
+});
+
+test("mongodb connection: the active database is logged once per new connection, not per call", () => {
+  const connectFn = mongodbModule.slice(mongodbModule.indexOf("export async function connectToDatabase"));
+  const cacheCheck = connectFn.indexOf("cached.conn.connection.readyState === 1");
+  const logLine = connectFn.indexOf("console.info(`[db]");
+  assert.ok(cacheCheck > -1 && logLine > -1);
+  assert.ok(logLine > cacheCheck, "The [db] log must run only after the cached-connection early return");
 });
 
 test("mongodb connection guard: connectToDatabase enforces isolation validation", () => {

@@ -11,8 +11,8 @@ import { registerHooks } from "node:module";
  * ────────────────────────────────────────────────────────────────────────── */
 
 const STUBS = {
-  "@/lib/mongodb": "tests/stubs/mongodb-stub.mjs",
-  "@/lib/integrations/meta/client": "tests/stubs/meta-client-stub.mjs",
+  "@/server/db/mongodb": "tests/stubs/mongodb-stub.mjs",
+  "@/server/meta/graph/client": "tests/stubs/meta-client-stub.mjs",
   "@/server/admin-auth": "tests/stubs/admin-auth-stub.mjs",
   "@/server/auth/admin-auth": "tests/stubs/admin-auth-stub.mjs",
   "@/server/pixel-settings": "tests/stubs/pixel-settings-stub.mjs",

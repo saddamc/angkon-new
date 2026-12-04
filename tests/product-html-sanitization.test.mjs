@@ -24,7 +24,7 @@ registerHooks({
 });
 
 const { sanitizeProductHtml, stripProductHtml } = await import(
-  "../src/lib/security/sanitize-product-html.ts"
+  "../src/server/security/sanitize-product-html.ts"
 );
 
 test("sanitise: script tags and their contents are removed", () => {

@@ -1,4 +1,4 @@
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Order } from "@/models/Order";
 import { Product } from "@/models/Product";
 import type {

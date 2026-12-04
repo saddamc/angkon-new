@@ -5,11 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { X, ShoppingBag, Check, ArrowRight } from "lucide-react";
 import type { WooProduct } from "@/types/product";
-import { formatPrice, getDisplayPrice } from "@/utils/price";
+import { formatPrice, getDisplayPrice } from "@/lib/storefront/price";
 import { useCartStore } from "@/store/cart-store";
-import { decodeEntities } from "@/utils/html";
+import { decodeEntities } from "@/lib/storefront/html";
 import { trackAddToCart, generateEventId } from "@/lib/fpixel";
-import { resolveColorStyle, getColorDisplayName } from "@/utils/color-swatches";
+import { resolveColorStyle, getColorDisplayName } from "@/lib/storefront/color-swatches";
 import { QuantitySelector } from "@/components/product/quantity-selector";
 
 interface QuickViewModalProps {

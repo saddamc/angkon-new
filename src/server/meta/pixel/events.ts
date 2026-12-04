@@ -1,5 +1,5 @@
 ﻿/* eslint-disable @typescript-eslint/no-explicit-any */
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { MetaEventLog } from "@/models/MetaEventLog";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
 import { sanitizeTelemetryUrl, sanitizeTelemetryParameters } from "./telemetry";

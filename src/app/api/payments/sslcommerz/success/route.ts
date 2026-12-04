@@ -1,6 +1,6 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { ProcessSuccessService } from "@/server/payments/services/process-success";
-import { parseGatewayCallback, firstDefined } from "@/server/payments/parse-callback";
+import { parseGatewayCallback, firstDefined } from "@/server/payments/providers/sslcommerz/parse-callback";
 import { checkDualRateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
 import { getPaymentCallbackBaseUrl } from "@/server/payments/config/sslcommerz";
 

@@ -7,7 +7,7 @@ import {
   getJwtSecret,
   getMasterEncryptionSecret,
   hasJwtSecret,
-} from "../src/lib/env.ts";
+} from "../src/server/env/index.ts";
 
 /**
  * P4 contract: fail closed in production, no hardcoded signing secrets,
@@ -28,14 +28,14 @@ const auth = read(fs.existsSync("src/server/auth/auth.ts") ? "src/server/auth/au
 const adminAuth = read(fs.existsSync("src/server/auth/admin-auth.ts") ? "src/server/auth/admin-auth.ts" : "src/server/admin-auth.ts");
 const sslcommerz = read(fs.existsSync("src/server/payments/config/sslcommerz.ts") ? "src/server/payments/config/sslcommerz.ts" : "src/server/sslcommerz.ts");
 const emailCode = read(fs.existsSync("src/server/auth/email-code.ts") ? "src/server/auth/email-code.ts" : "src/server/email-code.ts");
-const returnToken = read("src/server/payments/return-token.ts");
+const returnToken = read("src/server/payments/tokens/return-token.ts");
 const proxy = read("src/proxy.ts");
 const cronMeta = read("src/app/api/cron/meta-sync/route.ts");
 const cronReconcile = read("src/app/api/payment/sslcommerz/reconcile/route.ts");
 const callback = read("src/app/api/payment/sslcommerz/callback/route.ts");
 const ipn = read("src/app/api/payment/sslcommerz/ipn/route.ts");
 const webhook = read("src/app/api/webhooks/steadfast/route.ts");
-const adminOrder = read("src/app/api/admin/orders/[id]/route.ts");
+const adminOrder = read("src/app/api/admin/orders/[id]/route.ts") + "\n" + read("src/server/orders/services/admin-order-update.service.ts");
 const migration = read("scripts/migrations/2026-11-12-payments-shipments-indexes.mjs");
 const envExample = read(".env.example");
 
@@ -76,7 +76,8 @@ test("env: cron and encryption secrets are resolved only from the environment", 
     assert.equal(getCronSecret(), "cron-abc");
     process.env.CRON_SECRET = "";
     process.env.JWT_SECRET = "jwt-abc";
-    assert.equal(getCronSecret(), "jwt-abc");
+    // Never falls back to the JWT signing key (audit H-5).
+    assert.equal(getCronSecret(), null);
     delete process.env.CRON_SECRET;
     delete process.env.JWT_SECRET;
     assert.equal(getCronSecret(), null);
@@ -106,7 +107,9 @@ test("signing modules use the guarded secret, not a literal fallback", () => {
 test("no hardcoded JWT secret remains outside legacy decryption keys", () => {
   const files = walk("src");
   for (const file of files) {
-    if (file.endsWith(path.join("src", "lib", "security", "token-encryption.ts"))) continue;
+    // Legacy decryption keys, and the startup denylist that refuses these values.
+    if (file.endsWith(path.join("src", "server", "security", "token-encryption.ts"))) continue;
+    if (file.endsWith(path.join("src", "server", "env", "env-schema.ts"))) continue;
     const source = read(file);
     assert.ok(
       !source.includes("angkon_secure_jwt_secret_2026"),
@@ -120,7 +123,7 @@ test("no hardcoded JWT secret remains outside legacy decryption keys", () => {
     );
   }
 
-  const encryption = read("src/lib/security/token-encryption.ts");
+  const encryption = read("src/server/security/token-encryption.ts");
   const masterKeyBody = encryption.slice(
     encryption.indexOf("export function getMasterKey"),
     encryption.indexOf("export function getRotationKeys")

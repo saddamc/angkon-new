@@ -1,7 +1,7 @@
 import { getSslcommerzConfig } from "./config";
 import { SslcommerzClient } from "./client";
 import type { SslcommerzSessionInput, SslcommerzSessionResponse } from "./types";
-import { PaymentError } from "../../payment-errors";
+import { PaymentError } from "../../domain/payment-errors";
 
 export async function createSslcommerzSession(
   input: SslcommerzSessionInput

@@ -1,6 +1,6 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Product } from "@/models/Product";
 import {
   deleteFromCloudinary,
@@ -10,10 +10,10 @@ import {
   getCloudinaryAssetFolder,
   deleteProductCloudinaryFolder,
   buildCloudinaryFolderPath,
-} from "@/lib/cloudinary";
-import { isCloudinaryUrl } from "@/lib/cloudinary-delivery";
+} from "@/server/integrations/cloudinary";
+import { isCloudinaryUrl } from "@/lib/cloudinary/cloudinary-delivery";
 import { getPublicCloudinaryDeliveryDomain } from "@/lib/public-env";
-import { publishCatalogChange } from "@/lib/catalog-sync";
+import { publishCatalogChange } from "@/server/catalog/catalog-sync";
 
 import REAL_PRODUCTS from "@/data/real-products.json";
 import REAL_CATEGORIES from "@/data/real-categories.json";
@@ -21,7 +21,9 @@ import {
   resolveProductCategories,
   syncSingleProductAssetFolders,
 } from "@/server/categories/category-sync";
-import { cleanColorName } from "@/utils/color-swatches";
+import { cleanColorName } from "@/lib/storefront/color-swatches";
+import { ZodError } from "zod";
+import { productUpdateFields } from "@/server/products/schemas/admin-product.schema";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const localCategory = (id: number) => (REAL_CATEGORIES as any[]).find((rc) => rc.id === id);
@@ -99,7 +101,15 @@ export async function PUT(
     const { id } = await params;
     const decoded = decodeURIComponent(id);
     const numericId = parseInt(decoded, 10);
-    const body = await request.json();
+    let raw: unknown;
+    try {
+      raw = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON request body", code: "INVALID_JSON" }, { status: 400 });
+    }
+    // Typed, bounded fields only; identity keys dropped; operator keys refused.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const body: Record<string, any> = productUpdateFields(raw);
     await connectToDatabase();
 
     const query = !isNaN(numericId) && /^\d+$/.test(decoded) ? { id: numericId } : { slug: decoded };
@@ -330,6 +340,12 @@ export async function PUT(
     await publishCatalogChange();
     return NextResponse.json(updated, { status: 200 });
   } catch (error) {
+    if (error instanceof ZodError) {
+      return NextResponse.json(
+        { error: error.issues[0]?.message || "Invalid product data.", code: "VALIDATION_ERROR" },
+        { status: 400 }
+      );
+    }
     console.error("Update product failed:", error);
 
     // Unique-index race: two requests claimed the same slug at once.

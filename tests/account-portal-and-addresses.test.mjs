@@ -11,7 +11,7 @@ import {
   normalizeAccountPhone,
   validateAccountAddressInput,
   validateAccountProfileInput,
-} from "../src/lib/account-validation.ts";
+} from "../src/server/auth/account-validation.ts";
 import {
   buildCustomerOrderPresentation,
   ORDER_TIMELINE_STEPS,

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
-  APP_ENVIRONMENTS,
   parseMongoUri,
+  resolveAppEnvironment,
   validateDatabaseConnection,
   type AppEnvironment,
 } from "./app-environment";
@@ -78,12 +78,27 @@ const optionalMongoUri = z.preprocess(
 const DEV_JWT_FALLBACK = "angkon_local_dev_only_jwt_secret_change_me";
 
 /**
+ * Secret values that have been committed to this repository (source, scripts,
+ * tests, docs). They are public, so production refuses to start with any of
+ * them as JWT_SECRET or CRON_SECRET.
+ */
+const KNOWN_PUBLIC_SECRETS = new Set([
+  DEV_JWT_FALLBACK,
+  "angkon_secure_jwt_secret_2026",
+  "angkon_catalog_secret_key_2026_fallback",
+  "angkon_meta_secure_token_secret_key_2026_primary",
+  "35c6873774cfc2f4ca50ec33e8035e8db6f326a0c13c452527c57c5439dadbabc29b834bc77365846171055743c5d1d38c7d5a078c88b7b691199f57d78bdb92",
+  "angkon-test-jwt-secret-key-at-least-32-chars",
+  "7f8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f",
+  "local-development-cron-secret-123456",
+]);
+
+/**
  * Zod environment schema modeled on ShaplaTrade's startup config validation.
  * Validates structure, types, bounds, and URL/URI syntax without leaking raw values.
  */
 export const serverEnvSchema = z.object({
   // 1. Application & Database
-  APP_ENVIRONMENT: optionalLowerEnum(["development", "preview", "production", "test"]),
   NODE_ENV: z.preprocess(
     (value) => (typeof value === "string" && value.trim() ? value.trim().toLowerCase() : "development"),
     z.enum(["development", "production", "test"])
@@ -91,11 +106,9 @@ export const serverEnvSchema = z.object({
   PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(65535).default(3000)),
   PRIMARY_TENANT_ID: optionalTrimmedString,
   TENANT_ID: optionalTrimmedString,
-  ALLOW_PRODUCTION_DB_ACCESS: optionalBooleanString,
   DISABLE_IN_PROCESS_WORKERS: optionalBooleanString,
 
   DATABASE_URL: optionalMongoUri,
-  DATABASE_URL_DEV: optionalMongoUri,
   MONGODB_URI: optionalMongoUri,
   MONGODB_URL: optionalMongoUri,
   MONGODB_DNS_SERVERS: optionalTrimmedString,
@@ -125,6 +138,10 @@ export const serverEnvSchema = z.object({
   META_TOKEN_ROTATION_KEYS: optionalTrimmedString,
   ENCRYPTION_KEY: optionalTrimmedString,
   RATE_LIMIT_HMAC_SECRET: optionalTrimmedString,
+
+  // Error reporting (server only). Unset = nothing is sent anywhere.
+  SENTRY_DSN: optionalHttpUrl,
+  SENTRY_ENVIRONMENT: optionalTrimmedString,
   TRUST_PROXY_HEADERS: optionalBooleanString,
   TRUST_CLOUDFLARE_IP_HEADER: optionalBooleanString,
   CSRF_TRUSTED_ORIGINS: optionalTrimmedString,
@@ -250,31 +267,61 @@ function addFieldError(errors: Record<string, string[]>, field: string, message:
   }
 }
 
-function resolveEnvFromRecord(raw: NodeJS.ProcessEnv | Record<string, string | undefined>): AppEnvironment {
-  const explicit = raw.APP_ENVIRONMENT?.trim().toLowerCase();
-  if (explicit && APP_ENVIRONMENTS.includes(explicit as AppEnvironment)) {
-    return explicit as AppEnvironment;
+function collectEnvWarnings(
+  rawEnv: NodeJS.ProcessEnv | Record<string, string | undefined>
+): string[] {
+  const warnings: string[] = [];
+
+  if (rawEnv.NEXT_PUBLIC_ENABLE_META_ROUTES !== undefined && rawEnv.NEXT_PUBLIC_ENABLE_META_ROUTES.trim() !== "") {
+    warnings.push(
+      "NEXT_PUBLIC_ENABLE_META_ROUTES is unused; set NEXT_PUBLIC_DISABLE_META_ROUTES=false (or true to disable Meta routes)."
+    );
   }
-  const vercelEnv = raw.VERCEL_ENV?.trim().toLowerCase();
-  if (vercelEnv && APP_ENVIRONMENTS.includes(vercelEnv as AppEnvironment)) {
-    return vercelEnv as AppEnvironment;
+  if (rawEnv.ADMIN_USERNAME?.trim() || rawEnv.ADMIN_PASSWORD?.trim()) {
+    warnings.push(
+      "ADMIN_USERNAME / ADMIN_PASSWORD are unused legacy variables; admin login authenticates against MongoDB User accounts."
+    );
   }
-  if (raw.NODE_ENV === "test" || Boolean(raw.VITEST) || Boolean(raw.JEST_WORKER_ID)) {
-    return "test";
+  if (rawEnv.NEXTAUTH_URL?.trim()) {
+    warnings.push(
+      "NEXTAUTH_URL is unused legacy configuration (NextAuth is not installed); use NEXT_PUBLIC_SITE_URL instead."
+    );
   }
-  if (raw.NODE_ENV === "production") {
-    return "production";
+
+  const serverCloud = rawEnv.CLOUDINARY_CLOUD_NAME?.trim();
+  const publicCloud = rawEnv.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME?.trim();
+  if (serverCloud && publicCloud && serverCloud !== publicCloud) {
+    warnings.push(
+      "CLOUDINARY_CLOUD_NAME and NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME differ; both should match your active Cloudinary cloud."
+    );
   }
-  return "development";
+
+  const sslMode = rawEnv.SSLCOMMERZ_MODE?.trim().toLowerCase();
+  const sslIsLive = rawEnv.SSLCOMMERZ_IS_LIVE?.trim().toLowerCase();
+  if (
+    (sslMode === "live" && sslIsLive === "false") ||
+    (sslMode === "sandbox" && sslIsLive === "true")
+  ) {
+    warnings.push(
+      `Conflicting SSLCOMMERZ_MODE=${sslMode} and SSLCOMMERZ_IS_LIVE=${sslIsLive}; SSLCOMMERZ_MODE takes precedence.`
+    );
+  }
+
+  return warnings;
 }
 
 /**
- * Validates server environment variables using Zod + database isolation checks.
+ * Validates server environment variables with Zod plus cross-field rules.
  * Never returns or logs raw secret values.
+ *
+ * Strict everywhere (ShaplaTrade style): DATABASE_URL and a JWT_SECRET of at
+ * least 16 characters are required in development and production alike.
+ * Production also rejects the built-in development JWT fallback.
+ * Pass `{ strict: false }` to check syntax only (used during `next build`).
  */
 export function validateServerEnv(
   rawEnv: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env,
-  options: { strictProduction?: boolean } = {}
+  options: { strict?: boolean } = {}
 ): EnvValidationResult {
   const parsed = serverEnvSchema.safeParse(rawEnv);
   const errors: Record<string, string[]> = {};
@@ -287,10 +334,8 @@ export function validateServerEnv(
   }
 
   const data = parsed.success ? parsed.data : undefined;
-  const environment = resolveEnvFromRecord(rawEnv);
-  const strictProd =
-    options.strictProduction ??
-    (environment === "production" && rawEnv.NEXT_PHASE !== "phase-production-build");
+  const environment = resolveAppEnvironment(rawEnv.NODE_ENV);
+  const strict = options.strict ?? rawEnv.NEXT_PHASE !== "phase-production-build";
 
   // Validate database URI consistency without reading global env unless rawEnv === process.env
   const dbCandidates = [rawEnv.DATABASE_URL, rawEnv.MONGODB_URI, rawEnv.MONGODB_URL].filter(
@@ -337,69 +382,35 @@ export function validateServerEnv(
   }
 
   const jwtSecret = rawEnv.JWT_SECRET?.trim() || "";
-  if (strictProd) {
+  if (strict) {
     if (!jwtSecret) {
-      addFieldError(errors, "JWT_SECRET", "JWT_SECRET is required in production");
-    } else if (jwtSecret.length < 16 || jwtSecret === DEV_JWT_FALLBACK) {
-      addFieldError(
-        errors,
-        "JWT_SECRET",
-        "JWT_SECRET must be a unique production secret of at least 16 characters"
-      );
+      addFieldError(errors, "JWT_SECRET", "JWT_SECRET is required");
+    } else if (jwtSecret.length < 16) {
+      addFieldError(errors, "JWT_SECRET", "JWT_SECRET must be at least 16 characters");
+    } else if (environment === "production" && jwtSecret === DEV_JWT_FALLBACK) {
+      addFieldError(errors, "JWT_SECRET", "JWT_SECRET must not be the development fallback in production");
+    } else if (environment === "production" && KNOWN_PUBLIC_SECRETS.has(jwtSecret)) {
+      addFieldError(errors, "JWT_SECRET", "JWT_SECRET is a value committed to the repository; generate a new one");
+    }
+    if (environment === "production") {
+      // The cron secret travels to schedulers; it must never be the JWT signing key.
+      const cronSecret = rawEnv.CRON_SECRET?.trim() || "";
+      if (!cronSecret) {
+        addFieldError(errors, "CRON_SECRET", "CRON_SECRET is required in production");
+      } else if (cronSecret.length < 16) {
+        addFieldError(errors, "CRON_SECRET", "CRON_SECRET must be at least 16 characters");
+      } else if (cronSecret === jwtSecret) {
+        addFieldError(errors, "CRON_SECRET", "CRON_SECRET must differ from JWT_SECRET");
+      } else if (KNOWN_PUBLIC_SECRETS.has(cronSecret)) {
+        addFieldError(errors, "CRON_SECRET", "CRON_SECRET is a value committed to the repository; generate a new one");
+      }
     }
     if (dbCandidates.length === 0) {
-      addFieldError(
-        errors,
-        "DATABASE_URL",
-        "DATABASE_URL (or MONGODB_URI / MONGODB_URL) is required in production"
-      );
+      addFieldError(errors, "DATABASE_URL", "DATABASE_URL (or MONGODB_URI / MONGODB_URL) is required");
     }
   } else if (jwtSecret && jwtSecret.length < 16) {
-    addFieldError(errors, "JWT_SECRET", "JWT_SECRET should be at least 16 characters when set");
+    addFieldError(errors, "JWT_SECRET", "JWT_SECRET must be at least 16 characters");
   }
-
-function collectEnvWarnings(
-  rawEnv: NodeJS.ProcessEnv | Record<string, string | undefined>
-): string[] {
-  const warnings: string[] = [];
-
-  if (rawEnv.NEXT_PUBLIC_ENABLE_META_ROUTES !== undefined && rawEnv.NEXT_PUBLIC_ENABLE_META_ROUTES.trim() !== "") {
-    warnings.push(
-      "NEXT_PUBLIC_ENABLE_META_ROUTES is unused; set NEXT_PUBLIC_DISABLE_META_ROUTES=false (or true to disable Meta routes)."
-    );
-  }
-  if (rawEnv.ADMIN_USERNAME?.trim() || rawEnv.ADMIN_PASSWORD?.trim()) {
-    warnings.push(
-      "ADMIN_USERNAME / ADMIN_PASSWORD are unused legacy variables; admin login authenticates against MongoDB User accounts."
-    );
-  }
-  if (rawEnv.NEXTAUTH_URL?.trim()) {
-    warnings.push(
-      "NEXTAUTH_URL is unused legacy configuration (NextAuth is not installed); use NEXT_PUBLIC_SITE_URL instead."
-    );
-  }
-
-  const serverCloud = rawEnv.CLOUDINARY_CLOUD_NAME?.trim();
-  const publicCloud = rawEnv.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME?.trim();
-  if (serverCloud && publicCloud && serverCloud !== publicCloud) {
-    warnings.push(
-      "CLOUDINARY_CLOUD_NAME and NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME differ; both should match your active Cloudinary cloud."
-    );
-  }
-
-  const sslMode = rawEnv.SSLCOMMERZ_MODE?.trim().toLowerCase();
-  const sslIsLive = rawEnv.SSLCOMMERZ_IS_LIVE?.trim().toLowerCase();
-  if (
-    (sslMode === "live" && sslIsLive === "false") ||
-    (sslMode === "sandbox" && sslIsLive === "true")
-  ) {
-    warnings.push(
-      `Conflicting SSLCOMMERZ_MODE=${sslMode} and SSLCOMMERZ_IS_LIVE=${sslIsLive}; SSLCOMMERZ_MODE takes precedence.`
-    );
-  }
-
-  return warnings;
-}
 
   const warnings = collectEnvWarnings(rawEnv);
   const issueMessages = Object.entries(errors).flatMap(([field, msgs]) =>
@@ -414,7 +425,7 @@ function collectEnvWarnings(
     port: data?.PORT ?? 3000,
     hasDatabaseUrl: dbCandidates.length > 0,
     hasJwtSecret: Boolean(jwtSecret),
-    hasCronSecret: Boolean(rawEnv.CRON_SECRET?.trim() || jwtSecret),
+    hasCronSecret: Boolean(rawEnv.CRON_SECRET?.trim()),
     hasEncryptionKey: Boolean(
       rawEnv.META_TOKEN_ENCRYPTION_KEY?.trim() || rawEnv.ENCRYPTION_KEY?.trim() || jwtSecret
     ),
@@ -450,7 +461,10 @@ export function formatEnvValidationErrors(errors: Record<string, string[]>): str
 
 /**
  * Startup validation hook called from `instrumentation.ts`.
- * Logs clear diagnostics on boot; throws only when running live production without required secrets.
+ *
+ * Fails fast in every environment (ShaplaTrade style): an invalid or missing
+ * required value stops the server with the list of variables to fix.
+ * Values are never printed. During `next build` only syntax is checked.
  */
 export function validateStartupEnv(): EnvValidationResult {
   const result = validateServerEnv(process.env);
@@ -459,14 +473,8 @@ export function validateStartupEnv(): EnvValidationResult {
   }
   if (!result.valid) {
     const formatted = formatEnvValidationErrors(result.errors);
-    console.error(`[ENV] Environment configuration issues detected:\n${formatted}`);
-    if (
-      result.environment === "production" &&
-      process.env.NEXT_PHASE !== "phase-production-build" &&
-      process.env.NODE_ENV !== "test"
-    ) {
-      throw new Error(`Invalid production environment configuration:\n${formatted}`);
-    }
+    console.error(`[ENV] Invalid environment variables:\n${formatted}`);
+    throw new Error(`Invalid environment configuration (${result.environment}):\n${formatted}`);
   }
   return result;
 }

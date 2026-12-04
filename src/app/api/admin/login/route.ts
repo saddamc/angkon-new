@@ -8,11 +8,11 @@ import {
   createRateLimitResponse,
 } from "@/server/security/rate-limit";
 import { securityLog } from "@/server/security/security-log";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { User } from "@/models/User";
 import { verifyPassword } from "@/server/auth/auth";
 import { RateLimitBucket } from "@/models/RateLimitBucket";
-import { getJwtSecret } from "@/lib/env";
+import { getJwtSecret } from "@/server/env";
 import { getServerConfig } from "@/server/env/config";
 import { isInfrastructureError, recordError } from "@/server/observability/error-buffer";
 

@@ -2,20 +2,20 @@
 import { Order, type IOrder } from "@/models/Order";
 import { User, type IUser } from "@/models/User";
 import { Payment } from "@/models/Payment";
-import { EMAIL_REGEX, getSessionUserId, getSiteUrl, normalizeEmail, setSessionCookie } from "@/server/auth/auth";
+import { EMAIL_REGEX, resolveSessionUserId, getSiteUrl, normalizeEmail, sessionUserOf, setSessionCookie } from "@/server/auth/auth";
 import { issueVerificationEmail } from "@/server/auth/account";
 import { calculateShipping } from "@/lib/shipping";
 import { getProductDeliveryRates, getShippingSettings } from "@/server/settings/shipping";
 import { getCheckoutSettings } from "@/server/settings/checkout-settings";
-import { getAllDbProducts } from "@/lib/db/products";
-import { initiateSslcommerzForOrder } from "@/server/payments/initiate";
+import { getAllDbProducts } from "@/server/products/catalog-cache";
+import { initiateSslcommerzForOrder } from "@/server/payments/services/initiate-order-payment";
 import { getPaymentCallbackBaseUrl } from "@/server/payments/config/sslcommerz";
 import {
   COD_PAYMENT_METHOD,
   isOnlinePaymentMethod,
   normalizePaymentMethod,
 } from "@/lib/payment-methods";
-import { nextOrderNumber } from "../order-number";
+import { nextOrderNumber } from "./order-number";
 import {
   commitStockForOrder,
   releaseStockForOrder,
@@ -48,7 +48,7 @@ export async function resolveOrderAccount(
   const normEmail = normalizeEmail(orderEmail);
   if (!normEmail || !EMAIL_REGEX.test(normEmail)) return { status: "none", user: null };
 
-  const sessionUserId = getSessionUserId(request);
+  const sessionUserId = await resolveSessionUserId(request);
   if (sessionUserId) {
     const sessionUser = await User.findById(sessionUserId);
     if (sessionUser && normalizeEmail(sessionUser.email) === normEmail) {
@@ -84,6 +84,21 @@ export async function resolveOrderAccount(
     if (!raced || (!raced.emailVerified && raced.password)) return { status: "none", user: null };
     return { status: "existing", user: raced };
   }
+}
+
+/**
+ * The account checkout may sign in, or null. Only a customer who was already
+ * signed in (with the order's email) gets a refreshed session. An account
+ * created or found for the typed email is never signed in: typing an email
+ * does not prove it is yours (audit H-2). The owner verifies by email link or
+ * code, which signs them in.
+ */
+export function checkoutSessionUser(
+  account: { status: AccountStatus; user: IUser | null },
+  orderEmail: string
+): IUser | null {
+  if (account.status !== "signed_in" || !account.user) return null;
+  return normalizeEmail(account.user.email) === normalizeEmail(orderEmail) ? account.user : null;
 }
 
 export async function respondWithExistingOrder(existing: ReplayOrderShape, request: NextRequest) {
@@ -191,7 +206,7 @@ export async function processCustomerOrder({
 
   let sessionUser: IUser | null = null;
   try {
-    const sessionUserId = getSessionUserId(request);
+    const sessionUserId = await resolveSessionUserId(request);
     if (sessionUserId) {
       sessionUser = await User.findById(sessionUserId);
       if (sessionUser && sessionUser.emailVerified && normalizeEmail(sessionUser.email) === orderEmail) {
@@ -592,13 +607,9 @@ export async function processCustomerOrder({
       { status: 201 }
     );
 
-    if (isAuthorizedSession && accountUser && normalizeEmail(accountUser.email) === customerData.email) {
-      setSessionCookie(response, {
-        id: String(accountUser._id),
-        email: accountUser.email,
-        name: accountUser.name,
-        role: accountUser.role,
-      });
+    const sessionAccount = checkoutSessionUser(account, customerData.email);
+    if (sessionAccount) {
+      setSessionCookie(response, sessionUserOf(sessionAccount));
     }
     return response;
   } catch (dbErr) {

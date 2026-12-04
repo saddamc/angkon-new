@@ -18,7 +18,7 @@ import {
   GARMENT_PRESETS,
   createDefaultMultiSectionChart,
   MeasurementUnit,
-} from "@/utils/size-chart";
+} from "@/lib/storefront/size-chart";
 import {
   PRESET_ICONS,
   LivePreviewCard,

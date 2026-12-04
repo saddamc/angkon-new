@@ -1,12 +1,12 @@
 ﻿import { Order } from "@/models/Order";
 import { AdminAuditLog } from "@/models/AdminAuditLog";
-import { nextOrderNumber } from "../order-number";
+import { nextOrderNumber } from "./order-number";
 import {
   reserveStockForOrder,
   commitStockForOrder,
   restoreReservedItems,
 } from "@/server/products/stock";
-import { getAllDbProducts } from "@/lib/db/products";
+import { getAllDbProducts } from "@/server/products/catalog-cache";
 import { calculateShipping } from "@/lib/shipping";
 import { getProductDeliveryRates, getShippingSettings } from "@/server/settings/shipping";
 import REAL_PRODUCTS from "@/data/real-products.json";

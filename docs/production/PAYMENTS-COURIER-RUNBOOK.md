@@ -15,7 +15,7 @@
 | 3 | Checkout / payment workflow audit | ✅ | `/api/orders` flow |
 | 4 | Order idempotency + atomic order numbers | ✅ | `src/server/idempotency.ts`, `order-number.ts`, `Counter` |
 | 5 | SSLCOMMERZ server-side verification | ✅ | `src/server/payments/verify.ts`, `settle.ts` |
-| 6 | Admin authorization + fail-closed config | ✅ | `requireAdminSessionCore`, `src/lib/env.ts` |
+| 6 | Admin authorization + fail-closed config | ✅ | `requireAdminSessionCore`, `src/server/env/index.ts` |
 | 7 | Payment model + reconciliation | ✅ | `Payment`, `reconcile.ts`, `/api/payment/sslcommerz/reconcile` |
 | 8 | Admin payment timeline | ✅ | `GET /api/admin/orders/:id/payments` + modal |
 | 9 | Shipment model + Steadfast adapter | ✅ | `Shipment`, `src/server/courier/steadfast.ts` |
@@ -208,7 +208,7 @@ quantity — the API returns `409` before creating an order.
 3. Rotate `JWT_SECRET` only with a planned logout (all sessions invalidate).
 4. Meta token encryption: set `META_TOKEN_ENCRYPTION_KEY`, run
    `/api/admin/meta/security/migrate-tokens`, then remove legacy rotation keys
-   from `src/lib/security/token-encryption.ts`.
+   from `src/server/security/token-encryption.ts`.
 
 ## 10. Monitoring
 

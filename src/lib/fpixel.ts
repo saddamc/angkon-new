@@ -1,4 +1,4 @@
-import { normalizeMetaContentId, normalizeMetaContentIds } from "@/lib/meta-product-id";
+import { normalizeMetaContentId, normalizeMetaContentIds } from "@/lib/meta/meta-product-id";
 import { getPublicPixelId } from "@/lib/public-env";
 
 export const FB_PIXEL_ID = getPublicPixelId();

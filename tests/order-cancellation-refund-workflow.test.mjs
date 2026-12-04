@@ -24,10 +24,10 @@ const refundRepo = read("src/server/payments/repositories/payment-refund.reposit
 const refundService = read("src/server/payments/services/process-refund.ts");
 const stockService = read("src/server/products/stock.ts");
 const courierService = read("src/server/courier/core/courier-service.ts");
-const orderPatchRoute = read("src/app/api/admin/orders/[id]/route.ts");
-const manualPaymentRoute = read("src/app/api/admin/orders/[id]/payments/manual/route.ts");
-const shipmentRoute = read("src/app/api/admin/orders/[id]/shipment/route.ts");
-const detailsRoute = read("src/app/api/admin/orders/[id]/details/route.ts");
+const orderPatchRoute = read("src/app/api/admin/orders/[id]/route.ts") + "\n" + read("src/server/orders/services/admin-order-update.service.ts");
+const manualPaymentRoute = read("src/app/api/admin/orders/[id]/payments/manual/route.ts") + "\n" + read("src/server/orders/services/order-manual-payment.service.ts");
+const shipmentRoute = read("src/app/api/admin/orders/[id]/shipment/route.ts") + "\n" + read("src/server/orders/services/order-shipment.service.ts");
+const detailsRoute = read("src/app/api/admin/orders/[id]/details/route.ts") + "\n" + read("src/server/orders/services/order-details.service.ts");
 const cancelModal = read("src/app/admin/orders/_components/order-cancellation-modal.tsx");
 const detailsContent = read("src/app/admin/orders/_components/order-details-content.tsx");
 

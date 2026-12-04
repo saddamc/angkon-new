@@ -32,6 +32,12 @@ export interface IUser extends Document {
   lastResetSentAt?: Date | null;
   /** "register" | "checkout" — how the account was created */
   source?: string;
+  /**
+   * Customer session version. Every session token carries the version it was
+   * issued with; bumping it (password change or reset, email verification)
+   * ends every older session.
+   */
+  sessionVersion?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -66,6 +72,7 @@ const UserSchema = new Schema<IUser>(
     isActive: { type: Boolean, default: true, index: true },
     addresses: { type: [UserAddressSchema], default: [] },
     emailVerified: { type: Boolean, default: false, index: true },
+    sessionVersion: { type: Number, default: 0 },
     emailVerifiedAt: { type: Date, default: null },
     verifyTokenHash: { type: String, default: null, index: true },
     verifyTokenExpires: { type: Date, default: null },

@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   formatEnvValidationErrors,
   validateServerEnv,
+  validateStartupEnv,
 } from "../src/server/env/env-schema";
 import {
   DEFAULT_STOREFRONT_SITE_URL,
@@ -38,7 +39,6 @@ import {
 test("Zod env validation: valid development and production configs pass without leaking secrets", () => {
   const devResult = validateServerEnv({
     NODE_ENV: "development",
-    APP_ENVIRONMENT: "development",
     PORT: "3001",
     DATABASE_URL: "mongodb+srv://user:supersecret@cluster0.example.mongodb.net/angkon_dev",
     JWT_SECRET: "a_valid_dev_jwt_secret_over_16_chars",
@@ -54,12 +54,12 @@ test("Zod env validation: valid development and production configs pass without 
   const prodResult = validateServerEnv(
     {
       NODE_ENV: "production",
-      APP_ENVIRONMENT: "production",
       PORT: "3000",
       DATABASE_URL: "mongodb+srv://produser:prodpass999@cluster0.example.mongodb.net/angkon",
       JWT_SECRET: "production_secret_with_more_than_thirty_two_characters",
+      CRON_SECRET: "a_separate_production_cron_secret_value",
     },
-    { strictProduction: true }
+    { strict: true }
   );
 
   assert.equal(prodResult.valid, true);
@@ -67,11 +67,67 @@ test("Zod env validation: valid development and production configs pass without 
   assert.equal(JSON.stringify(prodResult.summary).includes("prodpass999"), false);
 });
 
+test("Zod env validation: strict in every environment (ShaplaTrade style)", () => {
+  // Development without required values is invalid, not just a warning.
+  const devMissing = validateServerEnv({ NODE_ENV: "development" }, { strict: true });
+  assert.equal(devMissing.valid, false);
+  assert.ok(devMissing.errors.DATABASE_URL?.length, "DATABASE_URL is required in development");
+  assert.ok(devMissing.errors.JWT_SECRET?.length, "JWT_SECRET is required in development");
+
+  const devShortJwt = validateServerEnv(
+    {
+      NODE_ENV: "development",
+      DATABASE_URL: "mongodb+srv://u:p@cluster0.example.mongodb.net/angkon_dev",
+      JWT_SECRET: "too_short",
+    },
+    { strict: true }
+  );
+  assert.equal(devShortJwt.valid, false);
+  assert.ok(devShortJwt.errors.JWT_SECRET?.length);
+
+  // Production rejects the built-in development JWT fallback.
+  const prodFallback = validateServerEnv(
+    {
+      NODE_ENV: "production",
+      DATABASE_URL: "mongodb+srv://u:p@cluster0.example.mongodb.net/angkon",
+      JWT_SECRET: "angkon_local_dev_only_jwt_secret_change_me",
+    },
+    { strict: true }
+  );
+  assert.equal(prodFallback.valid, false);
+  assert.ok(prodFallback.errors.JWT_SECRET?.length);
+
+  // `next build` checks syntax only, so builds do not need runtime secrets.
+  const buildPhase = validateServerEnv({ NODE_ENV: "production", NEXT_PHASE: "phase-production-build" });
+  assert.equal(buildPhase.valid, true);
+
+  // APP_ENVIRONMENT is ignored: NODE_ENV alone decides.
+  const ignored = validateServerEnv({ NODE_ENV: "development", APP_ENVIRONMENT: "production" }, { strict: false });
+  assert.equal(ignored.environment, "development");
+});
+
+test("validateStartupEnv stops a development server with missing required values", () => {
+  const keys = ["NODE_ENV", "NEXT_PHASE", "DATABASE_URL", "MONGODB_URI", "MONGODB_URL", "JWT_SECRET"] as const;
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  const originalError = console.error;
+  try {
+    for (const k of keys) delete process.env[k];
+    (process.env as Record<string, string>).NODE_ENV = "development";
+    console.error = () => {};
+    assert.throws(() => validateStartupEnv(), /Invalid environment configuration \(development\)/);
+  } finally {
+    console.error = originalError;
+    for (const k of keys) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  }
+});
+
 test("Zod env validation: rejects invalid URIs, ports, pool bounds, conflicting DBs, and weak prod JWT", () => {
   const invalid = validateServerEnv(
     {
       NODE_ENV: "production",
-      APP_ENVIRONMENT: "production",
       PORT: "99999",
       DATABASE_URL: "postgres://user:secretpass@localhost:5432/angkon",
       MONGODB_URI: "mongodb+srv://user:secretpass@other.example.mongodb.net/angkon_dev",
@@ -79,7 +135,7 @@ test("Zod env validation: rejects invalid URIs, ports, pool bounds, conflicting 
       MONGODB_MAX_POOL_SIZE: "5",
       JWT_SECRET: "short",
     },
-    { strictProduction: true }
+    { strict: true }
   );
 
   assert.equal(invalid.valid, false);
@@ -314,22 +370,31 @@ test("Zod env schema catches invalid payment/courier values and warns on depreca
 
 test("Env templates & proxy follow standardized runtime contract without dead flags", () => {
   const envExample = fs.readFileSync(".env.example", "utf8");
-  const envProdExample = fs.readFileSync(".env.production.example", "utf8");
-  const envTestExample = fs.readFileSync(".env.test.example", "utf8");
   const proxySrc = fs.readFileSync("src/proxy.ts", "utf8");
 
-  for (const deadVar of ["NEXT_PUBLIC_ENABLE_META_ROUTES", "ADMIN_USERNAME", "ADMIN_PASSWORD", "NEXTAUTH_URL"]) {
+  // ShaplaTrade layout: .env.example is the only committed template.
+  assert.equal(fs.existsSync(".env.production.example"), false, ".env.production.example must not exist");
+  assert.equal(fs.existsSync(".env.test.example"), false, ".env.test.example must not exist");
+
+  for (const deadVar of [
+    "NEXT_PUBLIC_ENABLE_META_ROUTES",
+    "ADMIN_USERNAME",
+    "ADMIN_PASSWORD",
+    "NEXTAUTH_URL",
+    "ALLOW_PRODUCTION_DB_ACCESS",
+    "DATABASE_URL_DEV",
+  ]) {
     assert.equal(envExample.includes(deadVar), false, `.env.example must not include dead ${deadVar}`);
-    assert.equal(envProdExample.includes(deadVar), false, `.env.production.example must not include dead ${deadVar}`);
   }
 
-  assert.ok(envExample.includes("NEXT_PUBLIC_DISABLE_META_ROUTES=false"));
-  assert.ok(envProdExample.includes("NEXT_PUBLIC_SITE_URL=https://www.angkon.net"));
-  assert.ok(envProdExample.includes("EMAIL_SITE_URL=https://angkon.net"));
-  assert.ok(envTestExample.includes("angkon_test"));
+  // NODE_ENV only: no active APP_ENVIRONMENT or NODE_ENV assignment in the template.
+  assert.equal(/^APP_ENVIRONMENT=/m.test(envExample), false, ".env.example must not set APP_ENVIRONMENT");
+  assert.equal(/^NODE_ENV=/m.test(envExample), false, ".env.example must not pin NODE_ENV");
 
-  const allowDbMatches = envExample.match(/^ALLOW_PRODUCTION_DB_ACCESS=/gm) ?? [];
-  assert.equal(allowDbMatches.length, 1, ".env.example should define ALLOW_PRODUCTION_DB_ACCESS once");
+  assert.ok(envExample.includes("NEXT_PUBLIC_DISABLE_META_ROUTES=false"));
+  assert.ok(envExample.includes("Production: https://www.angkon.net"));
+  assert.equal((envExample.match(/^DATABASE_URL=/gm) ?? []).length, 1, ".env.example should define DATABASE_URL once");
+  assert.equal((envExample.match(/^JWT_SECRET=/gm) ?? []).length, 1, ".env.example should define JWT_SECRET once");
 
   const fnBody = proxySrc.slice(proxySrc.indexOf("async function verifyToken"));
   assert.ok(

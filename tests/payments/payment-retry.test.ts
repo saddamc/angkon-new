@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generateTranId, extractOrderNumberFromTranId } from "../../src/server/payments/utils/generate-tran-id.ts";
 import { MAX_PAYMENT_ATTEMPTS } from "../../src/server/payments/constants.ts";
-import { PaymentStateMachine } from "../../src/server/payments/payment-state-machine.ts";
+import { PaymentStateMachine } from "../../src/server/payments/domain/payment-state-machine.ts";
 
 test("payment retry: generates incremented attempt suffixes", () => {
   const orderNum = "ANG-261120-8888";

@@ -1,8 +1,8 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Order } from "@/models/Order";
 import { isSslcommerzLive, verifyPaymentTrackingToken } from "@/server/payments/config/sslcommerz";
-import { getSessionUserId } from "@/server/auth/auth";
+import { resolveSessionUserId } from "@/server/auth/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
     const trackingCookie = request.cookies.get("sslcommerz_tracking_token")?.value;
     const isTokenValid = trackingCookie ? verifyPaymentTrackingToken(trackingCookie, order.orderNumber) : false;
 
-    const sessionUserId = getSessionUserId(request);
+    const sessionUserId = await resolveSessionUserId(request);
     const isOwner = sessionUserId && order.userId ? String(order.userId) === sessionUserId : false;
 
     if (!isTokenValid && !isOwner) {

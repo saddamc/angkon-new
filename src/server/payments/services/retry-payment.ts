@@ -1,9 +1,9 @@
 import { PaymentAttemptRepository } from "../repositories/payment-attempt.repository";
 import { OrderPaymentRepository } from "../repositories/order-payment.repository";
 import { InitiatePaymentService } from "./initiate-payment";
-import { PaymentError } from "../payment-errors";
+import { PaymentError } from "../domain/payment-errors";
 import { MAX_PAYMENT_ATTEMPTS } from "../constants";
-import { normalizePaymentStatus, isSuccessfulStatus } from "../payment-state-machine";
+import { normalizePaymentStatus, isSuccessfulStatus } from "../domain/payment-state-machine";
 
 export interface RetryPaymentInput {
   attemptId?: string;

@@ -6,7 +6,7 @@ import { validateSslcommerzTransaction } from "../providers/sslcommerz/validate-
 import { normalizeSslcommerzResponse } from "../providers/sslcommerz/normalize-response";
 import { VerifyPaymentService } from "./verify-payment";
 import { FinalizePaymentService } from "./finalize-payment";
-import { isSuccessfulStatus } from "../payment-state-machine";
+import { isSuccessfulStatus } from "../domain/payment-state-machine";
 import { getSslcommerzConfig } from "../providers/sslcommerz/config";
 
 export interface ProcessIpnResult {
@@ -87,8 +87,11 @@ export class ProcessIpnService {
 
       if (status === "VALID" || status === "VALIDATED") {
         // Idempotency: a second success notification must not re-confirm the
-        // order or re-commit inventory.
+        // order or re-commit inventory. If an earlier run marked the attempt
+        // succeeded but failed before settling the order (audit H-3), settle it
+        // now; settleIfUnpaid leaves a paid order alone.
         if (isSuccessfulStatus(attempt.status)) {
+          await FinalizePaymentService.settleIfUnpaid(attempt, "sslcommerz_ipn");
           await PaymentWebhookRepository.markProcessed(inboxDoc._id, "processed");
           return {
             ok: true,
@@ -106,13 +109,7 @@ export class ProcessIpnService {
         const rawValidation = await validateSslcommerzTransaction(valId);
         const normalized = normalizeSslcommerzResponse(rawValidation);
 
-        const verification = VerifyPaymentService.verifyResult({
-          expectedOrderNumber: attempt.orderNumber,
-          expectedAmount: attempt.expectedAmount ?? attempt.amount ?? 0,
-          expectedCurrency: attempt.currency,
-          attemptEnvironment: attempt.environment,
-          normalized,
-        });
+        const verification = await VerifyPaymentService.verifyForAttempt({ attempt, valId, normalized });
 
         const finalized = await FinalizePaymentService.finalize({
           attemptId: attempt._id,

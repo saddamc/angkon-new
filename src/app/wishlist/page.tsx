@@ -7,7 +7,7 @@ import { useMounted } from "@/hooks/use-mounted";
 import { Heart, Trash2, ShoppingBag, ArrowRight } from "lucide-react";
 import { useWishlistStore } from "@/store/wishlist-store";
 import { useCartStore } from "@/store/cart-store";
-import { formatPrice } from "@/utils/price";
+import { formatPrice } from "@/lib/storefront/price";
 
 export default function WishlistPage() {
   const mounted = useMounted();

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateEventFingerprint, maskSessionKey } from "../../src/server/payments/payment-idempotency.ts";
-import { PaymentStateMachine } from "../../src/server/payments/payment-state-machine.ts";
+import { generateEventFingerprint, maskSessionKey } from "../../src/server/payments/domain/payment-idempotency.ts";
+import { PaymentStateMachine } from "../../src/server/payments/domain/payment-state-machine.ts";
 
 test("payment idempotency: webhook fingerprint is deterministic across whitespace/casing", () => {
   const fpA = generateEventFingerprint({

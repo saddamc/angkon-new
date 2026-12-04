@@ -1,6 +1,6 @@
 import Link from "next/link";
-import type { CategoryNode } from "@/types/woocommerce";
-import { categoryDisplayName } from "@/utils/category-display";
+import type { CategoryNode } from "@/types/catalog";
+import { categoryDisplayName } from "@/lib/storefront/category-display";
 
 export function CategoryBreadcrumb({
   path,

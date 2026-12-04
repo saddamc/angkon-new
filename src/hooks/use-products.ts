@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { getProducts } from "@/services/products.service";
+import { getProducts } from "@/lib/api/products.service";
 import type { WooProduct } from "@/types/product";
 
 interface UseProductsOptions {

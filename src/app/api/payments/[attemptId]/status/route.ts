@@ -1,10 +1,10 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { PaymentAttemptRepository } from "@/server/payments/repositories/payment-attempt.repository";
-import { verifyPaymentStatusToken, createPaymentStatusToken } from "@/server/payments/status-token";
-import { requireCustomerId, assertAttemptOwnership } from "@/server/payments/customer-auth";
-import { PaymentError } from "@/server/payments/payment-errors";
+import { verifyPaymentStatusToken, createPaymentStatusToken } from "@/server/payments/tokens/status-token";
+import { requireCustomerId, assertAttemptOwnership } from "@/server/payments/services/customer-auth";
+import { PaymentError } from "@/server/payments/domain/payment-errors";
 import { checkDualRateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
-import { getPaymentStatusInfo } from "@/lib/payments/payment-status-labels";
+import { getPaymentStatusInfo } from "@/server/payments/utils/payment-status-labels";
 import { isValidObjectId } from "@/server/payments/utils/object-id";
 
 export async function GET(

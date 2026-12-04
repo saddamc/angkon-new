@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { Order } from "@/models/Order";
 import { User } from "@/models/User";
 import { PaymentAttempt } from "@/models/PaymentAttempt";
 import { PaymentRefund } from "@/models/PaymentRefund";
-import { getSessionUserId, normalizeEmail } from "@/server/auth/auth";
+import { resolveSessionUserId, normalizeEmail } from "@/server/auth/auth";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
-import { generateOrderInvoicePdf } from "@/lib/invoice/invoice-pdf";
+import { generateOrderInvoicePdf } from "@/server/orders/invoice/invoice-pdf";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,7 @@ export async function GET(request: NextRequest, context: InvoiceRouteContext) {
     return NextResponse.json({ error: "Order identifier is required." }, { status: 400 });
   }
 
-  const customerId = getSessionUserId(request);
+  const customerId = await resolveSessionUserId(request);
   const adminAuth = customerId ? { authorized: false } : await requireAdminSessionCore(request);
   const isAdmin = Boolean(adminAuth.authorized);
 

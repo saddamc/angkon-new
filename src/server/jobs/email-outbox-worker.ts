@@ -1,5 +1,5 @@
 import { drainEmailDeliveryOutbox } from "@/server/email/email-outbox.service";
-import { isTransientDatabaseError } from "@/lib/mongodb-dns";
+import { isTransientDatabaseError } from "@/server/db/mongodb-dns";
 import { getServerConfig } from "@/server/env/config";
 
 const WORKER_INTERVAL_MS = 60 * 1000;

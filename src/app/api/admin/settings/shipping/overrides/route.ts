@@ -1,6 +1,6 @@
 ﻿import { NextResponse } from "next/server";
 import { Product } from "@/models/Product";
-import { publishCatalogChange } from "@/lib/catalog-sync";
+import { publishCatalogChange } from "@/server/catalog/catalog-sync";
 import { invalidateShippingSettingsCache } from "@/server/settings/shipping";
 import { withAdminRoute } from "@/server/http";
 

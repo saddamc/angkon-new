@@ -1,5 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { hashPassword, setSessionCookie, validatePassword } from "@/server/auth/auth";
+import { bumpSessionVersion, hashPassword, sessionUserOf, setSessionCookie, validatePassword } from "@/server/auth/auth";
 import { findUserByToken, publicUser } from "@/server/auth/account";
 import {
   clientIp,
@@ -57,6 +57,7 @@ export async function POST(request: NextRequest) {
     }
 
     user.password = hashPassword(body.password);
+    bumpSessionVersion(user); // a password reset ends every other session
     user.resetTokenHash = null; // single use
     user.resetTokenExpires = null;
     if (!user.emailVerified) {
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
     await user.save();
 
     const response = NextResponse.json({ ok: true, user: publicUser(user) });
-    setSessionCookie(response, { id: String(user._id), email: user.email, name: user.name, role: user.role });
+    setSessionCookie(response, sessionUserOf(user));
     return response;
   } catch (error) {
     console.error("Reset password error:", error);

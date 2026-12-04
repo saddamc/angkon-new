@@ -1,5 +1,5 @@
 ﻿/* eslint-disable @typescript-eslint/no-explicit-any */
-import { connectToDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/server/db/mongodb";
 import { MetaDomain, IMetaDomain } from "@/models/MetaDomain";
 import { MetaDomainAuditLog } from "@/models/MetaDomainAuditLog";
 import { getPixelSettings } from "@/server/meta/pixel/pixel-settings";

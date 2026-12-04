@@ -48,6 +48,14 @@ longer read as 1) and a refund reason is 1 to 500 characters. The old messages
 are kept for the cases the routes already refused; every refusal is 400 with
 `code: "VALIDATION_ERROR"`. Tests: `tests/services/payment-route-bodies.test.ts`.
 
+A validated payment counts only for the attempt it was made for
+(`VerifyPaymentService.verifyForAttempt`, used by the callback, IPN and
+reconciler): the gateway's `tran_id` must equal the attempt's own `tran_id`
+(another attempt of the same order is not enough), and a `val_id` already
+stored on another attempt is refused. Both cases send the attempt to manual
+review (`tran_id_mismatch`, `val_id_reused`) instead of confirming it. Tests:
+`tests/services/payment-val-id-binding.test.ts`.
+
 ## 3. Customer PII & IP Address Privacy
 
 In compliance with data protection standards:

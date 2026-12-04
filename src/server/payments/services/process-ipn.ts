@@ -109,13 +109,7 @@ export class ProcessIpnService {
         const rawValidation = await validateSslcommerzTransaction(valId);
         const normalized = normalizeSslcommerzResponse(rawValidation);
 
-        const verification = VerifyPaymentService.verifyResult({
-          expectedOrderNumber: attempt.orderNumber,
-          expectedAmount: attempt.expectedAmount ?? attempt.amount ?? 0,
-          expectedCurrency: attempt.currency,
-          attemptEnvironment: attempt.environment,
-          normalized,
-        });
+        const verification = await VerifyPaymentService.verifyForAttempt({ attempt, valId, normalized });
 
         const finalized = await FinalizePaymentService.finalize({
           attemptId: attempt._id,

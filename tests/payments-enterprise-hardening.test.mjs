@@ -155,10 +155,14 @@ test("status token is bound to the attempt and expires", () => {
 });
 
 test("legacy rows without expectedAmount are still verified against their amount", () => {
+  // The callback and IPN verify through verifyForAttempt (audit M-1), which
+  // applies the fallback; tests/services/payment-val-id-binding.test.ts runs it.
   const successService = read("src/server/payments/services/process-success.ts");
   const ipn = read("src/server/payments/services/process-ipn.ts");
-  assert.ok(successService.includes("attempt.expectedAmount ?? attempt.amount"));
-  assert.ok(ipn.includes("attempt.expectedAmount ?? attempt.amount"));
+  const verify = read("src/server/payments/services/verify-payment.ts");
+  assert.ok(successService.includes("VerifyPaymentService.verifyForAttempt("));
+  assert.ok(ipn.includes("VerifyPaymentService.verifyForAttempt("));
+  assert.ok(verify.includes("attempt.expectedAmount ?? attempt.amount"));
   assert.ok(adminPage.includes('$ifNull: ["$expectedAmount", "$amount"]'));
 });
 

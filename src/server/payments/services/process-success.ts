@@ -160,13 +160,7 @@ export class ProcessSuccessService {
 
     const normalized = normalizeSslcommerzResponse(rawValidation);
 
-    const verification = VerifyPaymentService.verifyResult({
-      expectedOrderNumber: attempt.orderNumber,
-      expectedAmount: attempt.expectedAmount ?? attempt.amount ?? 0,
-      expectedCurrency: attempt.currency,
-      attemptEnvironment: attempt.environment,
-      normalized,
-    });
+    const verification = await VerifyPaymentService.verifyForAttempt({ attempt, valId, normalized });
 
     await PaymentEventRepository.recordEvent({
       attemptId: attempt._id,

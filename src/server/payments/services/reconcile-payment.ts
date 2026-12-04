@@ -139,11 +139,9 @@ export class ReconcilePaymentService {
       const gatewayStatus = (normalized.status || "").toUpperCase();
 
       if (gatewayStatus === "VALID" || gatewayStatus === "VALIDATED") {
-        const verification = VerifyPaymentService.verifyResult({
-          expectedOrderNumber: attempt.orderNumber,
-          expectedAmount: attempt.expectedAmount ?? attempt.amount ?? 0,
-          expectedCurrency: attempt.currency,
-          attemptEnvironment: attempt.environment,
+        const verification = await VerifyPaymentService.verifyForAttempt({
+          attempt,
+          valId: normalized.valId,
           normalized,
         });
 

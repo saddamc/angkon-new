@@ -81,6 +81,18 @@ export class PaymentAttemptRepository {
     return await PaymentAttempt.findOne({ tranId: tranId.trim() });
   }
 
+  /** Another attempt that already stored this val_id (audit M-1), if any. */
+  public static async findOtherByValId(valId: string, attemptId: string): Promise<IPaymentAttempt | null> {
+    await connectToDatabase();
+    const id = valId.trim();
+    return await PaymentAttempt.findOne({
+      $or: [{ valId: id }, { validationId: id }],
+      _id: { $ne: attemptId },
+    })
+      .select("_id tranId")
+      .lean<IPaymentAttempt>();
+  }
+
   public static async findByIdempotencyKey(key: string): Promise<IPaymentAttempt | null> {
     await connectToDatabase();
     return await PaymentAttempt.findOne({ idempotencyKey: key.trim() });

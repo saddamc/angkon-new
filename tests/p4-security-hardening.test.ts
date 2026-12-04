@@ -76,7 +76,8 @@ test("env: cron and encryption secrets are resolved only from the environment", 
     assert.equal(getCronSecret(), "cron-abc");
     process.env.CRON_SECRET = "";
     process.env.JWT_SECRET = "jwt-abc";
-    assert.equal(getCronSecret(), "jwt-abc");
+    // Never falls back to the JWT signing key (audit H-5).
+    assert.equal(getCronSecret(), null);
     delete process.env.CRON_SECRET;
     delete process.env.JWT_SECRET;
     assert.equal(getCronSecret(), null);
@@ -106,7 +107,9 @@ test("signing modules use the guarded secret, not a literal fallback", () => {
 test("no hardcoded JWT secret remains outside legacy decryption keys", () => {
   const files = walk("src");
   for (const file of files) {
-    if (file.endsWith(path.join("src", "lib", "security", "token-encryption.ts"))) continue;
+    // Legacy decryption keys, and the startup denylist that refuses these values.
+    if (file.endsWith(path.join("src", "server", "security", "token-encryption.ts"))) continue;
+    if (file.endsWith(path.join("src", "server", "env", "env-schema.ts"))) continue;
     const source = read(file);
     assert.ok(
       !source.includes("angkon_secure_jwt_secret_2026"),

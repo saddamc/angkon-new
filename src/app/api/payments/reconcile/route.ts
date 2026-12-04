@@ -19,7 +19,7 @@ function safeEqual(a: string, b: string): boolean {
  *
  * Authorised by either:
  *  - a superadmin session (dashboard "Reconcile now"), or
- *  - `Authorization: Bearer <CRON_SECRET>` / `?key=<CRON_SECRET>` (cron).
+ *  - `Authorization: Bearer <CRON_SECRET>` (cron; header only, never the URL).
  *
  * Fails closed: with no CRON_SECRET configured and no admin session, the route
  * is not anonymously callable.
@@ -27,12 +27,7 @@ function safeEqual(a: string, b: string): boolean {
 async function executeReconcile(req: NextRequest) {
   const cronSecret = getCronSecret();
   const authHeader = req.headers.get("authorization") || "";
-  const passedKey = req.nextUrl.searchParams.get("key") || "";
-
-  const cronAuthorized = Boolean(
-    cronSecret &&
-      (safeEqual(authHeader, `Bearer ${cronSecret}`) || safeEqual(passedKey, cronSecret))
-  );
+  const cronAuthorized = Boolean(cronSecret && safeEqual(authHeader, `Bearer ${cronSecret}`));
 
   let actor = "cron";
   if (!cronAuthorized) {

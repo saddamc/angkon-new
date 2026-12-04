@@ -38,7 +38,7 @@ SSLCOMMERZ_MODE=live
 NEXT_PUBLIC_APP_URL=https://angkon.com.bd
 
 # Production Cron Secret
-CRON_SECRET=7f8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f
+CRON_SECRET=<openssl rand -hex 32; differs from JWT_SECRET>
 
 # Rate Limiter & Security Secrets
 JWT_SECRET=production_strong_jwt_secret_key_64_chars_min

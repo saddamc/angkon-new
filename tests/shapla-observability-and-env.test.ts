@@ -57,6 +57,7 @@ test("Zod env validation: valid development and production configs pass without 
       PORT: "3000",
       DATABASE_URL: "mongodb+srv://produser:prodpass999@cluster0.example.mongodb.net/angkon",
       JWT_SECRET: "production_secret_with_more_than_thirty_two_characters",
+      CRON_SECRET: "a_separate_production_cron_secret_value",
     },
     { strict: true }
   );

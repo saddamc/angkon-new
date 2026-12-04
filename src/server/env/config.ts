@@ -267,7 +267,8 @@ export function getServerConfig(rawEnv: RawEnv = process.env): ServerConfig {
 
   const jwtSecret = trimmed(rawEnv.JWT_SECRET);
   const rawCronSecret = trimmed(rawEnv.CRON_SECRET);
-  const cronSecret = rawCronSecret || jwtSecret || null;
+  // Never falls back to JWT_SECRET: the cron secret is handed to schedulers.
+  const cronSecret = rawCronSecret || null;
   const encryptionSecret =
     trimmed(rawEnv.META_TOKEN_ENCRYPTION_KEY) ||
     trimmed(rawEnv.ENCRYPTION_KEY) ||

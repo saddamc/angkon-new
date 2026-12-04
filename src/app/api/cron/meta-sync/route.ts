@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
  * GET/POST /api/cron/meta-sync
  *
  * Protected cron trigger for recurring background synchronization.
- * Authorised either by Authorization: Bearer <CRON_SECRET> header, ?secret=<CRON_SECRET> query param,
+ * Authorised either by the Authorization: Bearer <CRON_SECRET> header (never the URL)
  * or an active superadmin session cookie.
  */
 async function handleCronSync(request: NextRequest) {

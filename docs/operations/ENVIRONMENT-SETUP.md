@@ -6,7 +6,7 @@
 |---|---|---|---|
 | `MONGODB_URI` | Yes | — | MongoDB Atlas connection string (including replica set & DB name) |
 | `JWT_SECRET` | Yes | — | Secret string for signing customer & admin authentication tokens |
-| `CRON_SECRET` | Yes | — | Secret bearer token authorizing Vercel cron reconciliation jobs |
+| `CRON_SECRET` | Yes (production) | — | Bearer token for scheduled jobs (`/api/cron/*`, `/api/payments/reconcile`), sent only in the `Authorization: Bearer` header. Production refuses to start if it is missing, shorter than 16 characters, equal to `JWT_SECRET`, or a value committed to the repository. It never falls back to `JWT_SECRET`. |
 | `NEXT_PUBLIC_BASE_URL` | Yes | `http://localhost:3001` | Public origin URL for redirects and webhooks |
 | `SSLCOMMERZ_STORE_ID` | Yes | — | Store ID from SSLCOMMERZ Merchant Portal |
 | `SSLCOMMERZ_STORE_PASSWORD` | Yes | — | Store Password from SSLCOMMERZ Merchant Portal |

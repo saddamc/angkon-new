@@ -15,8 +15,6 @@ function timingSafeEqualString(a: string, b: string): boolean {
 export interface CronAuthOptions {
   /** Allow an authenticated admin/superadmin session cookie as fallback (default: true). */
   allowAdminCookie?: boolean;
-  /** Allow `?secret=<CRON_SECRET>` query parameter in addition to Bearer header (default: true). */
-  allowQuerySecret?: boolean;
   /** Require superadmin specifically when falling back to admin session cookie (default: false). */
   requireSuperAdminCookie?: boolean;
 }
@@ -33,7 +31,7 @@ export type CronAuthResult =
 
 /**
  * Shared fail-closed authorization check for internal cron endpoints and dual cron/admin triggers.
- * Supports constant-time `Authorization: Bearer <CRON_SECRET>` (and optional `?secret=`), plus
+ * Supports constant-time `Authorization: Bearer <CRON_SECRET>` (header only), plus
  * admin dashboard session fallback when triggered manually by a signed-in administrator.
  */
 export async function authorizeCronOrAdmin(
@@ -41,17 +39,12 @@ export async function authorizeCronOrAdmin(
   options: CronAuthOptions = {}
 ): Promise<CronAuthResult> {
   const allowAdminCookie = options.allowAdminCookie !== false;
-  const allowQuerySecret = options.allowQuerySecret !== false;
   const cronSecret = getCronSecret();
 
   if (cronSecret) {
     const authHeader = (request.headers.get("authorization") || "").trim();
-    const querySecret = allowQuerySecret ? request.nextUrl.searchParams.get("secret") || "" : "";
-
-    if (
-      timingSafeEqualString(authHeader, `Bearer ${cronSecret}`) ||
-      (allowQuerySecret && timingSafeEqualString(querySecret, cronSecret))
-    ) {
+    // Header only: a secret in the URL would be written to access logs.
+    if (timingSafeEqualString(authHeader, `Bearer ${cronSecret}`)) {
       return { authorized: true, tenantId: DEFAULT_TENANT_ID, source: "cron_secret" };
     }
   }

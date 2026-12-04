@@ -40,13 +40,8 @@ async function handle(request: NextRequest) {
 
   const cronSecret = getCronSecret();
   const authHeader = request.headers.get("authorization") || "";
-  const querySecret = request.nextUrl.searchParams.get("secret") || "";
-
-  const cronAuthorized = Boolean(
-    cronSecret &&
-      (safeEqual(authHeader, `Bearer ${cronSecret}`) ||
-        safeEqual(querySecret, cronSecret))
-  );
+  // Header only: a secret in the URL would be written to access logs.
+  const cronAuthorized = Boolean(cronSecret && safeEqual(authHeader, `Bearer ${cronSecret}`));
 
   let actor = "cron";
   if (!cronAuthorized) {

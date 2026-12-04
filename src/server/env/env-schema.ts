@@ -78,6 +78,22 @@ const optionalMongoUri = z.preprocess(
 const DEV_JWT_FALLBACK = "angkon_local_dev_only_jwt_secret_change_me";
 
 /**
+ * Secret values that have been committed to this repository (source, scripts,
+ * tests, docs). They are public, so production refuses to start with any of
+ * them as JWT_SECRET or CRON_SECRET.
+ */
+const KNOWN_PUBLIC_SECRETS = new Set([
+  DEV_JWT_FALLBACK,
+  "angkon_secure_jwt_secret_2026",
+  "angkon_catalog_secret_key_2026_fallback",
+  "angkon_meta_secure_token_secret_key_2026_primary",
+  "35c6873774cfc2f4ca50ec33e8035e8db6f326a0c13c452527c57c5439dadbabc29b834bc77365846171055743c5d1d38c7d5a078c88b7b691199f57d78bdb92",
+  "angkon-test-jwt-secret-key-at-least-32-chars",
+  "7f8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f",
+  "local-development-cron-secret-123456",
+]);
+
+/**
  * Zod environment schema modeled on ShaplaTrade's startup config validation.
  * Validates structure, types, bounds, and URL/URI syntax without leaking raw values.
  */
@@ -369,6 +385,21 @@ export function validateServerEnv(
       addFieldError(errors, "JWT_SECRET", "JWT_SECRET must be at least 16 characters");
     } else if (environment === "production" && jwtSecret === DEV_JWT_FALLBACK) {
       addFieldError(errors, "JWT_SECRET", "JWT_SECRET must not be the development fallback in production");
+    } else if (environment === "production" && KNOWN_PUBLIC_SECRETS.has(jwtSecret)) {
+      addFieldError(errors, "JWT_SECRET", "JWT_SECRET is a value committed to the repository; generate a new one");
+    }
+    if (environment === "production") {
+      // The cron secret travels to schedulers; it must never be the JWT signing key.
+      const cronSecret = rawEnv.CRON_SECRET?.trim() || "";
+      if (!cronSecret) {
+        addFieldError(errors, "CRON_SECRET", "CRON_SECRET is required in production");
+      } else if (cronSecret.length < 16) {
+        addFieldError(errors, "CRON_SECRET", "CRON_SECRET must be at least 16 characters");
+      } else if (cronSecret === jwtSecret) {
+        addFieldError(errors, "CRON_SECRET", "CRON_SECRET must differ from JWT_SECRET");
+      } else if (KNOWN_PUBLIC_SECRETS.has(cronSecret)) {
+        addFieldError(errors, "CRON_SECRET", "CRON_SECRET is a value committed to the repository; generate a new one");
+      }
     }
     if (dbCandidates.length === 0) {
       addFieldError(errors, "DATABASE_URL", "DATABASE_URL (or MONGODB_URI / MONGODB_URL) is required");
@@ -390,7 +421,7 @@ export function validateServerEnv(
     port: data?.PORT ?? 3000,
     hasDatabaseUrl: dbCandidates.length > 0,
     hasJwtSecret: Boolean(jwtSecret),
-    hasCronSecret: Boolean(rawEnv.CRON_SECRET?.trim() || jwtSecret),
+    hasCronSecret: Boolean(rawEnv.CRON_SECRET?.trim()),
     hasEncryptionKey: Boolean(
       rawEnv.META_TOKEN_ENCRYPTION_KEY?.trim() || rawEnv.ENCRYPTION_KEY?.trim() || jwtSecret
     ),

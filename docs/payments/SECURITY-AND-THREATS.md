@@ -32,7 +32,7 @@ This document outlines the threat modeling, potential attack vectors, and engine
 | `POST /api/payments/[attemptId]/refund` | Administrator | Admin session + mandatory reason |
 | `POST /api/payments/[attemptId]/reconcile` | Administrator | Admin session |
 | `POST /api/payments/[attemptId]/note` | Administrator | Admin session + mandatory note |
-| `GET|POST /api/payments/reconcile` | Administrator or cron | Admin session, or `Bearer <CRON_SECRET>` / `?key=`; fails closed |
+| `GET|POST /api/payments/reconcile` | Administrator or cron | Admin session, or `Authorization: Bearer <CRON_SECRET>` (header only, never the URL); fails closed |
 | `POST /api/payments/sslcommerz/ipn` | SSLCOMMERZ only | Durable inbox + validator API; forged failures are ignored |
 | `POST /api/payments/sslcommerz/{success,fail,cancel}` | Browser return | Never trusted alone; success requires `val_id`, failure requires validator confirmation |
 

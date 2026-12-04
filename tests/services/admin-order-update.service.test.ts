@@ -142,25 +142,35 @@ describe("updateAdminOrder", () => {
     assert.equal(result.status, 200);
   });
 
-  test(
-    "KNOWN BUG: Ready to Ship together with paymentStatus paid should be checked, not crash",
-    { todo: "admin-order-update.service.ts calls beforeOrder.toObject() on a lean object; waiting for approval to fix" },
-    async (t) => {
-      stub(t, { order: codOrder({ orderStatus: "processing" }), activeShipment: null });
-      // Today this throws "beforeOrder.toObject is not a function", which the route turns into a 500.
-      const result = await updateAdminOrder("AGK-5001", { status: "ready_to_ship", paymentStatus: "paid" }, ACTOR);
-      assert.equal(result.status, 200);
-      assert.equal(result.data.status, "ready_to_ship");
-      assert.equal(result.data.paymentStatus, "paid");
-    }
-  );
-
-  test("the bug above happens today: the call throws a TypeError", async (t) => {
+  test("Ready to Ship together with paymentStatus paid is saved (regression: lean order had no toObject)", async (t) => {
     stub(t, { order: codOrder({ orderStatus: "processing" }), activeShipment: null });
-    await assert.rejects(
-      updateAdminOrder("AGK-5001", { status: "ready_to_ship", paymentStatus: "paid" }, ACTOR),
-      (error: unknown) => error instanceof TypeError && /toObject is not a function/.test(error.message)
-    );
+    const result = await updateAdminOrder("AGK-5001", { status: "ready_to_ship", paymentStatus: "paid" }, ACTOR);
+    assert.equal(result.status, 200);
+    assert.equal(result.data.status, "ready_to_ship");
+    assert.equal(result.data.paymentStatus, "paid");
+  });
+
+  test("marking paid while a parcel still collects cash refuses Ready to Ship", async (t) => {
+    const { update } = stub(t, {
+      order: codOrder({ orderStatus: "processing" }),
+      activeShipment: { consignmentId: "SF-9", codAmount: 3000, status: "in_review" },
+    });
+    const result = await updateAdminOrder("AGK-5001", { status: "ready_to_ship", paymentStatus: "paid" }, ACTOR);
+    assert.equal(result.status, 409);
+    assert.equal(result.data.code, "COURIER_COD_PAYMENT_MISMATCH");
+    assert.equal(result.data.courierCodAmount, 3000);
+    assert.equal(result.data.currentCollectibleAmount, 0, "a paid order has nothing left to collect");
+    assert.equal(update.mock.callCount(), 0);
+  });
+
+  test("marking paid with a parcel that collects nothing allows Shipped", async (t) => {
+    stub(t, {
+      order: codOrder({ orderStatus: "ready_to_ship" }),
+      activeShipment: { consignmentId: "SF-9", codAmount: 0, status: "in_review" },
+    });
+    const result = await updateAdminOrder("AGK-5001", { status: "shipped", paymentStatus: "paid" }, ACTOR);
+    assert.equal(result.status, 200);
+    assert.equal(result.data.status, "shipped");
   });
 
   test("a status change is saved with history, an audit entry and the next allowed statuses", async (t) => {

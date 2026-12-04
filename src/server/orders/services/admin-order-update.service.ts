@@ -152,7 +152,7 @@ export async function updateAdminOrder(
           .lean();
         const orderForShippingFinancials =
           body.paymentStatus === "paid"
-            ? { ...beforeOrder.toObject(), paymentStatus: "paid", paidAmount: beforeOrder.total }
+            ? { ...beforeOrder, paymentStatus: "paid", paidAmount: beforeOrder.total }
             : beforeOrder;
         const currentCollectible =
           computeOrderFinancials(orderForShippingFinancials).codAmountToCollect;

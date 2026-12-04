@@ -37,15 +37,24 @@ export async function POST(
   }
 
   try {
-    const parsed = readPaymentBody(refundPaymentBodySchema, await req.json().catch(() => ({})));
+    // The Idempotency-Key header wins over a body idempotencyKey (audit M-6).
+    const rawBody = await req.json().catch(() => ({}));
+    const headerKey = req.headers.get("idempotency-key");
+    const parsed = readPaymentBody(
+      refundPaymentBodySchema,
+      headerKey !== null && rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
+        ? { ...rawBody, idempotencyKey: headerKey }
+        : rawBody
+    );
     if (!parsed.ok) return parsed.response;
-    const { amount, reason } = parsed.data;
+    const { amount, reason, idempotencyKey } = parsed.data;
 
     const result = await ProcessRefundService.initiateRefund({
       attemptId,
       amount,
       reason,
       requestedBy: auth.user || "admin",
+      idempotencyKey: idempotencyKey || undefined,
     });
 
     return NextResponse.json({ ok: true, data: result });

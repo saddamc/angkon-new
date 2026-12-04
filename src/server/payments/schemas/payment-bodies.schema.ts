@@ -43,6 +43,7 @@ export const refundPaymentBodySchema = z.looseObject({
     .trim()
     .min(1, "Refund reason is required.")
     .max(500, "Refund reason must be at most 500 characters."),
+  idempotencyKey: IDEMPOTENCY_KEY,
 });
 
 export type PaymentBodyResult<T> =

@@ -28,6 +28,9 @@ import { computeOrderRefundSummary } from "./order-refund-summary.service";
 import { reportError } from "@/server/observability/error-reporter";
 import { Types } from "mongoose";
 
+/** A repeated identical refund within this window is treated as a double-submit. */
+const DUPLICATE_REFUND_WINDOW_MS = 2 * 60 * 1000;
+
 export interface InitiateRefundServiceInput {
   attemptId: string;
   amount: number;
@@ -130,6 +133,25 @@ export class ProcessRefundService {
       }
     }
 
+    // Double-submit guard (audit M-6): the same refund of this payment, made in
+    // the last 2 minutes and not failed, is returned instead of a second one.
+    // Each click sends a new key, so this applies with or without a key.
+    const duplicate = await PaymentRefundRepository.findRecentDuplicate(
+      attempt._id,
+      input.amount,
+      input.reason,
+      new Date(Date.now() - DUPLICATE_REFUND_WINDOW_MS)
+    );
+    if (duplicate) {
+      return {
+        ok: true,
+        refundId: duplicate.refundId,
+        status: duplicate.status,
+        refundRefId: duplicate.refundRefId || null,
+        idempotent: true,
+      };
+    }
+
     // Fast pre-check (fail early without creating anything).
     // The per-attempt limit alone ignores offline/manual refunds (they carry no paymentId), so also
     // respect the order-level balance: captured minus every completed or pending refund of any channel.
@@ -155,21 +177,39 @@ export class ProcessRefundService {
     const refundId = `REF-${attempt.orderNumber}-${Date.now().toString(36).toUpperCase()}`;
 
     // 1. Reserve the balance BEFORE hitting the gateway (atomic "initiated" row).
-    const refundDoc = await PaymentRefundRepository.createRefund({
-      refundId,
-      paymentId: attempt._id,
-      orderId: attempt.orderId,
-      orderNumber: attempt.orderNumber,
-      tranId: attempt.tranId,
-      valId,
-      bankTranId,
-      amount: input.amount,
-      currency: attempt.currency || "BDT",
-      reason: input.reason,
-      requestedBy: input.requestedBy,
-      refundChannel: "sslcommerz",
-      idempotencyKey: input.idempotencyKey ?? null,
-    });
+    let refundDoc: Awaited<ReturnType<typeof PaymentRefundRepository.createRefund>>;
+    try {
+      refundDoc = await PaymentRefundRepository.createRefund({
+        refundId,
+        paymentId: attempt._id,
+        orderId: attempt.orderId,
+        orderNumber: attempt.orderNumber,
+        tranId: attempt.tranId,
+        valId,
+        bankTranId,
+        amount: input.amount,
+        currency: attempt.currency || "BDT",
+        reason: input.reason,
+        requestedBy: input.requestedBy,
+        refundChannel: "sslcommerz",
+        idempotencyKey: input.idempotencyKey ?? null,
+      });
+    } catch (err) {
+      // Another request with the same key won the race: return its refund.
+      if (input.idempotencyKey && (err as { code?: number })?.code === 11000) {
+        const winner = await PaymentRefundRepository.findByIdempotencyKey(input.idempotencyKey, attempt._id);
+        if (winner) {
+          return {
+            ok: true,
+            refundId: winner.refundId,
+            status: winner.status,
+            refundRefId: winner.refundRefId || null,
+            idempotent: true,
+          };
+        }
+      }
+      throw err;
+    }
 
     // Post-reservation check: sum now includes this reservation and all concurrent ones.
     const alreadyRefunded = await PaymentRefundRepository.getTotalRefundedForPayment(attempt._id, {

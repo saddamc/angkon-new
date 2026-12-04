@@ -720,7 +720,7 @@ export function useAdminOrders() {
       try {
         const res = await authFetch(`/api/payments/${attemptId}/refund`, {
           method: "POST",
-          body: JSON.stringify({ amount, reason }),
+          body: JSON.stringify({ amount, reason, idempotencyKey: crypto.randomUUID() }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || data.ok === false) {

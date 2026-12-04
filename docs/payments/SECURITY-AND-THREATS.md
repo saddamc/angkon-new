@@ -56,6 +56,14 @@ stored on another attempt is refused. Both cases send the attempt to manual
 review (`tran_id_mismatch`, `val_id_reused`) instead of confirming it. Tests:
 `tests/services/payment-val-id-binding.test.ts`.
 
+A gateway refund is sent once per submission. The admin pages send a new
+`idempotencyKey` with each click (the route also accepts an
+`Idempotency-Key` header); a request repeated with the same key, even
+concurrently, returns the first refund. A second identical refund (same
+payment, amount and reason) within 2 minutes is treated as a double-submit and
+returns the first refund; a different amount or reason is a new refund. Tests:
+`tests/services/refund-idempotency.test.ts`.
+
 ## 3. Customer PII & IP Address Privacy
 
 In compliance with data protection standards:

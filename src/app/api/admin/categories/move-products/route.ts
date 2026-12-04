@@ -1,63 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { connectToDatabase } from "@/server/db/mongodb";
-import { Product } from "@/models/Product";
-import { Category } from "@/models/Category";
-import { publishCatalogChange } from "@/server/catalog/catalog-sync";
-import { requireAdminSessionCore } from "@/server/auth/admin-auth";
-import { syncSingleProductAssetFolders } from "@/server/categories/category-sync";
+import { withAdminRoute, plainErrorResponse } from "@/server/http";
+import { moveCategoryProducts } from "@/server/categories/services/category-admin.service";
 
+// POST /api/admin/categories/move-products — move every product from one category to another.
+// Logic: src/server/categories/services/category-admin.service.ts
+const adminPost = withAdminRoute(
+  async (request) => {
+    const result = await moveCategoryProducts(await request.json());
+    return NextResponse.json(result.data, { status: result.status, headers: result.headers });
+  },
+  { onError: plainErrorResponse("Move products between categories error:", "Failed to move products") }
+);
 
 export async function POST(request: NextRequest) {
-  const auth = await requireAdminSessionCore(request);
-  if (!auth.authorized) return auth.response;
-
-  try {
-    const { from, to } = await request.json();
-    if (!from || !to) {
-      return NextResponse.json({ error: "from and to category IDs are required" }, { status: 400 });
-    }
-    if (from === to) {
-      return NextResponse.json({ ok: true, moved: 0 });
-    }
-
-    await connectToDatabase();
-
-    const targetCategory = await Category.findOne({ id: Number(to) }).lean();
-    if (!targetCategory) {
-      return NextResponse.json({ error: "Target category not found" }, { status: 404 });
-    }
-
-    // Find all products in source category
-    const products = await Product.find({ "categories.id": Number(from) });
-
-    let moved = 0;
-    for (const prod of products) {
-      const filteredCategories = (prod.categories || []).filter((c) => c.id !== Number(from));
-      const hasTarget = filteredCategories.some((c) => c.id === targetCategory.id);
-      if (!hasTarget) {
-        filteredCategories.push({
-          id: targetCategory.id,
-          name: targetCategory.name,
-          slug: targetCategory.slug,
-          parent: targetCategory.parent || 0,
-        });
-      }
-      prod.categories = filteredCategories;
-      await prod.save();
-      await syncSingleProductAssetFolders({
-        id: prod.id,
-        slug: prod.slug,
-        categories: prod.categories,
-        images: prod.images,
-      });
-      moved++;
-    }
-
-    await publishCatalogChange();
-
-    return NextResponse.json({ ok: true, moved, total: products.length });
-  } catch (error) {
-    console.error("Move products between categories error:", error);
-    return NextResponse.json({ error: "Failed to move products" }, { status: 500 });
-  }
+  return adminPost(request);
 }

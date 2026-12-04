@@ -67,8 +67,10 @@ src/
   and never touches `NextRequest`; the route passes the actor's user, tenant, IP and user agent.
   Example: `src/app/api/admin/orders/[id]/route.ts` →
   `src/server/orders/services/admin-order-update.service.ts`. All `/api/admin/orders/**`
-  routes follow this pattern; many routes in other domains still query models directly
-  and are being moved the same way.
+  and `/api/admin/categories/**` routes follow this pattern (categories:
+  `src/server/categories/services/category.service.ts` and `category-admin.service.ts`).
+  A service returns the shared `ServiceResult` from `src/server/http/service-result.ts`.
+  Many routes in other domains still query models directly and are being moved the same way.
 - Admin routes are wrapped in `withAdminRoute` (`src/server/http/with-admin-route.ts`). It
   runs `requireAdminSessionCore` (401 / 403 exactly as that function returns them),
   connects to the database and passes `{ user, tenantId, params, ... }` to the handler.

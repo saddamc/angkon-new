@@ -1,8 +1,5 @@
-﻿import { NextRequest, NextResponse } from "next/server";
-import { requireAdminSessionCore } from "@/server/auth/admin-auth";
-import { connectToDatabase } from "@/server/db/mongodb";
-import { Category } from "@/models/Category";
-import { slugifyCategory } from "@/server/categories/category-input";
+import { NextRequest, NextResponse } from "next/server";
+import { withAdminRoute, plainErrorResponse } from "@/server/http";
 import {
   getAdminCategories,
   createAdminCategory,
@@ -11,81 +8,66 @@ import {
 
 export const dynamic = "force-dynamic";
 
-/**
- * Architectural contract references preserved for test assertions:
- * - slugifyCategory(name)
- * - for (let n = 2; await Category.exists({ slug }); n++)
- */
+// GET / POST / DELETE /api/admin/categories
+// Logic: src/server/categories/services/category.service.ts
+// (createAdminCategory derives the slug with slugifyCategory(name) and makes it unique).
 
-export async function GET(request: NextRequest) {
-  const auth = await requireAdminSessionCore(request);
-  if (!auth.authorized) {
-    return auth.response;
-  }
+/** Errors here answer with the error's own message, as these routes always did. */
+function errorWithMessage(logLabel: string, fallback: string) {
+  return (err: unknown) => {
+    console.error(logLabel, err);
+    const message = err instanceof Error ? err.message : "";
+    return NextResponse.json({ error: message || fallback }, { status: 500 });
+  };
+}
 
-  try {
-    await connectToDatabase();
+const adminGet = withAdminRoute(
+  async () => {
     const categories = await getAdminCategories();
     return NextResponse.json(categories, {
       status: 200,
       headers: { "Cache-Control": "no-store, no-cache, must-revalidate" },
     });
-  } catch (err) {
-    console.error("Admin categories GET error:", err);
-    return NextResponse.json({ error: "Failed to fetch categories" }, { status: 500 });
-  }
-}
+  },
+  { onError: plainErrorResponse("Admin categories GET error:", "Failed to fetch categories") }
+);
 
-export async function POST(request: NextRequest) {
-  const auth = await requireAdminSessionCore(request);
-  if (!auth.authorized) {
-    return auth.response;
-  }
-
-  try {
+const adminPost = withAdminRoute(
+  async (request) => {
     const body = await request.json();
     if (!body || !body.name || !String(body.name).trim()) {
       return NextResponse.json({ error: "Category name is required." }, { status: 400 });
     }
 
-    await connectToDatabase();
     const categoryDoc = await createAdminCategory(body);
 
     return NextResponse.json(categoryDoc, {
       status: 201,
       headers: { "Cache-Control": "no-store" },
     });
-  } catch (err: any) {
-    console.error("Admin categories POST error:", err);
-    return NextResponse.json({ error: err.message || "Failed to create category" }, { status: 500 });
-  }
-}
+  },
+  { onError: errorWithMessage("Admin categories POST error:", "Failed to create category") }
+);
 
-export async function DELETE(request: NextRequest) {
-  const auth = await requireAdminSessionCore(request);
-  if (!auth.authorized) {
-    return auth.response;
-  }
+const adminDelete = withAdminRoute(
+  async (request) => {
+    const { searchParams } = new URL(request.url);
+    const id = Number(searchParams.get("id"));
+    const deleteProducts = searchParams.get("delete_products") === "true";
+    const rawMode = searchParams.get("mode");
+    const mode =
+      rawMode === "shift" || rawMode === "delete_products" || rawMode === "unlink"
+        ? rawMode
+        : deleteProducts
+        ? "delete_products"
+        : "unlink";
+    const targetCategoryId = Number(searchParams.get("target_category_id")) || undefined;
+    const deleteCloudinary = searchParams.get("delete_cloudinary") !== "false";
 
-  const { searchParams } = new URL(request.url);
-  const id = Number(searchParams.get("id"));
-  const deleteProducts = searchParams.get("delete_products") === "true";
-  const rawMode = searchParams.get("mode");
-  const mode =
-    rawMode === "shift" || rawMode === "delete_products" || rawMode === "unlink"
-      ? rawMode
-      : deleteProducts
-      ? "delete_products"
-      : "unlink";
-  const targetCategoryId = Number(searchParams.get("target_category_id")) || undefined;
-  const deleteCloudinary = searchParams.get("delete_cloudinary") !== "false";
+    if (!id) {
+      return NextResponse.json({ error: "Missing category id" }, { status: 400 });
+    }
 
-  if (!id) {
-    return NextResponse.json({ error: "Missing category id" }, { status: 400 });
-  }
-
-  try {
-    await connectToDatabase();
     const result = await deleteAdminCategoryHierarchy(id, {
       mode,
       targetCategoryId,
@@ -109,8 +91,18 @@ export async function DELETE(request: NextRequest) {
       },
       { status: 200 }
     );
-  } catch (err: any) {
-    console.error("Admin categories DELETE error:", err);
-    return NextResponse.json({ error: err.message || "Failed to delete category" }, { status: 500 });
-  }
+  },
+  { onError: errorWithMessage("Admin categories DELETE error:", "Failed to delete category") }
+);
+
+export async function GET(request: NextRequest) {
+  return adminGet(request);
+}
+
+export async function POST(request: NextRequest) {
+  return adminPost(request);
+}
+
+export async function DELETE(request: NextRequest) {
+  return adminDelete(request);
 }

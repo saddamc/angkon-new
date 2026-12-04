@@ -11,10 +11,12 @@ import fs from "node:fs";
  */
 
 const MODAL = "src/app/admin/categories/CreateCategoryModal.tsx";
+// The route delegates creation to category.service.ts; read both.
 const API = "src/app/api/admin/categories/route.ts";
+const API_SERVICE = "src/server/categories/services/category.service.ts";
 
 const modal = fs.readFileSync(MODAL, "utf8");
-const api = fs.readFileSync(API, "utf8");
+const api = fs.readFileSync(API, "utf8") + "\n" + fs.readFileSync(API_SERVICE, "utf8");
 
 test("modal: compact reduced width and height, capped by viewport", () => {
   assert.ok(

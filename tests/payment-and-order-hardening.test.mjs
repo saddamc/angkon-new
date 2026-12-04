@@ -146,9 +146,9 @@ test("schema: replay + payment/shipment fields and indexes exist", () => {
 });
 
 test("env: payment and courier credentials are documented server-only", () => {
-  assert.ok(envExample.includes("SSLCOMMERZ_STORE_ID"));
-  assert.ok(envExample.includes("SSLCOMMERZ_STORE_PASSWORD"));
-  assert.ok(envExample.includes("SSLCOMMERZ_IS_LIVE=false"));
+  assert.ok(envExample.includes("SSLCOMMERZ_SANDBOX_STORE_ID="));
+  assert.ok(envExample.includes("SSLCOMMERZ_SANDBOX_STORE_PASSWORD="));
+  assert.ok(envExample.includes("SSLCOMMERZ_MODE=sandbox"));
   assert.ok(envExample.includes("STEADFAST_API_KEY"));
   assert.ok(!envExample.includes("NEXT_PUBLIC_SSLCOMMERZ"));
   assert.ok(!envExample.includes("NEXT_PUBLIC_STEADFAST"));

@@ -223,8 +223,8 @@ test("T5: Orders header uses exact Steadfast Account Balance terminology and too
 
 test("T6: .env.example contains all required keys and no secrets", () => {
   const envExample = read(".env.example");
-  assert.ok(envExample.includes("SSLCOMMERZ_STORE_ID="));
-  assert.ok(envExample.includes("SSLCOMMERZ_STORE_PASSWORD="));
+  assert.ok(envExample.includes("SSLCOMMERZ_SANDBOX_STORE_ID="));
+  assert.ok(envExample.includes("SSLCOMMERZ_SANDBOX_STORE_PASSWORD="));
   assert.ok(envExample.includes("SSLCOMMERZ_MODE=sandbox"));
   assert.ok(envExample.includes("STEADFAST_API_KEY="));
   assert.ok(envExample.includes("STEADFAST_SECRET_KEY="));
@@ -239,7 +239,7 @@ test("T6: .env.example contains all required keys and no secrets", () => {
     if (line.startsWith("STEADFAST_API_KEY=")) {
       assert.equal(line.split("=")[1].trim(), "");
     }
-    if (line.startsWith("SSLCOMMERZ_STORE_PASSWORD=")) {
+    if (line.startsWith("SSLCOMMERZ_SANDBOX_STORE_PASSWORD=")) {
       assert.equal(line.split("=")[1].trim(), "");
     }
   }

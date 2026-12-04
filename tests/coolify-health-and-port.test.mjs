@@ -178,10 +178,10 @@ test("6. Safety invariant: local environment is database-isolated and sandboxed"
       "sandbox",
       "Safety requirement: SSLCOMMERZ must remain in Sandbox mode outside production"
     );
-    assert.equal(
+    assert.notEqual(
       (env.SSLCOMMERZ_IS_LIVE || "").toLowerCase(),
-      "false",
-      "Safety requirement: SSLCOMMERZ_IS_LIVE must be false outside production"
+      "true",
+      "Safety requirement: SSLCOMMERZ_IS_LIVE must not be true outside production"
     );
   }
 

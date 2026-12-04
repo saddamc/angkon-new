@@ -118,6 +118,6 @@ test("env: courier credentials are documented server-only", () => {
   assert.ok(envExample.includes("STEADFAST_API_KEY"));
   assert.ok(envExample.includes("STEADFAST_SECRET_KEY"));
   assert.ok(envExample.includes("STEADFAST_BASE_URL"));
-  assert.ok(envExample.includes("STEADFAST_WEBHOOK_SECRET"));
+  assert.ok(envExample.includes("STEADFAST_WEBHOOK_TOKEN"));
   assert.ok(!envExample.includes("NEXT_PUBLIC_STEADFAST"));
 });

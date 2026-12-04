@@ -104,8 +104,10 @@ test("live-mode detection has a single source of truth", () => {
   );
 });
 
-test("payment session TTL in .env.example covers the hosted-checkout window", () => {
-  assert.ok(envExample.includes("PAYMENT_SESSION_TTL_MINUTES=240"));
+test("payment session TTL default covers the hosted-checkout window", () => {
+  // PAYMENT_SESSION_TTL_MINUTES is optional: the built-in default (240) applies.
+  const config = fs.readFileSync("src/server/env/config.ts", "utf8");
+  assert.ok(config.includes("rawEnv.PAYMENT_SESSION_TTL_MINUTES, 240,"));
   assert.ok(
     !envExample.includes("PAYMENT_SESSION_TTL_MINUTES=60"),
     "the 60-minute example value expired sessions aggressively and must not return"

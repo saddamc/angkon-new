@@ -167,6 +167,8 @@ scp deploy/.env.production angkon@<server>:/var/www/angkon/shared/.env
 sudo chmod 600 /var/www/angkon/shared/.env
 ```
 
+Before copying, `npm run env:check -- deploy/.env.production deploy/production.env.example` lists missing and unused variable names (never values).
+
 Keep the current `JWT_SECRET` and `META_TOKEN_ENCRYPTION_KEY` when redeploying: a new `JWT_SECRET`
 logs everyone out, and a new encryption key breaks the saved Meta connection.
 

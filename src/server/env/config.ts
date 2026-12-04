@@ -73,6 +73,8 @@ export function parseBoundedFloat(
 }
 
 export interface ServerConfig {
+  /** Which deployment is serving: set by the platform, shown in /api/health. */
+  deployment: DeploymentInfo;
   env: {
     appEnv: AppEnvironment;
     nodeEnv: string;
@@ -255,6 +257,26 @@ export function resolveEnvMetaToken(rawEnv: RawEnv = process.env): string {
  * Builds a typed, NaN-proof server configuration snapshot from `rawEnv`
  * (defaults to `process.env`, evaluated dynamically so tests mutating env work).
  */
+export interface DeploymentInfo {
+  /** Coolify application ID (COOLIFY_RESOURCE_UUID), shortened. null when not on Coolify. */
+  appId: string | null;
+  /** Git commit of this build, shortened. Needs "Include Source Commit in Build" in Coolify. */
+  commit: string | null;
+}
+
+/** Keeps only [a-z0-9], then shortens. Anything else in the value is not reported. */
+function shortId(value: string | undefined, length: number): string | null {
+  const clean = trimmed(value).toLowerCase();
+  return /^[a-z0-9]+$/.test(clean) ? clean.slice(0, length) : null;
+}
+
+export function resolveDeploymentInfo(rawEnv: RawEnv = process.env): DeploymentInfo {
+  return {
+    appId: shortId(rawEnv.COOLIFY_RESOURCE_UUID, 8),
+    commit: shortId(rawEnv.SOURCE_COMMIT || rawEnv.GIT_COMMIT_SHA, 7),
+  };
+}
+
 export function getServerConfig(rawEnv: RawEnv = process.env): ServerConfig {
   const appEnv: AppEnvironment = resolveAppEnvironment(rawEnv.NODE_ENV);
   const nodeEnv = trimmed(rawEnv.NODE_ENV) || "development";
@@ -297,6 +319,7 @@ export function getServerConfig(rawEnv: RawEnv = process.env): ServerConfig {
   const apiSecret = trimmed(rawEnv.CLOUDINARY_API_SECRET);
 
   return {
+    deployment: resolveDeploymentInfo(rawEnv),
     env: {
       appEnv,
       nodeEnv,

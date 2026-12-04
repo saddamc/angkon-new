@@ -106,6 +106,10 @@ export const serverEnvSchema = z.object({
   PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(65535).default(3000)),
   PRIMARY_TENANT_ID: optionalTrimmedString,
   DISABLE_IN_PROCESS_WORKERS: optionalBooleanString,
+  // Set by the platform, never by hand. Reported (shortened) by /api/health.
+  COOLIFY_RESOURCE_UUID: optionalTrimmedString,
+  SOURCE_COMMIT: optionalTrimmedString,
+  GIT_COMMIT_SHA: optionalTrimmedString,
 
   DATABASE_URL: optionalMongoUri,
   MONGODB_URI: optionalMongoUri,

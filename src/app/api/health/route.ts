@@ -13,6 +13,11 @@ import { getServerConfig } from "@/server/env/config";
  * it is unreachable, so you can see from a browser why the storefront fell back
  * to the static catalog. The response never contains credentials, connection
  * strings or host names — only a reason code and the driver's error class.
+ *
+ * `deployment` says which build is answering: the Coolify app ID, the git commit
+ * and when this process started. After a deploy, `startedAt` must be recent and
+ * `commit` must match the pushed commit; if not, traffic still reaches an older
+ * container (for example a second app that claims the same domain).
  */
 export const dynamic = "force-dynamic";
 
@@ -75,13 +80,20 @@ export async function GET(request: Request) {
   const wantDb = requestUrl.searchParams.get("db") === "1";
 
   const db = wantDb ? await checkDatabase() : undefined;
+  const uptime = process.uptime();
+  const { appId, commit } = getServerConfig().deployment;
 
   return NextResponse.json(
     {
       status: db && !db.ok ? "degraded" : "ok",
-      uptime: process.uptime(),
+      uptime,
       timestamp: new Date().toISOString(),
       port,
+      deployment: {
+        appId,
+        commit,
+        startedAt: new Date(Date.now() - uptime * 1000).toISOString(),
+      },
       ...(db ? { db } : {}),
     },
     {

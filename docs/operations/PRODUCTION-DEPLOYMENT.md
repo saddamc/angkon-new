@@ -64,6 +64,27 @@ release available for rollback.
 
 ## 4. Post-Deployment Verification
 
+### Check which build is live (do this first)
+
+`GET https://www.angkon.net/api/health` reports the build that answered:
+
+```json
+"deployment": { "appId": "yvtek8k8", "commit": "d135bd7", "startedAt": "2026-12-04T20:02:35.000Z" }
+```
+
+* `startedAt` must be a few minutes old after a deploy, and `commit` must match the
+  commit you pushed. If either is old, visitors are not reaching the new container.
+* `appId` is the first 8 characters of the Coolify application ID (the
+  `/application/<id>` part of its URL). It must be the app you deploy to.
+* `commit` is `null` until **Include Source Commit in Build** is turned on in the
+  Coolify application (Advanced settings), which sets `SOURCE_COMMIT`.
+
+Exactly **one** Coolify application may list `angkon.net` / `www.angkon.net` in its
+Domains. On 2026-12-04 an older second application still claimed both domains,
+Traefik kept routing to it, and two days of successful deploys never reached
+visitors. If `appId` is unexpected, find the other application, remove the
+domains from it and stop it.
+
 * Verify the real Steadfast balance in **Admin → Orders** only after live credentials and IP allowlisting are confirmed.
 * Test public storefront loading (`/`, `/products`, `/checkout`).
 * Confirm Nginx HTTPS and certificate renewal.

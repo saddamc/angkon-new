@@ -7,6 +7,7 @@ import { PaymentAttemptRepository } from "@/server/payments/repositories/payment
 import { verifyPaymentStatusToken } from "@/server/payments/tokens/status-token";
 import { isValidObjectId } from "@/server/payments/utils/object-id";
 import { getPaymentCallbackBaseUrl } from "@/server/payments/config/sslcommerz";
+import { reportError } from "@/server/observability/error-reporter";
 import { retryPaymentBodySchema, readPaymentBody } from "@/server/payments/schemas/payment-bodies.schema";
 
 export async function POST(
@@ -64,6 +65,7 @@ export async function POST(
       );
     }
 
+    reportError(err, { area: "payments", action: "retry", extra: { attemptId } });
     const message = err instanceof Error ? err.message : "Retry initiation error";
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }

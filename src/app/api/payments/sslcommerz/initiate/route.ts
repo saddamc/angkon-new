@@ -5,6 +5,7 @@ import { PaymentError } from "@/server/payments/domain/payment-errors";
 import { requireCustomerId, assertOrderOwnership } from "@/server/payments/services/customer-auth";
 import { OrderPaymentRepository } from "@/server/payments/repositories/order-payment.repository";
 import { getPaymentCallbackBaseUrl } from "@/server/payments/config/sslcommerz";
+import { reportError } from "@/server/observability/error-reporter";
 import { initiatePaymentBodySchema, readPaymentBody } from "@/server/payments/schemas/payment-bodies.schema";
 
 export async function POST(req: NextRequest) {
@@ -48,6 +49,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    reportError(err, { area: "payments", action: "initiate" });
     const message = err instanceof Error ? err.message : "Internal payment initiation error";
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }

@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
 import { getCronSecret } from "@/server/env";
 import { securityLog } from "@/server/security/security-log";
+import { reportError } from "@/server/observability/error-reporter";
 import { runAllPaymentJobs } from "@/server/payments/reconciliation/run-reconciliation";
 import { inspectReconciliationQueue } from "@/server/payments/reconciliation/reconcile-inspection";
 
@@ -62,6 +63,7 @@ async function executeReconcile(req: NextRequest) {
       actor,
       error: error instanceof Error ? error.message : String(error),
     });
+    reportError(error, { area: "payments", action: "reconcile_all" });
     return NextResponse.json({ ok: false, error: "Reconciliation failed." }, { status: 500 });
   }
 }

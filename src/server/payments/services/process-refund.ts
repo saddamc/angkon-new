@@ -25,6 +25,7 @@ import { PaymentAttempt } from "@/models/PaymentAttempt";
 import { AdminAuditLog } from "@/models/AdminAuditLog";
 import { isSuccessfulStatus } from "../domain/payment-state-machine";
 import { computeOrderRefundSummary } from "./order-refund-summary.service";
+import { reportError } from "@/server/observability/error-reporter";
 import { Types } from "mongoose";
 
 export interface InitiateRefundServiceInput {
@@ -254,6 +255,7 @@ export class ProcessRefundService {
       const message = err instanceof Error ? err.message : String(err);
 
       if (isAmbiguousNetworkError(err)) {
+        reportError(err, { area: "payments", action: "refund_timeout", extra: { refundId } });
         // Keep "initiated" — do NOT release the reservation. Mark reconciliation needed.
         await PaymentRefundRepository.updateStatus(refundDoc._id, "initiated", {
           reconciliationRequired: true,

@@ -207,6 +207,12 @@ export interface ServerConfig {
     eventLogTtlSeconds: number;
     enableProductionEvents: boolean;
   };
+  observability: {
+    /** Sentry DSN; null turns error reporting off. Never logged. */
+    sentryDsn: string | null;
+    /** Sentry environment tag: SENTRY_ENVIRONMENT, else NODE_ENV. */
+    sentryEnvironment: string;
+  };
 }
 
 export function resolveSiteUrlFromEnv(
@@ -481,6 +487,10 @@ export function getServerConfig(rawEnv: RawEnv = process.env): ServerConfig {
         315_360_000
       ),
       enableProductionEvents: parseBool(rawEnv.ENABLE_PRODUCTION_META_EVENTS, false),
+    },
+    observability: {
+      sentryDsn: trimmed(rawEnv.SENTRY_DSN) || null,
+      sentryEnvironment: trimmed(rawEnv.SENTRY_ENVIRONMENT) || nodeEnv,
     },
   };
 }

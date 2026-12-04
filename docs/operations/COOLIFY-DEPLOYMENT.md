@@ -93,6 +93,22 @@ Check each task once with **Run now** and read its log: a JSON body with `"ok": 
    ```
    `--apply` only creates missing indexes; it never drops or changes one. A unique index cannot be built while duplicates exist, and the script names the collection. Resolve the duplicates, then run it again. An index reported as `differs` (same keys, other options) must be fixed by hand. Run it on staging first.
 3. **Scheduled tasks** from section 3a exist and their last runs succeeded.
+4. **Error reporting.** Set `SENTRY_DSN` (and `SENTRY_ENVIRONMENT=staging` on staging) as described in section 3c.
+
+## 3c. Error Reporting (Sentry)
+
+Server errors go to Sentry when `SENTRY_DSN` is set; without it nothing is sent. It is optional but recommended for production.
+
+1. In Sentry, create a **Next.js** project and copy its DSN.
+2. In Coolify → the application → **Environment Variables**, add `SENTRY_DSN=<the DSN>`; on staging also `SENTRY_ENVIRONMENT=staging`. Redeploy.
+3. The startup log then shows `Sentry error reporting on (environment: …)`. The DSN itself is never logged.
+
+What is reported (`src/server/observability/error-reporter.ts`):
+- uncaught errors in routes, Server Components and actions (`onRequestError` in `src/instrumentation.ts`);
+- every ERROR or CRITICAL entry of the error buffer: mapped 5xx responses and background job failures (the same entries `/api/admin/system/errors` lists);
+- the 500 paths of payment initiate, retry, refund, IPN and reconciliation, and refund gateway timeouts.
+
+What is never sent: cookies, request headers, request bodies, query strings (payment status tokens travel there), user details and stack-frame variables. Keys that look like secrets (`token`, `password`, `secret`, `authorization`, `val_id`, ...) are replaced with `[redacted]`. 4xx responses are not reported. Browser errors are not reported: there is no client SDK, so the Content-Security-Policy is unchanged.
 
 ---
 

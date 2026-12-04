@@ -5,6 +5,7 @@ import { PaymentRefundRepository } from "@/server/payments/repositories/payment-
 import { PaymentError } from "@/server/payments/domain/payment-errors";
 import { isValidObjectId } from "@/server/payments/utils/object-id";
 import { clientIp, createRateLimitResponse, hashIp, rateLimit } from "@/server/security/rate-limit";
+import { reportError } from "@/server/observability/error-reporter";
 import { refundPaymentBodySchema, readPaymentBody } from "@/server/payments/schemas/payment-bodies.schema";
 
 export async function POST(
@@ -55,6 +56,7 @@ export async function POST(
         { status: err.statusCode || 400 }
       );
     }
+    reportError(err, { area: "payments", action: "refund", extra: { attemptId } });
     const message = err instanceof Error ? err.message : "Internal refund processing error";
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }

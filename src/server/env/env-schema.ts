@@ -138,6 +138,10 @@ export const serverEnvSchema = z.object({
   META_TOKEN_ROTATION_KEYS: optionalTrimmedString,
   ENCRYPTION_KEY: optionalTrimmedString,
   RATE_LIMIT_HMAC_SECRET: optionalTrimmedString,
+
+  // Error reporting (server only). Unset = nothing is sent anywhere.
+  SENTRY_DSN: optionalHttpUrl,
+  SENTRY_ENVIRONMENT: optionalTrimmedString,
   TRUST_PROXY_HEADERS: optionalBooleanString,
   TRUST_CLOUDFLARE_IP_HEADER: optionalBooleanString,
   CSRF_TRUSTED_ORIGINS: optionalTrimmedString,

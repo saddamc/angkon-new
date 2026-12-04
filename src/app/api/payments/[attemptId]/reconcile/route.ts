@@ -3,6 +3,7 @@ import { requireAdminSessionCore } from "@/server/auth/admin-auth";
 import { ReconcilePaymentService } from "@/server/payments/services/reconcile-payment";
 import { PaymentError } from "@/server/payments/domain/payment-errors";
 import { securityLog } from "@/server/security/security-log";
+import { reportError } from "@/server/observability/error-reporter";
 import { isValidObjectId } from "@/server/payments/utils/object-id";
 
 export async function POST(
@@ -34,6 +35,7 @@ export async function POST(
         { status: err.statusCode || 400 }
       );
     }
+    reportError(err, { area: "payments", action: "reconcile", extra: { attemptId } });
     return NextResponse.json(
       { ok: false, error: "Reconciliation failed." },
       { status: 500 }

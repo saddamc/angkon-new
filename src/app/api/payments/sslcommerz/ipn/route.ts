@@ -3,6 +3,7 @@ import { rateLimit, createRateLimitResponse } from "@/server/security/rate-limit
 import { ProcessIpnService } from "@/server/payments/services/process-ipn";
 import { parseGatewayCallback } from "@/server/payments/providers/sslcommerz/parse-callback";
 import { securityLog } from "@/server/security/security-log";
+import { reportError } from "@/server/observability/error-reporter";
 
 export async function POST(req: NextRequest) {
   const payload = await parseGatewayCallback(req);
@@ -56,6 +57,7 @@ export async function POST(req: NextRequest) {
       tranId,
       error: message,
     });
+    reportError(err, { area: "payments", action: "ipn", extra: { tranId } });
     // SSLCOMMERZ retries on 500; the inbox row and reconciliation worker also
     // recover the notification independently.
     return NextResponse.json({ ok: false, error: "IPN processing failed" }, { status: 500 });

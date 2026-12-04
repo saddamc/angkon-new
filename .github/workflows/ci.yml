@@ -60,8 +60,10 @@ jobs:
       - name: App-import and payment workflow tests
         run: npx tsx --test tests/*.test.ts tests/payments/*.test.ts
 
+      # --confirm: the seed overwrites catalog documents, so the script demands an
+      # explicit opt-in. Safe here: this is the throwaway mongo service container.
       - name: Seed the CI database
-        run: npm run seed:mongo
+        run: npm run seed:mongo -- --confirm
 
       - name: Production build
         run: npm run build

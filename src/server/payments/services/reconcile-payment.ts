@@ -27,8 +27,11 @@ export class ReconcilePaymentService {
       return { ok: false, status: "not_found", resolved: false, error: "Payment attempt not found" };
     }
 
-    // If already succeeded (including legacy `paid`), ensure reconciliation is resolved.
+    // If already succeeded (including legacy `paid`), make sure the order was
+    // settled (an earlier run may have failed between the two writes, audit H-3)
+    // and the reconciliation is resolved.
     if (isSuccessfulStatus(attempt.status)) {
+      await FinalizePaymentService.settleIfUnpaid(attempt, "payment_reconciler");
       if (attempt.reconciliationStatus !== "resolved") {
         await PaymentAttempt.findByIdAndUpdate(attempt._id, { $set: { reconciliationStatus: "resolved" } });
       }

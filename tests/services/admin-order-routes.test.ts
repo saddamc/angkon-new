@@ -13,6 +13,7 @@ import { Order } from "../../src/models/Order.ts";
 import { User } from "../../src/models/User.ts";
 import { AdminAuditLog } from "../../src/models/AdminAuditLog.ts";
 import { RateLimitBucket } from "../../src/models/RateLimitBucket.ts";
+import { Payment } from "../../src/models/Payment.ts";
 import { createAdminToken, requireAdminSessionCore } from "../../src/server/auth/admin-auth.ts";
 import * as orderRoute from "../../src/app/api/admin/orders/[id]/route.ts";
 import * as detailsRoute from "../../src/app/api/admin/orders/[id]/details/route.ts";
@@ -210,5 +211,94 @@ describe("admin order routes on withAdminRoute", () => {
     const res = await ordersRoute.POST(request("", { method: "POST", cookie: adminCookie(), body: "{broken" }));
     assert.equal(res.status, 400);
     assert.deepEqual(await res.json(), { error: "Invalid JSON body." });
+  });
+});
+
+describe("stricter body rules (approved): yes/no flags and the payment amount", () => {
+  let restoreConnection: () => void;
+  beforeEach(() => {
+    restoreConnection = useFakeConnection();
+  });
+  afterEach(() => restoreConnection());
+
+  function signedIn(t: test.TestContext) {
+    t.mock.method(User, "findOne", (() => query({ role: "admin", isActive: true })) as never);
+    const orderLookup = t.mock.method(Order, "findOne", (() =>
+      query({
+        _id: "65a1b2c3d4e5f60718293a4b",
+        orderNumber: "AGK-1",
+        total: 3000,
+        paidAmount: 0,
+        paymentMethod: "sslcommerz",
+        paymentStatus: "pending",
+        orderStatus: "confirmed",
+      })) as never);
+    const paymentCreate = t.mock.method(Payment, "create", (() => Promise.resolve({ _id: "pay-1" })) as never);
+    return { orderLookup, paymentCreate };
+  }
+
+  async function post(handler: Handler, path: string, body: unknown, method = "POST") {
+    const res = await handler(request(path, { method, cookie: adminCookie(), body: JSON.stringify(body) }), ctx());
+    return { status: res.status, data: await res.json() };
+  }
+
+  test("customerAgreed must be a real boolean: the string \"false\" no longer counts as agreement", async (t) => {
+    const { orderLookup } = signedIn(t);
+    for (const customerAgreed of ["false", "true", 1, "yes"]) {
+      const { status, data } = await post(codFallbackRoute.POST as Handler, "/AGK-1/payment/cod-fallback", {
+        customerAgreed,
+        reason: "Card failed twice",
+      });
+      assert.equal(status, 400, `customerAgreed=${JSON.stringify(customerAgreed)}`);
+      assert.equal(data.code, "VALIDATION_ERROR");
+      assert.equal(data.error, "customerAgreed must be true or false.");
+      assert.ok(data.details.customerAgreed);
+    }
+    assert.equal(orderLookup.mock.callCount(), 0, "the order is never loaded");
+  });
+
+  test("customerAgreed false still gets the service's 422 consent message", async (t) => {
+    signedIn(t);
+    const { status, data } = await post(codFallbackRoute.POST as Handler, "/AGK-1/payment/cod-fallback", {
+      customerAgreed: false,
+      reason: "Card failed twice",
+    });
+    assert.equal(status, 422);
+    assert.match(data.error, /Customer consent is required/);
+  });
+
+  test("forceCourierOverride and confirmOfflineCollection must be real booleans", async (t) => {
+    const { orderLookup } = signedIn(t);
+    const cases: Array<[string, unknown]> = [
+      ["forceCourierOverride", "false"],
+      ["forceCourierOverride", 1],
+      ["confirmOfflineCollection", "true"],
+      ["confirmOfflineCollection", {}],
+    ];
+    for (const [name, value] of cases) {
+      const { status, data } = await post(orderRoute.PATCH as Handler, "/AGK-1", { paymentStatus: "paid", [name]: value }, "PATCH");
+      assert.equal(status, 400, `${name}=${JSON.stringify(value)}`);
+      assert.equal(data.code, "VALIDATION_ERROR");
+      assert.equal(data.error, `${name} must be true or false.`);
+    }
+    assert.equal(orderLookup.mock.callCount(), 0);
+  });
+
+  test("a manual payment amount must be a number or a string", async (t) => {
+    const { paymentCreate } = signedIn(t);
+    for (const amount of [true, [500], { value: 500 }, null]) {
+      const { status, data } = await post(manualPaymentRoute.POST as Handler, "/AGK-1/payments/manual", { amount });
+      assert.equal(status, 400, `amount=${JSON.stringify(amount)}`);
+      assert.equal(data.code, "VALIDATION_ERROR");
+      assert.equal(data.error, "amount must be a number.");
+    }
+    assert.equal(paymentCreate.mock.callCount(), 0, "no payment is recorded");
+  });
+
+  test("a non-numeric string amount still gets the service's own 400", async (t) => {
+    signedIn(t);
+    const { status, data } = await post(manualPaymentRoute.POST as Handler, "/AGK-1/payments/manual", { amount: "abc" });
+    assert.equal(status, 400);
+    assert.deepEqual(data, { error: "Amount must be greater than zero." });
   });
 });

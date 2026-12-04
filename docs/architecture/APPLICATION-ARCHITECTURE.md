@@ -77,8 +77,11 @@ src/
   go through `mapErrorToResponse` (`{ error, code, requestId }`).
 - Request bodies of the admin order write routes are described by Zod schemas in
   `src/server/orders/schemas/admin-order-bodies.schema.ts` and read with
-  `readAdminOrderBody`. They accept everything the routes accepted before; the services
-  still check the values. `tests/services/admin-order-routes.test.ts` checks the auth and
+  `readAdminOrderBody`. They accept what the routes accepted before, except three
+  approved rules: `customerAgreed`, `forceCourierOverride` and `confirmOfflineCollection`
+  must be real booleans, and a manual payment `amount` must be a number or a string. A
+  failing field is answered with 400 `VALIDATION_ERROR` (`onError` never sees a `ZodError`).
+  The services still check the values. `tests/services/admin-order-routes.test.ts` checks the auth and
   error responses. The cancellation and shipment routes still check the session inline.
 
 ---

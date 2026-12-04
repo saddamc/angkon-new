@@ -1,4 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
+import { ZodError } from "zod";
 import {
   requireAdminSession,
   requireAdminSessionCore,
@@ -35,6 +36,8 @@ export interface AdminRouteOptions {
    * Builds the response for an error the handler did not catch, instead of
    * `mapErrorToResponse`. Lets a route keep the exact error body and status it
    * returned before it moved onto this wrapper (see `plainErrorResponse`).
+   * A request-body `ZodError` never reaches it: that is always answered with
+   * the standard 400 `VALIDATION_ERROR` from `mapErrorToResponse`.
    */
   onError?: (error: unknown) => NextResponse | Response;
 }
@@ -102,7 +105,7 @@ export function withAdminRoute(
       await captureErrorResponse(res, requestMeta);
       return res;
     } catch (error) {
-      if (options.onError) {
+      if (options.onError && !(error instanceof ZodError)) {
         const res = options.onError(error);
         await captureErrorResponse(res, requestMeta);
         return res;

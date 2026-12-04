@@ -166,6 +166,8 @@ export interface IOrder extends Document {
   stockReservedAt?: Date | null;
   stockCommittedAt?: Date | null;
   stockReleasedAt?: Date | null;
+  /** Products already restored by an unfinished release (audit M-4). */
+  stockReleasedProductIds?: number[];
   orderStatus:
     | "pending"
     | "confirmed"
@@ -433,6 +435,7 @@ const OrderSchema = new Schema<IOrder>(
     stockReservedAt: { type: Date, default: null },
     stockCommittedAt: { type: Date, default: null },
     stockReleasedAt: { type: Date, default: null },
+    stockReleasedProductIds: { type: [Number], default: [] },
     orderStatus: {
       type: String,
       enum: [

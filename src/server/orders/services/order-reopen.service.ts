@@ -122,6 +122,7 @@ export async function reopenCancelledOrder(
     stockReservedAt: now,
     stockReleasedAt: null,
     stockCommittedAt: null,
+    stockReleasedProductIds: [],
   };
 
   if (eligibility.shouldRestoreCodBalance) {

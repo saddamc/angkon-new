@@ -52,6 +52,9 @@ ANGKON enforces strict separation across business concerns:
 * Stock is reserved when checkout initiates.
 * Stock is committed strictly once upon verified payment confirmation (`commitStockForOrder`).
 * If an order is cancelled or times out, stock is released automatically (`releaseStockForOrder`).
+  The release is claimed once per order (`stockReleasedAt`) and once per product
+  (`stockReleasedProductIds`), so a retry after a partial failure restores only the products not
+  yet restored. Tests: `tests/services/stock-release.test.ts`.
 
 ### C. Server-Side Gateway Validation
 * Client-side callbacks from SSLCOMMERZ are treated as unverified hints.

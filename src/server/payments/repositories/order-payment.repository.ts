@@ -140,7 +140,7 @@ export class OrderPaymentRepository {
           paymentStatus: "pending",
           failedAt: null,
           ...(stockWasReleased
-            ? { stockReservedAt: now, stockReleasedAt: null, stockCommittedAt: null }
+            ? { stockReservedAt: now, stockReleasedAt: null, stockCommittedAt: null, stockReleasedProductIds: [] }
             : {}),
         },
         $push: {

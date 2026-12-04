@@ -47,7 +47,7 @@ cp .env.example .env
 | `ADMIN_EMAIL` | Recommended | New-order alert recipient(s), comma-separated. No alert is sent if empty. |
 | `NEXT_PUBLIC_SITE_URL` | Recommended | Canonical site URL |
 
-For the VPS, put the production values in `/var/www/angkon/shared/.env` and follow [`docs/operations/VPS-DEPLOYMENT.md`](docs/operations/VPS-DEPLOYMENT.md). Use [`.env.example`](.env.example) as the template (production values are marked `# Production:`). Admin users are stored in MongoDB; there is no admin username/password variable.
+For the VPS, put the production values in `/var/www/angkon/shared/.env` and follow [`docs/operations/VPS-DEPLOYMENT.md`](docs/operations/VPS-DEPLOYMENT.md). Use [`deploy/production.env.example`](deploy/production.env.example) as the template (the same keys go into Coolify). Admin users are stored in MongoDB; there is no admin username/password variable.
 
 ---
 

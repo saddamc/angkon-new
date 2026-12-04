@@ -156,63 +156,19 @@ sudo systemctl restart angkon
 File location: `/var/www/angkon/shared/.env`  
 Permissions: `chmod 600 /var/www/angkon/shared/.env` (owned by `angkon:angkon`)
 
-Build this file from the committed template, `.env.example`. It lists every variable the app reads,
-in order, and each line has a `Production:` note. On a development PC a ready-made `deploy/.env.production`
-(same keys, production values filled in, secrets left empty, git-ignored) can be completed and copied up.
-It lives in `deploy/` so Next.js does not load it during local builds:
+Build this file from the committed production template,
+[`deploy/production.env.example`](../../deploy/production.env.example). Copy it to
+`deploy/.env.production` (git-ignored), fill every `<...>`, set `PORT=3001` for this Nginx + systemd
+layout, then copy it up:
 
 ```bash
+cp deploy/production.env.example deploy/.env.production
 scp deploy/.env.production angkon@<server>:/var/www/angkon/shared/.env
 sudo chmod 600 /var/www/angkon/shared/.env
 ```
 
-Values that must be set for this VPS layout:
-
-```env
-# Application. PORT must match the Nginx proxy_pass and systemd unit below (3001).
-PORT=3001
-PRIMARY_TENANT_ID=angkon-main
-NEXT_PUBLIC_SITE_URL=https://www.angkon.net
-NEXT_PUBLIC_BASE_URL=https://www.angkon.net
-NEXT_PUBLIC_APP_URL=https://www.angkon.net
-SITE_URL=https://www.angkon.net
-
-# Database: the production database 'angkon', never 'angkon_dev'
-DATABASE_URL=mongodb+srv://<prod_db_user>:<prod_db_password>@<cluster>/angkon?retryWrites=true&w=majority
-MONGODB_DNS_SERVERS=8.8.8.8,1.1.1.1
-MONGODB_MAX_POOL_SIZE=10
-
-# Secrets (openssl rand -hex 32). Keep the CURRENT JWT_SECRET when redeploying.
-JWT_SECRET=<64 hex chars>
-CRON_SECRET=<64 hex chars>
-META_TOKEN_ENCRYPTION_KEY=<see note below>
-RATE_LIMIT_HMAC_SECRET=<64 hex chars>
-
-# Reverse proxy
-TRUST_PROXY_HEADERS=true
-TRUST_CLOUDFLARE_IP_HEADER=true          # only if traffic really passes through Cloudflare
-CSRF_TRUSTED_ORIGINS=https://www.angkon.net,https://angkon.net
-
-# SSLCOMMERZ (production refuses sandbox)
-SSLCOMMERZ_MODE=live
-SSLCOMMERZ_IS_LIVE=true
-SSLCOMMERZ_LIVE_STORE_ID=<live store id>
-SSLCOMMERZ_LIVE_STORE_PASSWORD=<live store password>
-PAYMENT_CALLBACK_BASE_URL=https://www.angkon.net
-PAYMENT_IPN_BASE_URL=https://www.angkon.net
-
-# Steadfast
-COURIER_MODE=live
-STEADFAST_LIVE_BOOKING_ENABLED=true
-FORCE_LIVE_COURIER_TEST=false
-STEADFAST_API_KEY=<live api key>
-STEADFAST_SECRET_KEY=<live secret key>
-STEADFAST_WEBHOOK_TOKEN=<webhook secret set in the Steadfast portal>
-
-# Cloudinary, Resend, Meta: fill the keys listed in .env.example sections 6-8.
-ENABLE_REAL_EMAIL=true
-META_CATALOG_BASE_URL=https://www.angkon.net
-```
+Keep the current `JWT_SECRET` and `META_TOKEN_ENCRYPTION_KEY` when redeploying: a new `JWT_SECRET`
+logs everyone out, and a new encryption key breaks the saved Meta connection.
 
 Do not add `NODE_ENV` (the systemd unit and `next start` set production) or removed variables
 such as `ALLOW_PRODUCTION_DB_ACCESS`, `APP_ENVIRONMENT`, `ADMIN_USERNAME` / `ADMIN_PASSWORD`

@@ -30,6 +30,7 @@ Out of scope: the third-party services themselves (MongoDB Atlas, Cloudinary, SS
 - **Abuse prevention:** MongoDB-backed rate limits on order placement, payment initiation and admin login, with progressive lockout for login.
 - **Stored third-party tokens:** Meta access tokens are encrypted at rest.
 - **Logging:** sensitive fields are redacted before payment events are stored, and API errors do not return connection strings or credentials.
+- **Public health endpoint:** `GET /api/health` is unauthenticated by design (the platform's health check calls it). It reveals the first 7 characters of the deployed git commit, the first 8 of the Coolify application ID and the process start time, so an operator can see which build is live. This is an accepted, low risk: the repository is public, so the commit reveals nothing the source does not, and no secret, host name or connection string is returned. Values that are not plain hex / alphanumeric are reported as `null`.
 
 Details: [`docs/architecture/SECURITY-ARCHITECTURE.md`](docs/architecture/SECURITY-ARCHITECTURE.md).
 

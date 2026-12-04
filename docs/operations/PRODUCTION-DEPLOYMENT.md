@@ -76,8 +76,10 @@ release available for rollback.
   commit you pushed. If either is old, visitors are not reaching the new container.
 * `appId` is the first 8 characters of the Coolify application ID (the
   `/application/<id>` part of its URL). It must be the app you deploy to.
-* `commit` is `null` until **Include Source Commit in Build** is turned on in the
-  Coolify application (Advanced settings), which sets `SOURCE_COMMIT`.
+* `commit` is the first 7 characters of the git SHA. Coolify provides it at runtime
+  as `SOURCE_COMMIT` (`GIT_COMMIT_SHA` is the fallback for other hosts). It is `null`
+  when neither is set or the value is not a hex SHA (a placeholder such as `unknown`);
+  only then check **Include Source Commit in Build** in the application's settings.
 
 Exactly **one** Coolify application may list `angkon.net` / `www.angkon.net` in its
 Domains. On 2026-12-04 an older second application still claimed both domains,

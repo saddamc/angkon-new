@@ -28,7 +28,8 @@ The production start script is standardized on port **3000**:
 ### 2.2 Healthcheck Endpoint (`/api/health`)
 A dedicated, lightweight, force-dynamic healthcheck route exists at [src/app/api/health/route.ts](file:///d:/Client%20Project/✅%20Agkon-New/src/app/api/health/route.ts):
 - Responds to `GET` and `HEAD` with `HTTP 200 OK`.
-- Returns `{ "status": "ok", "uptime": <seconds>, "timestamp": "<ISO>", "port": 3000 }`.
+- Returns `{ "status": "ok", "uptime": <seconds>, "timestamp": "<ISO>", "port": 3000, "deployment": { "appId": "<8 chars>", "commit": "<7 chars>", "startedAt": "<ISO>" } }`.
+- `deployment` names the Coolify application and commit that answered, and when its process started. After a deploy, `commit` must match the pushed commit and `startedAt` must be recent; see "Check which build is live" in [PRODUCTION-DEPLOYMENT.md](PRODUCTION-DEPLOYMENT.md). Exactly one Coolify application may list `angkon.net` / `www.angkon.net` in its Domains.
 - Sets `Cache-Control: no-store, max-age=0`.
 - Independent of database latency to prevent premature container terminations during cold starts.
 

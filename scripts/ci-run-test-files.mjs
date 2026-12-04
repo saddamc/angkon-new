@@ -13,7 +13,10 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-const PER_FILE_TIMEOUT_MS = 60_000;
+// 60 s per file by default. Slow machines can raise it: TEST_FILE_TIMEOUT_MS=180000 npm run test:mjs
+const requestedTimeout = Number(process.env.TEST_FILE_TIMEOUT_MS);
+const PER_FILE_TIMEOUT_MS =
+  Number.isFinite(requestedTimeout) && requestedTimeout > 0 ? requestedTimeout : 60_000;
 const TSX_LOADER_FILES = new Set([
   "meta-capi-ip-useragent-pairing.test.mjs",
   "meta-token-encryption-at-rest.test.mjs",

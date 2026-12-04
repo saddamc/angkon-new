@@ -253,30 +253,34 @@ export function resolveEnvMetaToken(rawEnv: RawEnv = process.env): string {
   return trimmed(rawEnv.META_MARKETING_API_TOKEN);
 }
 
+export interface DeploymentInfo {
+  /** Coolify application ID (COOLIFY_RESOURCE_UUID), first 8 characters. null when not on Coolify. */
+  appId: string | null;
+  /** Git commit of this build, first 7 characters. Coolify provides SOURCE_COMMIT at runtime. */
+  commit: string | null;
+}
+
+/** Reports `value` shortened to `length` only when it matches `pattern`; anything else is null. */
+function shortId(value: string | undefined, pattern: RegExp, length: number): string | null {
+  const clean = trimmed(value).toLowerCase();
+  return pattern.test(clean) ? clean.slice(0, length) : null;
+}
+
+const APP_ID_PATTERN = /^[a-z0-9]+$/;
+/** A real git SHA: hex only, so placeholders such as "unknown" or "head" are not shown as a commit. */
+const COMMIT_SHA_PATTERN = /^[0-9a-f]{7,40}$/;
+
+export function resolveDeploymentInfo(rawEnv: RawEnv = process.env): DeploymentInfo {
+  return {
+    appId: shortId(rawEnv.COOLIFY_RESOURCE_UUID, APP_ID_PATTERN, 8),
+    commit: shortId(rawEnv.SOURCE_COMMIT || rawEnv.GIT_COMMIT_SHA, COMMIT_SHA_PATTERN, 7),
+  };
+}
+
 /**
  * Builds a typed, NaN-proof server configuration snapshot from `rawEnv`
  * (defaults to `process.env`, evaluated dynamically so tests mutating env work).
  */
-export interface DeploymentInfo {
-  /** Coolify application ID (COOLIFY_RESOURCE_UUID), shortened. null when not on Coolify. */
-  appId: string | null;
-  /** Git commit of this build, shortened. Needs "Include Source Commit in Build" in Coolify. */
-  commit: string | null;
-}
-
-/** Keeps only [a-z0-9], then shortens. Anything else in the value is not reported. */
-function shortId(value: string | undefined, length: number): string | null {
-  const clean = trimmed(value).toLowerCase();
-  return /^[a-z0-9]+$/.test(clean) ? clean.slice(0, length) : null;
-}
-
-export function resolveDeploymentInfo(rawEnv: RawEnv = process.env): DeploymentInfo {
-  return {
-    appId: shortId(rawEnv.COOLIFY_RESOURCE_UUID, 8),
-    commit: shortId(rawEnv.SOURCE_COMMIT || rawEnv.GIT_COMMIT_SHA, 7),
-  };
-}
-
 export function getServerConfig(rawEnv: RawEnv = process.env): ServerConfig {
   const appEnv: AppEnvironment = resolveAppEnvironment(rawEnv.NODE_ENV);
   const nodeEnv = trimmed(rawEnv.NODE_ENV) || "development";

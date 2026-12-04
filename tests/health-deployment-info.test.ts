@@ -24,6 +24,12 @@ test("nothing set (local development) reports nulls, not guesses", () => {
   assert.deepEqual(resolveDeploymentInfo({}), { appId: null, commit: null });
 });
 
+test("a non-hex commit such as a placeholder is not shown as a commit", () => {
+  for (const placeholder of ["unknown", "HEAD", "main", "abc"]) {
+    assert.equal(resolveDeploymentInfo({ SOURCE_COMMIT: placeholder }).commit, null, placeholder);
+  }
+});
+
 test("a value with anything but [a-z0-9] is not reported", () => {
   const info = resolveDeploymentInfo({
     COOLIFY_RESOURCE_UUID: "abc<script>",
@@ -42,9 +48,15 @@ test("getServerConfig exposes the same deployment info", () => {
 });
 
 test("GET /api/health returns deployment with appId, commit and a recent startedAt", async (t) => {
+  const saved = {
+    COOLIFY_RESOURCE_UUID: process.env.COOLIFY_RESOURCE_UUID,
+    SOURCE_COMMIT: process.env.SOURCE_COMMIT,
+  };
   t.after(() => {
-    delete process.env.COOLIFY_RESOURCE_UUID;
-    delete process.env.SOURCE_COMMIT;
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   });
   process.env.COOLIFY_RESOURCE_UUID = "yvtek8k8bfkyz1fwxof9uaah";
   process.env.SOURCE_COMMIT = "d135bd7f2f182a0383d44c878257d84331110224";

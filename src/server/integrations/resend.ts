@@ -139,10 +139,9 @@ export async function sendEmail({
   let recipients = Array.isArray(to) ? to : [to];
   let emailSubject = subject;
   const emailCfg = getServerConfig().email;
-  const realEmailEnabled = emailCfg.enableRealEmail;
 
-  // Development & Preview: Prevent accidental customer emails unless explicitly enabled
-  if (appEnv !== "production" && !realEmailEnabled) {
+  // Outside production no email reaches a customer: it goes to SAFE_TEST_EMAIL or is only logged.
+  if (appEnv !== "production") {
     const safeRedirect = sanitizeEnvValue(emailCfg.safeTestEmail);
     if (!safeRedirect) {
       console.info(

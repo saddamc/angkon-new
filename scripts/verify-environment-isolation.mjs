@@ -208,28 +208,8 @@ async function run() {
     courierConfig.reason || "Mock courier mode enforced"
   );
 
-  // ── 8. External Integrations Isolation (Email, Cloudinary, Meta) ──
-  console.log("\n8. External Side-Effect Containment:");
-  const realEmailEnabled = process.env.ENABLE_REAL_EMAIL === "true";
-  assertCheck(
-    "Non-Production Customer Emails Suppressed by Default",
-    currentEnv === "production" ? true : !realEmailEnabled,
-    realEmailEnabled ? "Real email enabled by explicit flag" : "Real customer emails suppressed"
-  );
-
-  const realCloudinaryMutations = process.env.ALLOW_PROD_CLOUDINARY_MUTATIONS === "true";
-  assertCheck(
-    "Production Cloudinary Asset Deletions Blocked in Non-Production",
-    currentEnv === "production" ? true : !realCloudinaryMutations,
-    "Production asset deletion safely intercepted"
-  );
-
-  const prodMetaEvents = process.env.ENABLE_PRODUCTION_META_EVENTS === "true";
-  assertCheck(
-    "Production Meta CAPI Dataset Protected From Non-Production Events",
-    currentEnv === "production" ? true : !prodMetaEvents,
-    "Non-production events without test code safely suppressed"
-  );
+  // 8. Email, Cloudinary deletes and Meta events have no switch: outside production
+  //    they are always contained in code (redirect/log, simulate, test code only).
 
   // ── Final Result ──
   console.log("\n================================================================================");

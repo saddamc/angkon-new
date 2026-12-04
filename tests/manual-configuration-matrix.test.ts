@@ -95,33 +95,29 @@ test("Permitted Combination 1: Development DB + Sandbox Payment + Mock Courier",
   }
 });
 
-test("Permitted Combination 2: Development DB + Sandbox Payment + Explicitly Authorized Live Courier Test", () => {
+test("Rejected Combination: Development DB + live courier flags still resolve to mock", () => {
   const devUri = "mongodb+srv://user:pass@cluster.mongodb.net/angkon_dev?retryWrites=true";
   const dbValidation = validateDatabaseConnection(devUri, "development");
   assert.equal(dbValidation.valid, true);
 
   const prevCourier = process.env.COURIER_MODE;
   const prevLiveBooking = process.env.STEADFAST_LIVE_BOOKING_ENABLED;
-  const prevForceLive = process.env.FORCE_LIVE_COURIER_TEST;
   const prevApiKey = process.env.STEADFAST_API_KEY;
   const prevSecretKey = process.env.STEADFAST_SECRET_KEY;
 
   try {
     setEnv("COURIER_MODE", "live");
     setEnv("STEADFAST_LIVE_BOOKING_ENABLED", "true");
-    setEnv("FORCE_LIVE_COURIER_TEST", "true");
     setEnv("STEADFAST_API_KEY", "test_live_key");
     setEnv("STEADFAST_SECRET_KEY", "test_live_secret");
 
     const courierConfig = getCourierModeConfig();
-    assert.equal(courierConfig.mode, "live");
-    assert.equal(courierConfig.isLive, true);
-    assert.equal(courierConfig.liveBookingEnabled, true);
-    assert.equal(courierConfig.hasCredentials, true);
+    assert.equal(courierConfig.mode, "mock");
+    assert.equal(courierConfig.isLive, false);
+    assert.equal(courierConfig.liveBookingEnabled, false);
   } finally {
     setEnv("COURIER_MODE", prevCourier);
     setEnv("STEADFAST_LIVE_BOOKING_ENABLED", prevLiveBooking);
-    setEnv("FORCE_LIVE_COURIER_TEST", prevForceLive);
     setEnv("STEADFAST_API_KEY", prevApiKey);
     setEnv("STEADFAST_SECRET_KEY", prevSecretKey);
   }
@@ -255,17 +251,15 @@ test("Safety Rejection: Live payment mode with sandbox store ID (testbox) is rej
   assert.equal(isOnlinePaymentAvailableForEnvironment("production", invalidCreds), false);
 });
 
-test("Safety Rejection: Non-production live courier is downgraded to mock without FORCE_LIVE_COURIER_TEST", () => {
+test("Safety Rejection: Non-production live courier is downgraded to mock", () => {
   const prevEnv = process.env.NODE_ENV;
   const prevCourier = process.env.COURIER_MODE;
   const prevLiveBooking = process.env.STEADFAST_LIVE_BOOKING_ENABLED;
-  const prevForceLive = process.env.FORCE_LIVE_COURIER_TEST;
 
   try {
     setEnv("NODE_ENV", "development");
     setEnv("COURIER_MODE", "live");
     setEnv("STEADFAST_LIVE_BOOKING_ENABLED", "true");
-    setEnv("FORCE_LIVE_COURIER_TEST", "false");
 
     const courierConfig = getCourierModeConfig();
     assert.equal(courierConfig.mode, "mock");
@@ -276,7 +270,6 @@ test("Safety Rejection: Non-production live courier is downgraded to mock withou
     setEnv("NODE_ENV", prevEnv);
     setEnv("COURIER_MODE", prevCourier);
     setEnv("STEADFAST_LIVE_BOOKING_ENABLED", prevLiveBooking);
-    setEnv("FORCE_LIVE_COURIER_TEST", prevForceLive);
   }
 });
 

@@ -28,7 +28,6 @@ export function getPublicSiteUrl(fallback: string = DEFAULT_STOREFRONT_URL): str
 export function getPublicPixelId(): string {
   return (
     process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID?.trim() ||
-    process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim() ||
     ""
   );
 }

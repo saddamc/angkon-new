@@ -7,7 +7,7 @@ import type { MetaCapiEventPayload, MetaCapiResponse } from "./types";
 import { MAX_RETRY_ATTEMPTS } from "./types";
 import { buildMetaUserData } from "./event-builder";
 import { calculateBackoffMs, queueMetaEventInLedger } from "./queue";
-import { resolveSiteUrlFromEnv, getServerConfig } from "@/server/env/config";
+import { resolveSiteUrlFromEnv } from "@/server/env/config";
 
 const GRAPH_API_VERSION = "v22.0";
 
@@ -98,8 +98,8 @@ export async function executeMetaGraphApiPost(
     };
   }
 
-  // Development & Preview: Suppress live events from production dataset unless test_event_code is provided
-  if (appEnv !== "production" && !testCode && !getServerConfig().meta.enableProductionEvents) {
+  // Outside production, events reach Meta only with a test_event_code.
+  if (appEnv !== "production" && !testCode) {
     return {
       ok: true,
       status: 200,

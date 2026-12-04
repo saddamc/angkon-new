@@ -136,7 +136,6 @@ export interface ServerConfig {
   courier: {
     mode: "mock" | "live" | "";
     steadfastLiveBookingEnabled: boolean;
-    forceLiveCourierTest: boolean;
     steadfastWebhookToken: string;
     steadfast: {
       apiKey: string;
@@ -180,7 +179,6 @@ export interface ServerConfig {
     apiSecret: string;
     deliveryDomain: string;
     catalogImageDomain: string;
-    allowProdMutations: boolean;
     configured: boolean;
   };
   email: {
@@ -189,7 +187,6 @@ export interface ServerConfig {
     from: string;
     replyTo: string;
     adminEmail: string;
-    enableRealEmail: boolean;
     safeTestEmail: string;
   };
   meta: {
@@ -205,7 +202,6 @@ export interface ServerConfig {
     marketingApiToken: string;
     graphApiVersion: string;
     eventLogTtlSeconds: number;
-    enableProductionEvents: boolean;
   };
   observability: {
     /** Sentry DSN; null turns error reporting off. Never logged. */
@@ -240,8 +236,6 @@ export function resolveJwtSecret(rawEnv: RawEnv = process.env): string {
 }
 
 export function isMetaSuiteEnabledFromEnv(rawEnv: RawEnv = process.env): boolean {
-  if (trimmed(rawEnv.DISABLE_META_SUITE).toLowerCase() === "true") return false;
-  if (trimmed(rawEnv.ENABLE_META_SUITE).toLowerCase() === "false") return false;
   if (trimmed(rawEnv.NEXT_PUBLIC_DISABLE_META_ROUTES).toLowerCase() === "true") return false;
   return true;
 }
@@ -249,17 +243,12 @@ export function isMetaSuiteEnabledFromEnv(rawEnv: RawEnv = process.env): boolean
 export function resolveEnvPixelId(rawEnv: RawEnv = process.env): string {
   return (
     trimmed(rawEnv.NEXT_PUBLIC_FACEBOOK_PIXEL_ID) ||
-    trimmed(rawEnv.NEXT_PUBLIC_META_PIXEL_ID) ||
     trimmed(rawEnv.META_PIXEL_ID)
   );
 }
 
 export function resolveEnvMetaToken(rawEnv: RawEnv = process.env): string {
-  return (
-    trimmed(rawEnv.META_MARKETING_API_TOKEN) ||
-    trimmed(rawEnv.META_ACCESS_TOKEN) ||
-    trimmed(rawEnv.META_CATALOG_API_TOKEN)
-  );
+  return trimmed(rawEnv.META_MARKETING_API_TOKEN);
 }
 
 /**
@@ -315,7 +304,7 @@ export function getServerConfig(rawEnv: RawEnv = process.env): ServerConfig {
       nodeEnvIsProduction: nodeEnv === "production",
       port: parseBoundedInt(rawEnv.PORT, 3000, 1, 65535),
       primaryTenantId: trimmed(rawEnv.PRIMARY_TENANT_ID) || "angkon-main",
-      tenantId: trimmed(rawEnv.PRIMARY_TENANT_ID) || trimmed(rawEnv.TENANT_ID) || "angkon-main",
+      tenantId: trimmed(rawEnv.PRIMARY_TENANT_ID) || "angkon-main",
       disableInProcessWorkers: parseBool(rawEnv.DISABLE_IN_PROCESS_WORKERS, false),
       isVercel: Boolean(trimmed(rawEnv.VERCEL)),
       vercelEnv: trimmed(rawEnv.VERCEL_ENV) || appEnv,
@@ -412,7 +401,6 @@ export function getServerConfig(rawEnv: RawEnv = process.env): ServerConfig {
     courier: {
       mode: courierMode,
       steadfastLiveBookingEnabled: parseBool(rawEnv.STEADFAST_LIVE_BOOKING_ENABLED, false),
-      forceLiveCourierTest: parseBool(rawEnv.FORCE_LIVE_COURIER_TEST, false),
       steadfastWebhookToken,
       steadfast: {
         apiKey: steadfastApiKey,
@@ -456,7 +444,6 @@ export function getServerConfig(rawEnv: RawEnv = process.env): ServerConfig {
       apiSecret,
       deliveryDomain: trimmed(rawEnv.NEXT_PUBLIC_CLOUDINARY_DELIVERY_DOMAIN),
       catalogImageDomain: trimmed(rawEnv.META_CATALOG_IMAGE_DOMAIN),
-      allowProdMutations: parseBool(rawEnv.ALLOW_PROD_CLOUDINARY_MUTATIONS, false),
       configured: Boolean(cloudName && apiKey && apiSecret),
     },
     email: {
@@ -465,7 +452,6 @@ export function getServerConfig(rawEnv: RawEnv = process.env): ServerConfig {
       from: trimmed(rawEnv.EMAIL_FROM) || DEFAULT_EMAIL_FROM,
       replyTo: trimmed(rawEnv.EMAIL_REPLY_TO),
       adminEmail: trimmed(rawEnv.ADMIN_EMAIL),
-      enableRealEmail: parseBool(rawEnv.ENABLE_REAL_EMAIL, false),
       safeTestEmail: trimmed(rawEnv.SAFE_TEST_EMAIL),
     },
     meta: {
@@ -486,7 +472,6 @@ export function getServerConfig(rawEnv: RawEnv = process.env): ServerConfig {
         60,
         315_360_000
       ),
-      enableProductionEvents: parseBool(rawEnv.ENABLE_PRODUCTION_META_EVENTS, false),
     },
     observability: {
       sentryDsn: trimmed(rawEnv.SENTRY_DSN) || null,

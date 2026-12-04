@@ -36,11 +36,10 @@ export function getCourierModeConfig(): CourierModeConfig {
   const rawMode = courier.mode;
   const liveBookingEnabled = courier.steadfastLiveBookingEnabled;
   const isTestRunner = env.isTestRunner;
-  const forceLiveCourierTest = courier.forceLiveCourierTest;
 
   // Strict Environment Isolation: Non-production environments MUST NEVER use live booking
   const appEnv = env.appEnv;
-  if (appEnv !== "production" && !forceLiveCourierTest) {
+  if (appEnv !== "production") {
     return {
       mode: "mock",
       isLive: false,
@@ -52,7 +51,7 @@ export function getCourierModeConfig(): CourierModeConfig {
   }
 
   if (rawMode === "live") {
-    if (isTestRunner && !forceLiveCourierTest) {
+    if (isTestRunner) {
       return {
         mode: "mock",
         isLive: false,

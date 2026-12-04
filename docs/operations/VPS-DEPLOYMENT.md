@@ -423,7 +423,7 @@ Before opening production traffic:
 On the staging environment prior to switching production live:
 - Database: `angkon_dev` / `angkon_staging` (never production `angkon`).
 - Gateways: `SSLCOMMERZ_MODE=sandbox`, `COURIER_MODE=mock`.
-- Email: `ENABLE_REAL_EMAIL=false`.
+- Email: outside production nothing reaches customers (sent to `SAFE_TEST_EMAIL` or only logged).
 
 Execute test checklist:
 - [x] Succeeded sandbox payment verified via `validationserverAPI.php`.

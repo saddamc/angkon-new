@@ -32,7 +32,7 @@ const COURIER_KEYS = [
   "STEADFAST_LIVE_BOOKING_ENABLED",
   "STEADFAST_API_KEY",
   "STEADFAST_SECRET_KEY",
-  "FORCE_LIVE_COURIER_TEST",
+  "FORCE_LIVE_COURIER_TEST", // removed setting: must change nothing
   "VITEST",
   "JEST_WORKER_ID",
 ];
@@ -73,8 +73,8 @@ test("courier guard: development never books live, even with live flags", () => 
   }
 });
 
-test("courier guard: FORCE_LIVE_COURIER_TEST=false does not bypass the mock guard", () => {
-  for (const raw of ["false", "0", "no", ""]) {
+test("courier guard: there is no escape switch outside production", () => {
+  for (const raw of ["true", "false", ""]) {
     const config = withEnv(
       { ...LIVE_FLAGS, NODE_ENV: "development", FORCE_LIVE_COURIER_TEST: raw },
       getCourierModeConfig
@@ -82,15 +82,6 @@ test("courier guard: FORCE_LIVE_COURIER_TEST=false does not bypass the mock guar
     assert.equal(config.mode, "mock", `FORCE_LIVE_COURIER_TEST="${raw}" must not enable live mode`);
     assert.equal(config.liveBookingEnabled, false);
   }
-});
-
-test("courier guard: FORCE_LIVE_COURIER_TEST=true is the only explicit escape hatch", () => {
-  const config = withEnv(
-    { ...LIVE_FLAGS, NODE_ENV: "development", FORCE_LIVE_COURIER_TEST: "true" },
-    getCourierModeConfig
-  );
-  assert.equal(config.mode, "live");
-  assert.equal(config.liveBookingEnabled, true);
 });
 
 test("courier guard: production books live only with explicit opt-in and credentials", () => {

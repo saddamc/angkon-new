@@ -228,21 +228,19 @@ const metaDispatcherModule = fs.existsSync("src/server/meta/capi/event-dispatche
 
 test("external side-effects: emails suppressed in non-production", () => {
   assert.ok(emailModule.includes("appEnv !== \"production\""));
-  assert.ok(configModule.includes("ENABLE_REAL_EMAIL") && emailModule.includes("enableRealEmail"));
+  assert.ok(!configModule.includes("ENABLE_REAL_EMAIL"), "no switch can send real email outside production");
   assert.ok(emailModule.includes("Non-production email delivery suppressed"));
 });
 
 test("external side-effects: Cloudinary deletions blocked in non-production", () => {
   assert.ok(cloudinaryModule.includes("appEnv !== \"production\""));
-  assert.ok(configModule.includes("ALLOW_PROD_CLOUDINARY_MUTATIONS") && cloudinaryModule.includes("allowProdMutations"));
+  assert.ok(!configModule.includes("ALLOW_PROD_CLOUDINARY_MUTATIONS"), "no switch can delete real images outside production");
   assert.ok(cloudinaryModule.includes("safely mocked"));
 });
 
 test("external side-effects: Meta CAPI events protected without test code", () => {
   assert.ok(metaDispatcherModule.includes("appEnv !== \"production\""));
   assert.ok(metaDispatcherModule.includes("testCode"));
-  assert.ok(
-    configModule.includes("ENABLE_PRODUCTION_META_EVENTS") &&
-      metaDispatcherModule.includes("enableProductionEvents")
-  );
+  assert.ok(metaDispatcherModule.includes('if (appEnv !== "production" && !testCode) {'));
+  assert.ok(!configModule.includes("ENABLE_PRODUCTION_META_EVENTS"), "no switch can send live events outside production");
 });

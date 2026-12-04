@@ -105,7 +105,6 @@ export const serverEnvSchema = z.object({
   ),
   PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(65535).default(3000)),
   PRIMARY_TENANT_ID: optionalTrimmedString,
-  TENANT_ID: optionalTrimmedString,
   DISABLE_IN_PROCESS_WORKERS: optionalBooleanString,
 
   DATABASE_URL: optionalMongoUri,
@@ -162,7 +161,6 @@ export const serverEnvSchema = z.object({
   // 5. Couriers & Logistics
   COURIER_MODE: optionalLowerEnum(["mock", "live"]),
   STEADFAST_LIVE_BOOKING_ENABLED: optionalBooleanString,
-  FORCE_LIVE_COURIER_TEST: optionalBooleanString,
   STEADFAST_API_KEY: optionalTrimmedString,
   STEADFAST_SECRET_KEY: optionalTrimmedString,
   STEADFAST_BASE_URL: optionalHttpUrl,
@@ -201,7 +199,6 @@ export const serverEnvSchema = z.object({
   CLOUDINARY_API_SECRET: optionalTrimmedString,
   NEXT_PUBLIC_CLOUDINARY_DELIVERY_DOMAIN: optionalTrimmedString,
   META_CATALOG_IMAGE_DOMAIN: optionalTrimmedString,
-  ALLOW_PROD_CLOUDINARY_MUTATIONS: optionalBooleanString,
 
   // 7. Resend Email
   RESEND_API_KEY: optionalTrimmedString,
@@ -209,12 +206,10 @@ export const serverEnvSchema = z.object({
   EMAIL_FROM: optionalTrimmedString,
   EMAIL_REPLY_TO: optionalTrimmedString,
   ADMIN_EMAIL: optionalTrimmedString,
-  ENABLE_REAL_EMAIL: optionalBooleanString,
   SAFE_TEST_EMAIL: optionalTrimmedString,
 
   // 8. Meta Pixel, CAPI & Catalog
   NEXT_PUBLIC_FACEBOOK_PIXEL_ID: optionalTrimmedString,
-  NEXT_PUBLIC_META_PIXEL_ID: optionalTrimmedString,
   META_PIXEL_ID: optionalTrimmedString,
   META_CAPI_ACCESS_TOKEN: optionalTrimmedString,
   META_AD_ACCOUNT_ID: optionalTrimmedString,
@@ -223,14 +218,9 @@ export const serverEnvSchema = z.object({
   META_APP_SECRET: optionalTrimmedString,
   META_CATALOG_FEED_KEY: optionalTrimmedString,
   META_MARKETING_API_TOKEN: optionalTrimmedString,
-  META_ACCESS_TOKEN: optionalTrimmedString,
-  META_CATALOG_API_TOKEN: optionalTrimmedString,
   META_GRAPH_API_VERSION: optionalTrimmedString,
   META_EVENT_LOG_TTL_SECONDS: optionalPositiveInt(7_776_000, 315_360_000),
   NEXT_PUBLIC_DISABLE_META_ROUTES: optionalBooleanString,
-  DISABLE_META_SUITE: optionalBooleanString,
-  ENABLE_META_SUITE: optionalBooleanString,
-  ENABLE_PRODUCTION_META_EVENTS: optionalBooleanString,
 });
 
 export type ValidatedServerEnv = z.infer<typeof serverEnvSchema>;
@@ -267,6 +257,21 @@ function addFieldError(errors: Record<string, string[]>, field: string, message:
   }
 }
 
+/** Settings that no longer exist. A value left in the environment is ignored. */
+const REMOVED_ENV_VARS = [
+  "APP_ENVIRONMENT",
+  "TENANT_ID",
+  "FORCE_LIVE_COURIER_TEST",
+  "ALLOW_PROD_CLOUDINARY_MUTATIONS",
+  "ENABLE_REAL_EMAIL",
+  "ENABLE_PRODUCTION_META_EVENTS",
+  "NEXT_PUBLIC_META_PIXEL_ID",
+  "META_ACCESS_TOKEN",
+  "META_CATALOG_API_TOKEN",
+  "DISABLE_META_SUITE",
+  "ENABLE_META_SUITE",
+] as const;
+
 function collectEnvWarnings(
   rawEnv: NodeJS.ProcessEnv | Record<string, string | undefined>
 ): string[] {
@@ -281,6 +286,10 @@ function collectEnvWarnings(
     warnings.push(
       "ADMIN_USERNAME / ADMIN_PASSWORD are unused legacy variables; admin login authenticates against MongoDB User accounts."
     );
+  }
+  const removed = REMOVED_ENV_VARS.filter((name) => rawEnv[name]?.trim());
+  if (removed.length > 0) {
+    warnings.push(`${removed.join(", ")}: removed settings, ignored. Delete them from the environment.`);
   }
   if (rawEnv.NEXTAUTH_URL?.trim()) {
     warnings.push(

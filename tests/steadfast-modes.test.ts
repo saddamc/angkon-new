@@ -254,20 +254,19 @@ test("Security Rule 8: Prevents switching existing live shipments into mock mode
 test("Security Rule 1, 2, 3: Missing live config fails safely and defaults to mock", () => {
   const originalCourierMode = process.env.COURIER_MODE;
   const originalLiveBooking = process.env.STEADFAST_LIVE_BOOKING_ENABLED;
-  const originalForceLive = process.env.FORCE_LIVE_COURIER_TEST;
+  const originalNodeEnv = process.env.NODE_ENV;
 
   try {
     // 1. Unset env defaults to mock
     delete process.env.COURIER_MODE;
     delete process.env.STEADFAST_LIVE_BOOKING_ENABLED;
-    delete process.env.FORCE_LIVE_COURIER_TEST;
     const config1 = getCourierModeConfig();
     assert.equal(config1.mode, "mock");
     assert.equal(config1.isMock, true);
     assert.equal(config1.isLive, false);
 
-    // 2. COURIER_MODE=live without STEADFAST_LIVE_BOOKING_ENABLED=true fails safely
-    process.env.FORCE_LIVE_COURIER_TEST = "true";
+    // 2. Production: COURIER_MODE=live without STEADFAST_LIVE_BOOKING_ENABLED=true fails safely
+    (process.env as Record<string, string | undefined>).NODE_ENV = "production";
     process.env.COURIER_MODE = "live";
     process.env.STEADFAST_LIVE_BOOKING_ENABLED = "false";
     const config2 = getCourierModeConfig();
@@ -281,8 +280,9 @@ test("Security Rule 1, 2, 3: Missing live config fails safely and defaults to mo
     if (originalLiveBooking !== undefined) process.env.STEADFAST_LIVE_BOOKING_ENABLED = originalLiveBooking;
     else delete process.env.STEADFAST_LIVE_BOOKING_ENABLED;
 
-    if (originalForceLive !== undefined) process.env.FORCE_LIVE_COURIER_TEST = originalForceLive;
-    else delete process.env.FORCE_LIVE_COURIER_TEST;
+    const env = process.env as Record<string, string | undefined>;
+    if (originalNodeEnv !== undefined) env.NODE_ENV = originalNodeEnv;
+    else delete env.NODE_ENV;
   }
 });
 

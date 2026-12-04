@@ -47,7 +47,6 @@ CLOUDINARY_CLOUD_NAME=<production cloud>
 CLOUDINARY_API_KEY=<production key>
 CLOUDINARY_API_SECRET=<production secret>
 RESEND_API_KEY=<production key>
-ENABLE_REAL_EMAIL=true
 ```
 
 ---

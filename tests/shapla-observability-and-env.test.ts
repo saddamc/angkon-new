@@ -301,8 +301,8 @@ test("Centralized server & public config prevents NaN pools and unifies URL/Meta
     MONGODB_MIN_POOL_SIZE: "50",
     MONGODB_WAIT_QUEUE_TIMEOUT_MS: "invalid",
     NEXT_PUBLIC_SITE_URL: "https://www.angkon.net///",
-    NEXT_PUBLIC_META_PIXEL_ID: "pixel_999",
-    META_ACCESS_TOKEN: "tok_legacy",
+    NEXT_PUBLIC_FACEBOOK_PIXEL_ID: "pixel_999",
+    META_MARKETING_API_TOKEN: "tok_1",
     TRUST_CLOUDFLARE_IP_HEADER: "true",
     CSRF_TRUSTED_ORIGINS: " https://www.angkon.net , https://angkon.net ",
   });
@@ -312,7 +312,7 @@ test("Centralized server & public config prevents NaN pools and unifies URL/Meta
   assert.equal(cfg.mongo.waitQueueTimeoutMS, 5000);
   assert.equal(cfg.urls.siteUrl, DEFAULT_STOREFRONT_SITE_URL);
   assert.equal(cfg.meta.pixelId, "pixel_999");
-  assert.equal(cfg.meta.marketingApiToken, "tok_legacy");
+  assert.equal(cfg.meta.marketingApiToken, "tok_1");
   assert.equal(cfg.security.trustCloudflareIpHeader, true);
   assert.deepEqual(cfg.security.csrfTrustedOrigins, [
     "https://www.angkon.net",
@@ -322,11 +322,11 @@ test("Centralized server & public config prevents NaN pools and unifies URL/Meta
   assert.equal(resolveSiteUrlFromEnv({ SITE_URL: "https://staging.angkon.net/" }), "https://staging.angkon.net");
   assert.equal(resolveSiteUrlFromEnv({}), DEFAULT_STOREFRONT_SITE_URL);
   assert.equal(isMetaSuiteEnabledFromEnv({ NEXT_PUBLIC_DISABLE_META_ROUTES: "true" }), false);
-  assert.equal(isMetaSuiteEnabledFromEnv({ DISABLE_META_SUITE: "true" }), false);
-  assert.equal(isMetaSuiteEnabledFromEnv({ ENABLE_META_SUITE: "false" }), false);
+  assert.equal(isMetaSuiteEnabledFromEnv({ DISABLE_META_SUITE: "true" }), true, "removed alias is ignored");
   assert.equal(isMetaSuiteEnabledFromEnv({}), true);
   assert.equal(resolveEnvPixelId({ META_PIXEL_ID: "px_1" }), "px_1");
-  assert.equal(resolveEnvMetaToken({ META_CATALOG_API_TOKEN: "cat_1" }), "cat_1");
+  assert.equal(resolveEnvMetaToken({ META_MARKETING_API_TOKEN: "cat_1" }), "cat_1");
+  assert.equal(resolveEnvMetaToken({ META_ACCESS_TOKEN: "old" }), "", "removed alias is ignored");
 
   const mutableEnv = process.env as Record<string, string | undefined>;
   const prevDisable = mutableEnv.NEXT_PUBLIC_DISABLE_META_ROUTES;
@@ -366,6 +366,19 @@ test("Zod env schema catches invalid payment/courier values and warns on depreca
   assert.ok(result.summary.warnings.some((w) => w.includes("ADMIN_USERNAME")));
   assert.ok(result.summary.warnings.some((w) => w.includes("NEXTAUTH_URL")));
   assert.ok(result.summary.warnings.some((w) => w.includes("SSLCOMMERZ_MODE=live")));
+});
+
+test("removed settings are ignored and named in a warning", () => {
+  const result = validateServerEnv({
+    NODE_ENV: "development",
+    DATABASE_URL: "mongodb://127.0.0.1:27017/angkon_dev",
+    JWT_SECRET: "a-local-secret-of-32-characters!!",
+    ENABLE_REAL_EMAIL: "true",
+    FORCE_LIVE_COURIER_TEST: "true",
+  });
+  assert.equal(result.valid, true, "a removed setting must never stop the server");
+  const warning = result.summary.warnings.find((w) => w.includes("removed settings"));
+  assert.ok(warning?.includes("ENABLE_REAL_EMAIL") && warning.includes("FORCE_LIVE_COURIER_TEST"));
 });
 
 test("Env templates & proxy follow standardized runtime contract without dead flags", () => {
@@ -422,10 +435,8 @@ test("Expanded server config normalizes courier, payment, email, cloudinary, and
     CLOUDINARY_CLOUD_NAME: "demo-cloud",
     CLOUDINARY_API_KEY: "demo-key",
     CLOUDINARY_API_SECRET: "demo-sec",
-    ENABLE_REAL_EMAIL: "true",
     EMAIL_FROM: "Orders <orders@angkon.net>",
     META_TOKEN_ROTATION_KEYS: "old1, old2; old3",
-    ENABLE_PRODUCTION_META_EVENTS: "true",
   });
 
   assert.equal(fullCfg.env.tenantId, "angkon-custom");
@@ -439,8 +450,8 @@ test("Expanded server config normalizes courier, payment, email, cloudinary, and
   assert.equal(fullCfg.courier.redx.baseUrl, "https://openapi.redx.com.bd/v1.0.0-beta");
   assert.equal(fullCfg.courier.ecourier.packageCode, "#9999");
   assert.equal(fullCfg.cloudinary.configured, true);
-  assert.equal(fullCfg.email.enableRealEmail, true);
   assert.equal(fullCfg.email.from, "Orders <orders@angkon.net>");
   assert.deepEqual(fullCfg.security.tokenRotationKeys, ["old1", "old2", "old3"]);
-  assert.equal(fullCfg.meta.enableProductionEvents, true);
+  assert.equal("enableProductionEvents" in fullCfg.meta, false);
+  assert.equal("enableRealEmail" in fullCfg.email, false);
 });

@@ -11,7 +11,6 @@
  * - Environment Isolation:
  *   appEnv !== "production"
  *   testCode
- *   ENABLE_PRODUCTION_META_EVENTS
  * - Client IP / User-Agent Pairing:
  *   sanitizeClientIp(userData.clientIp)
  *   userData.clientUserAgent && result.client_ip_address

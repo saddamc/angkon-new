@@ -312,9 +312,7 @@ export async function deleteFromCloudinary(
   const appEnv = getAppEnvironment();
   const isMockedNonProd =
     appEnv === "test" ||
-    (appEnv !== "production" &&
-      !getServerConfig().cloudinary.allowProdMutations &&
-      options.forceConfirmed !== true);
+    (appEnv !== "production" && options.forceConfirmed !== true);
 
   if (isMockedNonProd) {
     console.info(`[Cloudinary Mock (${appEnv})] Non-production deletion of "${publicId}" safely mocked.`);
@@ -409,9 +407,7 @@ export async function deleteCloudinaryFolder(
   const appEnv = getAppEnvironment();
   const isMockedNonProd =
     appEnv === "test" ||
-    (appEnv !== "production" &&
-      !getServerConfig().cloudinary.allowProdMutations &&
-      options.forceConfirmed !== true);
+    (appEnv !== "production" && options.forceConfirmed !== true);
 
   if (isMockedNonProd) {
     console.info(`[Cloudinary Mock (${appEnv})] Non-production folder deletion of "${cleanPath}" safely mocked.`);

@@ -64,6 +64,15 @@ payment, amount and reason) within 2 minutes is treated as a double-submit and
 returns the first refund; a different amount or reason is a new refund. Tests:
 `tests/services/refund-idempotency.test.ts`.
 
+### Admin role policy (decided 2026-12-04)
+
+"Administrator" in the matrix above means any active admin or superadmin. By
+decision of the store owner, gateway refunds, payment reconciliation, promo
+codes, shipping and policy settings, products and system diagnostics stay open
+to every admin. Only the checkout and courier settings and the Meta / pixel
+areas (`src/server/auth/admin-paths.ts`) are superadmin-only. Audit item M-7
+(inconsistent role policy) is therefore accepted as intended, not a defect.
+
 ## 3. Customer PII & IP Address Privacy
 
 In compliance with data protection standards:

@@ -19,7 +19,7 @@ function safeEqual(a: string, b: string): boolean {
  * Canonical reconciliation trigger.
  *
  * Authorised by either:
- *  - a superadmin session (dashboard "Reconcile now"), or
+ *  - an admin or superadmin session (dashboard "Reconcile now"), or
  *  - `Authorization: Bearer <CRON_SECRET>` (cron; header only, never the URL).
  *
  * Fails closed: with no CRON_SECRET configured and no admin session, the route

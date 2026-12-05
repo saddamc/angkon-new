@@ -216,11 +216,11 @@ test("Phase 5: Integrations Architecture Diagram nodes and 3-column layout", () 
 
   const content = fs.readFileSync(diagramPath, "utf-8");
   assert.ok(content.includes("Conversions API Gateway"), "Must include CAPI Gateway node");
-  assert.ok(content.includes("Meta Pixel JavaScript SDK"), "Must include Pixel SDK node");
+  assert.ok(content.includes("Meta Pixel"), "Must include Pixel node");
   assert.ok(content.includes("Domain Verification"), "Must include Domain Verification node");
   assert.ok(content.includes("Central Meta Dataset"), "Must include Central Dataset node");
   assert.ok(content.includes("Ad Sets"), "Must include Ad Sets node");
   assert.ok(content.includes("Custom Audiences"), "Must include Custom Audiences node");
   assert.ok(content.includes("Product Catalog"), "Must include Product Catalog node");
-  assert.ok(content.includes("Dataset Information"), "Must include right-side Dataset Information Panel");
+  assert.ok(content.includes("Dataset details"), "Must include right-side dataset details panel");
 });

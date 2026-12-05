@@ -5,7 +5,8 @@
  * problem was found.
  */
 
-export type DiagnosticSeverity = "error" | "warning";
+/** "info" is a note about something already over; it needs no action and is not counted as a problem. */
+export type DiagnosticSeverity = "error" | "warning" | "info";
 
 export interface EventDiagnostic {
   id: string;
@@ -20,17 +21,21 @@ export interface EventDiagnosticsInput {
   hasCapiToken: boolean;
   /** Settings finished loading; before that nothing is reported. */
   settingsLoaded: boolean;
-  delivery: { queued: number; retrying: number; failed: number } | null;
+  delivery: { queued: number; retrying: number; failed: number; lastFailedAt?: string | null } | null;
   dedup: { pairedCount: number; browserOnlyCount: number; serverOnlyCount: number } | null;
   emqStatus: string;
   emq: Array<{ eventName: string; score: number | null }>;
   metaVolumesStatus: string;
+  /** Current time in ms; passed in so the result does not depend on the clock. */
+  now?: number;
 }
 
 /** A queue longer than this is reported as a backlog. */
 export const QUEUE_BACKLOG_THRESHOLD = 50;
 /** Meta labels match quality below 6.0 as poor. */
 export const LOW_MATCH_QUALITY = 6;
+/** Meta rejects server events whose event_time is older than this. */
+export const META_MAX_EVENT_AGE_DAYS = 7;
 /** Share of events sent by only one channel that is still normal. */
 export const UNPAIRED_SHARE_LIMIT = 0.05;
 
@@ -61,7 +66,20 @@ export function buildEventDiagnostics(input: EventDiagnosticsInput): EventDiagno
   }
 
   const failed = input.delivery?.failed ?? 0;
-  if (failed > 0) {
+  const lastFailedMs = input.delivery?.lastFailedAt ? Date.parse(input.delivery.lastFailedAt) : NaN;
+  const now = input.now ?? Date.now();
+  const failuresAreOld =
+    Number.isFinite(lastFailedMs) && now - lastFailedMs > META_MAX_EVENT_AGE_DAYS * 24 * 60 * 60 * 1000;
+  if (failed > 0 && failuresAreOld) {
+    const day = new Date(lastFailedMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+    out.push({
+      id: "old-failed-deliveries",
+      severity: "info",
+      title: `${plural(failed, "server event")} failed earlier; none since ${day}`,
+      detail: "These failed more than 7 days ago. Events sent since then are reaching Meta.",
+      action: "Nothing. Meta does not accept events older than 7 days, so they can't be resent. They leave this count once they are older than the selected date range.",
+    });
+  } else if (failed > 0) {
     out.push({
       id: "failed-deliveries",
       severity: "error",
@@ -121,4 +139,9 @@ export function buildEventDiagnostics(input: EventDiagnosticsInput): EventDiagno
   }
 
   return out;
+}
+
+/** Problems that need action: errors and warnings, not notes. */
+export function countDiagnosticProblems(list: EventDiagnostic[]): number {
+  return list.filter((d) => d.severity !== "info").length;
 }

@@ -46,6 +46,8 @@ export interface DeliveryStats {
   retrying: number;
   failed: number;
   deliverySuccessRate: number | null;
+  /** When the most recent failed event was recorded (ISO), or null. */
+  lastFailedAt?: string | null;
 }
 
 export interface DeduplicationStats {

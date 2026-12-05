@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Server, ShieldCheck, AlertCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Server, ShieldCheck, AlertCircle, Info } from "lucide-react";
 import type { EventDiagnostic } from "@/lib/meta/event-diagnostics";
 import type { DeliveryStats } from "../_types/events.types";
 
@@ -30,7 +30,13 @@ export function DiagnosticsTab({
   onRetryFailedQueue,
 }: DiagnosticsTabProps) {
   const errors = diagnostics.filter((d) => d.severity === "error").length;
-  const warnings = diagnostics.length - errors;
+  const warnings = diagnostics.filter((d) => d.severity === "warning").length;
+  const notes = diagnostics.length - errors - warnings;
+  const STYLE = {
+    error: { border: "border-rose-200", icon: "bg-rose-50 text-rose-600", pill: "bg-rose-50 text-rose-700", label: "Fix" },
+    warning: { border: "border-amber-200", icon: "bg-amber-50 text-amber-600", pill: "bg-amber-50 text-amber-800", label: "Review" },
+    info: { border: "border-slate-200", icon: "bg-slate-50 text-slate-500", pill: "bg-slate-100 text-slate-600", label: "Note" },
+  } as const;
 
   return (
     <div className="space-y-6">
@@ -47,6 +53,8 @@ export function DiagnosticsTab({
               {errors > 0 && <span className="font-semibold text-rose-700">{errors} to fix</span>}
               {errors > 0 && warnings > 0 && <span className="text-slate-300"> · </span>}
               {warnings > 0 && <span className="font-semibold text-amber-700">{warnings} to review</span>}
+              {errors + warnings > 0 && notes > 0 && <span className="text-slate-300"> · </span>}
+              {notes > 0 && <span className="font-semibold text-slate-500">{notes} {notes === 1 ? "note" : "notes"}</span>}
             </div>
           )}
         </div>
@@ -55,7 +63,7 @@ export function DiagnosticsTab({
           <div className="p-8 text-center text-sm text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">
             Checking your setup…
           </div>
-        ) : diagnostics.length === 0 ? (
+        ) : errors + warnings === 0 && notes === 0 ? (
           <div className="p-8 text-center bg-emerald-50/50 rounded-xl border border-emerald-200/70">
             <CheckCircle2 className="h-8 w-8 text-emerald-600 mx-auto mb-2" />
             <div className="font-semibold text-slate-900">No problems found</div>
@@ -66,28 +74,21 @@ export function DiagnosticsTab({
         ) : (
           <ul className="space-y-3">
             {diagnostics.map((d) => (
-              <li
-                key={d.id}
-                className={`p-4 rounded-xl border bg-white flex gap-3 ${
-                  d.severity === "error" ? "border-rose-200" : "border-amber-200"
-                }`}
-              >
-                <div
-                  className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 ${
-                    d.severity === "error" ? "bg-rose-50 text-rose-600" : "bg-amber-50 text-amber-600"
-                  }`}
-                >
-                  {d.severity === "error" ? <AlertCircle className="h-5 w-5" /> : <AlertTriangle className="h-5 w-5" />}
+              <li key={d.id} className={`p-4 rounded-xl border bg-white flex gap-3 ${STYLE[d.severity].border}`}>
+                <div className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 ${STYLE[d.severity].icon}`}>
+                  {d.severity === "error" ? (
+                    <AlertCircle className="h-5 w-5" />
+                  ) : d.severity === "warning" ? (
+                    <AlertTriangle className="h-5 w-5" />
+                  ) : (
+                    <Info className="h-5 w-5" />
+                  )}
                 </div>
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-sm font-semibold text-slate-900">{d.title}</h3>
-                    <span
-                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                        d.severity === "error" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800"
-                      }`}
-                    >
-                      {d.severity === "error" ? "Fix" : "Review"}
+                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${STYLE[d.severity].pill}`}>
+                      {STYLE[d.severity].label}
                     </span>
                   </div>
                   <p className="text-sm text-slate-600">{d.detail}</p>

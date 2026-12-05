@@ -18,7 +18,6 @@ import {
   Check,
   Settings,
   RefreshCw,
-  Plus,
   ChevronRight,
   X,
   Info,
@@ -126,6 +125,7 @@ export function IntegrationsArchitectureDiagram({
   const domainLabel = domainVerified === null ? "Checking…" : isDomainActive ? "Verified" : "Not verified";
   const catalogLabel = catalogCount === null ? "Checking…" : catalogCount > 0 ? "In catalog" : "Empty";
   const datasetLabel = !settingsLoaded ? "Checking…" : isPixelActive ? "Receiving events" : "Not set up";
+  const connectedSources = [isCapiActive, isPixelActive, isDomainActive].filter(Boolean).length;
   const isMarketingConnected = marketingSettings?.status === "connected" || marketingSettings?.status === "assets_retrieved";
   const isMarketingConfigured = Boolean(marketingSettings?.hasAccessToken && marketingSettings?.adAccountId);
   const isMarketingScopeReq = marketingSettings?.status === "permission_denied";
@@ -264,22 +264,28 @@ export function IntegrationsArchitectureDiagram({
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-              Dataset Connection Architecture
-            </h2>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>3 Channels Connected</span>
-            </span>
+            <h2 className="text-lg font-bold text-slate-900 tracking-tight">How your events reach Meta</h2>
+            {settingsLoaded && (
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                  connectedSources === 3
+                    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                    : "bg-amber-50 text-amber-800 border-amber-200"
+                }`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${connectedSources === 3 ? "bg-emerald-500" : "bg-amber-500"}`} />
+                <span>{connectedSources} of 3 sources working</span>
+              </span>
+            )}
             <InfoPopover
-              title="Dataset Connection Architecture"
-              description="Visual topology of ANGKON's Meta data pipeline. Displays how Browser Pixel, Conversions API, and Domain Verification feed into the central Meta Dataset, which distributes conversion signals to Ad Sets, Custom Audiences, and Product Catalogs."
-              whyNeeded="Ensures seamless data pipeline flow, guarantees zero broken nodes across iOS 14.5+ privacy boundaries, and enables rapid diagnosis of any channel disconnection."
-              actionableTip="Click any node to inspect live transmission logs, token permissions, and endpoint states."
+              title="How your events reach Meta"
+              description="Your server (Conversions API) and the Meta Pixel in shoppers' browsers send each event to your Meta dataset. Domain verification proves angkon.net is yours. Meta then uses the events for ads, audiences and product ads."
+              whyNeeded="If one source stops, Meta still gets events from the other, but fewer sales are matched to ads."
+              actionableTip="Click any box to see its details."
             />
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Interactive real-time graph showing data flow from ingestion sources into Meta Dataset and outbound advertising assets.
+          <p className="text-sm text-slate-500 mt-1">
+            Left: what sends events. Middle: your Meta dataset. Right: what Meta uses them for. Click any box for details.
           </p>
         </div>
 
@@ -296,14 +302,6 @@ export function IntegrationsArchitectureDiagram({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => setIsAddModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#1877F2] hover:bg-[#166fe5] text-white text-xs font-semibold shadow-xs transition cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Add integration</span>
-          </button>
         </div>
       </div>
 
@@ -353,7 +351,7 @@ export function IntegrationsArchitectureDiagram({
                     1
                   </span>
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                    Ingestion Sources
+                    What sends events
                   </span>
                 </div>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -380,7 +378,7 @@ export function IntegrationsArchitectureDiagram({
                       </div>
                       <div className="min-w-0">
                         <div className="font-bold text-slate-900 text-xs truncate">Conversions API</div>
-                        <div className="text-[11px] text-slate-500 truncate">Server-to-Server Gateway</div>
+                        <div className="text-[11px] text-slate-500 truncate">From your server</div>
                       </div>
                     </div>
                     <div className="text-right shrink-0">
@@ -399,7 +397,7 @@ export function IntegrationsArchitectureDiagram({
                         <span>{isCapiActive ? "Active" : "Attention"}</span>
                       </span>
                       <div className="font-mono text-[10px] font-semibold text-slate-600 mt-1">
-                        {totalCapiAccepted === null ? "—" : totalCapiAccepted.toLocaleString()} sent
+                        {totalCapiAccepted === null ? "—" : totalCapiAccepted.toLocaleString()} accepted
                       </div>
                     </div>
                   </div>
@@ -421,7 +419,7 @@ export function IntegrationsArchitectureDiagram({
                       </div>
                       <div className="min-w-0">
                         <div className="font-bold text-slate-900 text-xs truncate">Meta Pixel</div>
-                        <div className="text-[11px] text-slate-500 truncate">Storefront JavaScript SDK</div>
+                        <div className="text-[11px] text-slate-500 truncate">From shoppers&apos; browsers</div>
                       </div>
                     </div>
                     <div className="text-right shrink-0">
@@ -440,7 +438,7 @@ export function IntegrationsArchitectureDiagram({
                         <span>{!settingsLoaded ? "Checking…" : isPixelActive ? "Active" : "Not set up"}</span>
                       </span>
                       <div className="font-mono text-[10px] font-semibold text-slate-600 mt-1">
-                        {totalBrowserEvents.toLocaleString()} hits
+                        {totalBrowserEvents.toLocaleString()} views
                       </div>
                     </div>
                   </div>
@@ -496,7 +494,7 @@ export function IntegrationsArchitectureDiagram({
               </div>
               <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-blue-50 border border-blue-200/80 text-[10px] font-bold text-blue-700 shadow-2xs my-0.5">
                 <Zap className="h-3 w-3 text-blue-600" />
-                <span>Aggregating into Central Dataset</span>
+                <span>Sent to your dataset</span>
               </div>
               <div className="h-5 w-0.5 bg-gradient-to-b from-blue-500 to-blue-600" />
             </div>
@@ -509,7 +507,7 @@ export function IntegrationsArchitectureDiagram({
                     2
                   </span>
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Central Dataset Hub
+                    Your dataset
                   </span>
                 </div>
                 <span className="text-[10px] text-slate-400 font-mono">Unified Stream</span>
@@ -543,7 +541,7 @@ export function IntegrationsArchitectureDiagram({
                       <div className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-600 bg-white border border-slate-200/80 px-2 py-0.5 rounded-md truncate">
                         <span>ID: {pixelId || "—"}</span>
                       </div>
-                      <span className="text-[10px] text-slate-500 font-medium shrink-0">Web &amp; Server Dataset</span>
+                      <span className="text-[10px] text-slate-500 font-medium shrink-0">Browser + server</span>
                     </div>
                   </div>
                 </div>
@@ -595,9 +593,9 @@ export function IntegrationsArchitectureDiagram({
                         <Target className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="font-bold text-slate-900 text-xs truncate">Ad Sets</div>
+                        <div className="font-bold text-slate-900 text-xs truncate">Ad account</div>
                         <div className="text-[11px] text-slate-500 truncate">
-                          {marketingSettings?.accountName || "ANGKON"}
+                          {marketingSettings?.accountName || "Ad account"}
                         </div>
                       </div>
                     </div>
@@ -628,13 +626,13 @@ export function IntegrationsArchitectureDiagram({
                           {isMarketingConnected
                             ? "Connected"
                             : isMarketingScopeReq
-                            ? "Scope Req."
+                            ? "Permission needed"
                             : isMarketingConfigured
                             ? "Configured"
-                            : "Unavailable"}
+                            : "Not connected"}
                         </span>
                       </span>
-                      <div className="text-[10px] font-mono text-slate-500 mt-1">Campaign Optimization</div>
+                      <div className="text-[10px] text-slate-500 mt-1">Ads learn from events</div>
                     </div>
                   </div>
                 </div>
@@ -659,11 +657,10 @@ export function IntegrationsArchitectureDiagram({
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        <span>Active</span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-50 text-slate-600 border border-slate-200">
+                        <span>{isPixelActive ? "Available" : "Not set up"}</span>
                       </span>
-                      <div className="text-[10px] font-medium text-indigo-600 mt-1">Dynamic Segments</div>
+                      <div className="text-[10px] text-slate-500 mt-1">Made in Ads Manager</div>
                     </div>
                   </div>
                 </div>
@@ -725,16 +722,16 @@ export function IntegrationsArchitectureDiagram({
               {/* Section Titles Header in Graph */}
               <div className="grid grid-cols-3 gap-4 pb-4 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 select-none">
                 <div className="flex items-center gap-1.5">
-                  <span>1. Ingestion Sources</span>
+                  <span>1. What sends events</span>
                   <InfoPopover
-                    title="Ingestion Sources"
+                    title="What sends events"
                     description="Channels generating e-commerce events from storefront visitors and server transactions."
                   />
                 </div>
                 <div className="text-center flex items-center justify-center gap-1.5">
-                  <span>2. Central Dataset</span>
+                  <span>2. Your dataset</span>
                   <InfoPopover
-                    title="Central Dataset"
+                    title="Your dataset"
                     description="Meta's unified entity aggregating browser, server, and catalog conversion data."
                   />
                 </div>
@@ -848,9 +845,9 @@ export function IntegrationsArchitectureDiagram({
                     </div>
                     <div className="font-bold text-slate-900 text-xs">Conversions API</div>
                     <div className="text-[10px] text-slate-500 mt-0.5 flex items-center justify-between gap-1">
-                      <span className="truncate">Server-to-Server</span>
+                      <span className="truncate">From your server</span>
                       <span className="font-mono font-semibold text-slate-700 shrink-0">
-                        {totalCapiAccepted === null ? "—" : totalCapiAccepted.toLocaleString()} sent
+                        {totalCapiAccepted === null ? "—" : totalCapiAccepted.toLocaleString()} accepted
                       </span>
                     </div>
                   </div>
@@ -884,11 +881,11 @@ export function IntegrationsArchitectureDiagram({
                         <span>{!settingsLoaded ? "Checking…" : isPixelActive ? "Active" : "Not set up"}</span>
                       </span>
                     </div>
-                    <div className="font-bold text-slate-900 text-xs">Meta Pixel JavaScript SDK</div>
+                    <div className="font-bold text-slate-900 text-xs">Meta Pixel</div>
                     <div className="text-[10px] text-slate-500 mt-0.5 flex items-center justify-between gap-1">
-                      <span className="truncate">Browser SDK</span>
+                      <span className="truncate">From shoppers&apos; browsers</span>
                       <span className="font-mono font-semibold text-slate-700 shrink-0">
-                        {totalBrowserEvents.toLocaleString()} hits
+                        {totalBrowserEvents.toLocaleString()} views
                       </span>
                     </div>
                   </div>
@@ -961,7 +958,7 @@ export function IntegrationsArchitectureDiagram({
                         </span>
                       </div>
                       <div className="text-[10px] text-slate-400 font-medium">
-                        Web &amp; Server Dataset
+                        Browser + server
                       </div>
                     </div>
                   </div>
@@ -1009,10 +1006,10 @@ export function IntegrationsArchitectureDiagram({
                           {isMarketingConnected
                             ? "Connected"
                             : isMarketingScopeReq
-                            ? "Scope Req."
+                            ? "Permission needed"
                             : isMarketingConfigured
                             ? "Configured"
-                            : "Unavailable"}
+                            : "Not connected"}
                         </span>
                       </span>
                     </div>
@@ -1036,9 +1033,8 @@ export function IntegrationsArchitectureDiagram({
                       <div className="h-8 w-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-200/60">
                         <Users className="h-4 w-4" />
                       </div>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        <span>Active</span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-50 text-slate-600 border border-slate-200">
+                        <span>{isPixelActive ? "Available" : "Not set up"}</span>
                       </span>
                     </div>
                     <div className="font-bold text-slate-900 text-xs">Custom Audiences</div>
@@ -1094,19 +1090,16 @@ export function IntegrationsArchitectureDiagram({
             <div className="flex flex-wrap items-center gap-3 sm:gap-4">
               <div className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                <span className="font-medium text-slate-700 text-[11px] sm:text-xs">Verified Active</span>
+                <span className="font-medium text-slate-700 text-[11px] sm:text-xs">Working</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
-                <span className="font-medium text-slate-700 text-[11px] sm:text-xs">Attention Required</span>
+                <span className="font-medium text-slate-700 text-[11px] sm:text-xs">Needs attention</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-slate-400" />
-                <span className="font-medium text-slate-700 text-[11px] sm:text-xs">Scope Limited</span>
+                <span className="font-medium text-slate-700 text-[11px] sm:text-xs">Not connected</span>
               </div>
-            </div>
-            <div className="font-mono text-[10px] sm:text-[11px] text-slate-400">
-              Protocol: Meta Graph API v22.0
             </div>
           </div>
         </div>
@@ -1116,11 +1109,10 @@ export function IntegrationsArchitectureDiagram({
           <div className="space-y-5">
             <div>
               <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center justify-between">
-                <span>Dataset Information</span>
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Dataset details</span>
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Overview of this dataset entity and linked business assets.
+                The Meta dataset that receives your events, and what is linked to it.
               </p>
             </div>
 
@@ -1149,7 +1141,7 @@ export function IntegrationsArchitectureDiagram({
             {/* Integrations Summary */}
             <div className="space-y-2 text-xs">
               <div className="text-[11px] uppercase font-bold text-slate-400 tracking-wider">
-                Integrations (3)
+                Sources (3)
               </div>
               <div className="space-y-1.5">
                 <div
@@ -1259,7 +1251,7 @@ export function IntegrationsArchitectureDiagram({
               className="w-full h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Settings className="h-3.5 w-3.5 text-slate-500" />
-              <span>Manage integrations</span>
+              <span>Manage in Settings</span>
             </button>
 
             <a
@@ -1268,7 +1260,7 @@ export function IntegrationsArchitectureDiagram({
               rel="noopener noreferrer"
               className="w-full h-9 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <span>Open in Meta Business Suite</span>
+              <span>Open in Meta Events Manager</span>
               <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
             </a>
           </div>
@@ -1317,11 +1309,11 @@ export function IntegrationsArchitectureDiagram({
                   </div>
                   <div>
                     <h3 className="text-base font-bold text-slate-900">
-                      {selectedNode === "capi" && "Conversions API (CAPI Gateway)"}
-                      {selectedNode === "pixel" && "Meta Pixel (Client SDK)"}
+                      {selectedNode === "capi" && "Conversions API (from your server)"}
+                      {selectedNode === "pixel" && "Meta Pixel (in the browser)"}
                       {selectedNode === "domain" && "Domain Verification (AEM)"}
-                      {selectedNode === "dataset" && "Central Dataset Topology"}
-                      {selectedNode === "adsets" && "Ad Sets & Attribution"}
+                      {selectedNode === "dataset" && "Your dataset"}
+                      {selectedNode === "adsets" && "Ad account"}
                       {selectedNode === "audiences" && "Custom & Lookalike Audiences"}
                       {selectedNode === "catalog" && "Dynamic Product Catalog"}
                     </h3>
@@ -1397,7 +1389,7 @@ export function IntegrationsArchitectureDiagram({
                       }}
                       className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold transition cursor-pointer text-center"
                     >
-                      Run CAPI Test Simulator Event
+                      Send a test event
                     </button>
                   </div>
                 </div>
@@ -1409,10 +1401,10 @@ export function IntegrationsArchitectureDiagram({
                   <div className="p-4 rounded-xl bg-blue-50/60 border border-blue-200/80 space-y-2">
                     <div className="font-bold text-blue-900 flex items-center gap-1.5">
                       <Globe className="h-4 w-4 text-blue-600" />
-                      <span>Storefront Client JavaScript SDK</span>
+                      <span>Meta Pixel on your website</span>
                     </div>
                     <p className="text-slate-600 text-xs leading-relaxed">
-                      Embedded via <code>fbevents.js</code> across all storefront pages. Captures client-side visitor signals, click coordinates, and attribution cookies (_fbp, _fbc).
+                      Loaded on every page of your store. Sends page views and shopping actions from the shopper&apos;s browser, and sets Meta&apos;s cookies (_fbp, _fbc) that help match visits to ads.
                     </p>
                   </div>
 
@@ -1438,10 +1430,6 @@ export function IntegrationsArchitectureDiagram({
                       <span className="font-mono font-bold text-slate-900">
                         {(eventStats.PageView ?? 0).toLocaleString()}
                       </span>
-                    </div>
-                    <div className="py-2 flex items-center justify-between">
-                      <span className="text-slate-500">Meta Reported Volume (28D)</span>
-                      <span className="font-mono font-bold text-slate-900">~1,600 hits</span>
                     </div>
                   </div>
                 </div>

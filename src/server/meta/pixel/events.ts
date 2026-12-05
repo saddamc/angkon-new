@@ -163,6 +163,8 @@ export async function getDurablePixelEvents(
     retrying: number;
     failed: number;
     deliverySuccessRate: number | null;
+    /** When the most recent failed event was recorded (ISO), or null. */
+    lastFailedAt: string | null;
   };
   deduplicationStats: {
     pairedCount: number;
@@ -247,7 +249,7 @@ export async function getDurablePixelEvents(
       MetaEventLog.countDocuments(productionMatch),
       MetaEventLog.aggregate([
         { $match: productionMatch },
-        { $group: { _id: "$status", count: { $sum: 1 } } },
+        { $group: { _id: "$status", count: { $sum: 1 }, lastSeen: { $max: "$createdAt" } } },
       ]),
       MetaEventLog.aggregate([
         { $match: productionMatch },
@@ -319,11 +321,17 @@ export async function getDurablePixelEvents(
       retrying: 0,
       failed: 0,
       deliverySuccessRate: null as number | null,
+      lastFailedAt: null as string | null,
     };
 
     for (const item of statusCounts) {
+      if (item._id === "lastFailedAt" || item._id === "deliverySuccessRate") continue;
       if (item._id && deliveryStats[item._id as keyof typeof deliveryStats] !== undefined) {
         (deliveryStats as Record<string, unknown>)[item._id] = item.count;
+      }
+      if (item._id === "failed" && item.lastSeen) {
+        const seen = new Date(item.lastSeen);
+        if (Number.isFinite(seen.getTime())) deliveryStats.lastFailedAt = seen.toISOString();
       }
     }
 
@@ -447,6 +455,12 @@ export async function getDurablePixelEvents(
         retrying: 0,
         failed: inMem.events.filter((e) => e.status === "failed").length,
         deliverySuccessRate: null,
+        lastFailedAt:
+          inMem.events
+            .filter((e) => e.status === "failed")
+            .map((e) => e.timestamp)
+            .sort()
+            .at(-1) ?? null,
       },
       deduplicationStats: {
         pairedCount: 0,

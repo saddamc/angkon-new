@@ -37,7 +37,7 @@ import { HistoryTab } from "./_components/history-tab";
 import { EventsSettingsTab } from "./_components/events-settings-tab";
 import { EventsModals } from "./_components/events-modals";
 import { formatWindowLabel } from "./_utils/window-label";
-import { buildEventDiagnostics } from "@/lib/meta/event-diagnostics";
+import { buildEventDiagnostics, countDiagnosticProblems } from "@/lib/meta/event-diagnostics";
 
 /**
  * Human label for Meta's reported event volume.
@@ -98,7 +98,6 @@ export default function MetaEventsConsolidatedPage() {
   const [datePreset, setDatePreset] = useState<"today" | "7d" | "28d" | "month" | "year">("28d");
   const [isDateMenuOpen, setIsDateMenuOpen] = useState(false);
   const [isConnectModalOpen, setIsConnectModalOpen] = useState(false);
-  const [showSettingsDetails, setShowSettingsDetails] = useState(false);
 
   // Warning Modal State
   const [warningModalState, setWarningModalState] = useState<{
@@ -457,7 +456,7 @@ export default function MetaEventsConsolidatedPage() {
       if (!testEventCode?.trim()) {
         setMessage({
           type: "error",
-          text: "External CAPI dispatch blocked. A Meta Test Event Code (e.g. TEST12345) is required to run live testing and prevent contaminating production analytics.",
+          text: "Add a test code in Settings first, so test events are not counted as real visits or sales.",
         });
         return;
       }
@@ -527,16 +526,16 @@ export default function MetaEventsConsolidatedPage() {
   const handleClearEventLogs = () => {
     setWarningModalState({
       isOpen: true,
-      title: "Clear Activity Log Stream?",
+      title: "Delete the event history?",
       description:
-        "This will permanently delete recent event records from the local durable ledger database. Future storefront and CAPI events will continue logging normally.",
-      confirmButtonText: "Clear All Logs",
+        "This permanently deletes every recorded event from your store's database. The Overview counts, shopper journey and charts will start again from zero. Events already sent to Meta are not affected. This cannot be undone.",
+      confirmButtonText: "Delete history",
       onConfirm: async () => {
         try {
           const res = await fetch("/api/admin/pixel/events", { method: "DELETE" });
           if (res.ok) {
             setEvents([]);
-            setMessage({ type: "success", text: "Durable activity ledger cleared successfully." });
+            setMessage({ type: "success", text: "Event history deleted." });
             void fetchTelemetry();
           } else {
             setMessage({ type: "error", text: "Failed to clear activity ledger from server." });
@@ -991,8 +990,9 @@ export default function MetaEventsConsolidatedPage() {
         emqStatus,
         emq: emqEvents.map((e) => ({ eventName: e.eventName, score: typeof e.score === "number" ? e.score : null })),
         metaVolumesStatus,
+        now: nowMs > 0 ? nowMs : undefined,
       }),
-    [pixelId, hasCapiToken, settings, deliveryStats, deduplicationStats, emqStatus, emqEvents, metaVolumesStatus]
+    [pixelId, hasCapiToken, settings, deliveryStats, deduplicationStats, emqStatus, emqEvents, metaVolumesStatus, nowMs]
   );
 
   return (
@@ -1049,7 +1049,7 @@ export default function MetaEventsConsolidatedPage() {
         activeTab={activeTab}
         isTelemetryTab={isTelemetryTab}
         onTabChange={handleTabChange}
-        diagnosticsCount={diagnostics.length}
+        diagnosticsCount={countDiagnosticProblems(diagnostics)}
         hasCapiToken={hasCapiToken}
         settingsLoaded={settings !== null}
       />
@@ -1171,8 +1171,6 @@ export default function MetaEventsConsolidatedPage() {
           pixelId={pixelId}
           settings={settings}
           testEventCode={testEventCode}
-          showSettingsDetails={showSettingsDetails}
-          setShowSettingsDetails={setShowSettingsDetails}
         />
       )}
 

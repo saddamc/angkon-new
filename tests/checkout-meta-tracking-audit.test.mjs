@@ -893,7 +893,7 @@ test("Audit Criterion 24 & 25: Admin simulator blocks fake window.fbq in product
     "Admin simulator must not execute live window.fbq track to protect production dataset"
   );
   assert.ok(
-    pixelAdminContent.includes("External CAPI dispatch blocked. A Meta Test Event Code"),
+    pixelAdminContent.includes("if (!testEventCode?.trim())") && pixelAdminContent.includes("Add a test code in Settings first"),
     "Admin simulator must block external CAPI dispatch when testEventCode is missing"
   );
   assert.ok(

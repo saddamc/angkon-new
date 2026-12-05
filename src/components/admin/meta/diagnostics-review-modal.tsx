@@ -55,7 +55,7 @@ export function DiagnosticsReviewModal({
   isOpen,
   onClose,
   troubleshooting = DEFAULT_TROUBLESHOOTING_INFO,
-  pixelId = "1304551066085265",
+  pixelId = "",
   onVerifyGateway,
 }: DiagnosticsReviewModalProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);

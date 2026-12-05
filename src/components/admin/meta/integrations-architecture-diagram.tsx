@@ -78,13 +78,13 @@ interface NodeConnection {
 }
 
 export function IntegrationsArchitectureDiagram({
-  pixelId = "1304551066085265",
+  pixelId = "",
   datasetName = "angkon.net",
   settings,
   marketingSettings,
-  catalogCount = 16,
-  catalogId = "1112170671558899",
-  domainVerified = true,
+  catalogCount = null,
+  catalogId = "",
+  domainVerified = null,
   deliveryStats,
   eventStats = {},
   onOpenSettings,
@@ -120,16 +120,21 @@ export function IntegrationsArchitectureDiagram({
   // Status computation for nodes
   const isCapiActive = Boolean(settings?.hasCapiAccessToken && settings?.enabled);
   const isPixelActive = Boolean(pixelId && settings?.enabled);
-  const isDomainActive = domainVerified !== false;
+  const isDomainActive = domainVerified === true;
+  // Labels stay neutral until the page has loaded each value, so nothing flashes a wrong state.
+  const settingsLoaded = settings !== null && settings !== undefined;
+  const domainLabel = domainVerified === null ? "Checking…" : isDomainActive ? "Verified" : "Not verified";
+  const catalogLabel = catalogCount === null ? "Checking…" : catalogCount > 0 ? "In catalog" : "Empty";
+  const datasetLabel = !settingsLoaded ? "Checking…" : isPixelActive ? "Receiving events" : "Not set up";
   const isMarketingConnected = marketingSettings?.status === "connected" || marketingSettings?.status === "assets_retrieved";
   const isMarketingConfigured = Boolean(marketingSettings?.hasAccessToken && marketingSettings?.adAccountId);
   const isMarketingScopeReq = marketingSettings?.status === "permission_denied";
   const isMarketingActive = isMarketingConnected;
-  const safeCatalogCount = catalogCount ?? 16;
+  const safeCatalogCount = catalogCount ?? 0;
 
   // Total events logged
-  const totalCapiAccepted = deliveryStats?.accepted ?? (eventStats.Purchase ?? 26);
-  const totalBrowserEvents = (eventStats.PageView ?? 982) + (eventStats.ViewContent ?? 230);
+  const totalCapiAccepted = deliveryStats ? (deliveryStats.accepted ?? 0) : null;
+  const totalBrowserEvents = (eventStats.PageView ?? 0) + (eventStats.ViewContent ?? 0);
 
   // Function to recalculate smooth bezier SVG curves
   const updateConnectorLines = useCallback(() => {
@@ -394,7 +399,7 @@ export function IntegrationsArchitectureDiagram({
                         <span>{isCapiActive ? "Active" : "Attention"}</span>
                       </span>
                       <div className="font-mono text-[10px] font-semibold text-slate-600 mt-1">
-                        {totalCapiAccepted.toLocaleString()} sent
+                        {totalCapiAccepted === null ? "—" : totalCapiAccepted.toLocaleString()} sent
                       </div>
                     </div>
                   </div>
@@ -432,7 +437,7 @@ export function IntegrationsArchitectureDiagram({
                             isPixelActive ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
                           }`}
                         />
-                        <span>{isPixelActive ? "Active" : "Unconfigured"}</span>
+                        <span>{!settingsLoaded ? "Checking…" : isPixelActive ? "Active" : "Not set up"}</span>
                       </span>
                       <div className="font-mono text-[10px] font-semibold text-slate-600 mt-1">
                         {totalBrowserEvents.toLocaleString()} hits
@@ -473,7 +478,7 @@ export function IntegrationsArchitectureDiagram({
                             isDomainActive ? "bg-emerald-500 animate-pulse" : "bg-slate-400"
                           }`}
                         />
-                        <span>{isDomainActive ? "Verified" : "Pending"}</span>
+                        <span>{domainLabel}</span>
                       </span>
                       <div className="text-[10px] font-medium text-emerald-600 mt-1">
                         DNS Matched
@@ -531,12 +536,12 @@ export function IntegrationsArchitectureDiagram({
                       </div>
                       <div className="flex items-center gap-1">
                         <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                        <span className="text-[11px] font-bold text-emerald-700">Synchronizing</span>
+                        <span className="text-[11px] font-bold text-emerald-700">{datasetLabel}</span>
                       </div>
                     </div>
                     <div className="flex items-center justify-between mt-1 gap-2">
                       <div className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-600 bg-white border border-slate-200/80 px-2 py-0.5 rounded-md truncate">
-                        <span>ID: {pixelId}</span>
+                        <span>ID: {pixelId || "—"}</span>
                       </div>
                       <span className="text-[10px] text-slate-500 font-medium shrink-0">Web &amp; Server Dataset</span>
                     </div>
@@ -695,10 +700,10 @@ export function IntegrationsArchitectureDiagram({
                             safeCatalogCount > 0 ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
                           }`}
                         />
-                        <span>{safeCatalogCount > 0 ? "Synced" : "Syncing"}</span>
+                        <span>{catalogLabel}</span>
                       </span>
                       <div className="font-mono text-[10px] font-semibold text-slate-700 mt-1">
-                        {safeCatalogCount} items
+                        {catalogCount === null ? "—" : catalogCount.toLocaleString()} items
                       </div>
                     </div>
                   </div>
@@ -845,7 +850,7 @@ export function IntegrationsArchitectureDiagram({
                     <div className="text-[10px] text-slate-500 mt-0.5 flex items-center justify-between gap-1">
                       <span className="truncate">Server-to-Server</span>
                       <span className="font-mono font-semibold text-slate-700 shrink-0">
-                        {totalCapiAccepted.toLocaleString()} sent
+                        {totalCapiAccepted === null ? "—" : totalCapiAccepted.toLocaleString()} sent
                       </span>
                     </div>
                   </div>
@@ -876,7 +881,7 @@ export function IntegrationsArchitectureDiagram({
                             isPixelActive ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
                           }`}
                         />
-                        <span>{isPixelActive ? "Active" : "Unconfigured"}</span>
+                        <span>{!settingsLoaded ? "Checking…" : isPixelActive ? "Active" : "Not set up"}</span>
                       </span>
                     </div>
                     <div className="font-bold text-slate-900 text-xs">Meta Pixel JavaScript SDK</div>
@@ -914,7 +919,7 @@ export function IntegrationsArchitectureDiagram({
                             isDomainActive ? "bg-emerald-500 animate-pulse" : "bg-slate-400"
                           }`}
                         />
-                        <span>{isDomainActive ? "Verified" : "Pending"}</span>
+                        <span>{domainLabel}</span>
                       </span>
                     </div>
                     <div className="font-bold text-slate-900 text-xs">Domain Verification</div>
@@ -947,12 +952,12 @@ export function IntegrationsArchitectureDiagram({
                         {datasetName}
                       </div>
                       <div className="inline-flex items-center gap-1 text-[10px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md truncate max-w-full">
-                        <span>ID: {pixelId}</span>
+                        <span>ID: {pixelId || "—"}</span>
                       </div>
                       <div className="pt-2 flex items-center justify-center gap-1.5">
                         <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                         <span className="text-[11px] font-bold text-emerald-700">
-                          Synchronizing
+                          {datasetLabel}
                         </span>
                       </div>
                       <div className="text-[10px] text-slate-400 font-medium">
@@ -1068,14 +1073,14 @@ export function IntegrationsArchitectureDiagram({
                             safeCatalogCount > 0 ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
                           }`}
                         />
-                        <span>{safeCatalogCount > 0 ? "Synced" : "Syncing"}</span>
+                        <span>{catalogLabel}</span>
                       </span>
                     </div>
                     <div className="font-bold text-slate-900 text-xs">Product Catalog</div>
                     <div className="text-[10px] text-slate-500 mt-0.5 flex items-center justify-between gap-1">
                       <span className="truncate">Catalog_Products</span>
                       <span className="font-mono font-semibold text-slate-700 shrink-0">
-                        {safeCatalogCount} items
+                        {catalogCount === null ? "—" : catalogCount.toLocaleString()} items
                       </span>
                     </div>
                   </div>
@@ -1162,7 +1167,7 @@ export function IntegrationsArchitectureDiagram({
                         : "text-amber-700 bg-amber-50"
                     }`}
                   >
-                    {isCapiActive ? "Active" : "Unconfigured"}
+                    {!settingsLoaded ? "Checking…" : isCapiActive ? "Active" : "Not set up"}
                   </span>
                 </div>
 
@@ -1181,7 +1186,7 @@ export function IntegrationsArchitectureDiagram({
                         : "text-amber-700 bg-amber-50"
                     }`}
                   >
-                    {isPixelActive ? "Active" : "Unconfigured"}
+                    {!settingsLoaded ? "Checking…" : isPixelActive ? "Active" : "Not set up"}
                   </span>
                 </div>
 
@@ -1200,7 +1205,7 @@ export function IntegrationsArchitectureDiagram({
                         : "text-amber-700 bg-amber-50"
                     }`}
                   >
-                    {isDomainActive ? "Verified" : "Pending"}
+                    {domainLabel}
                   </span>
                 </div>
               </div>
@@ -1235,7 +1240,7 @@ export function IntegrationsArchitectureDiagram({
               >
                 <div>
                   <div className="font-semibold text-slate-800">Catalog_Products</div>
-                  <div className="font-mono text-[10px] text-slate-500">ID: {catalogId}</div>
+                  <div className="font-mono text-[10px] text-slate-500">ID: {catalogId || "—"}</div>
                 </div>
                 <span className="text-[11px] font-bold font-mono text-slate-700">
                   {catalogCount} items
@@ -1370,7 +1375,7 @@ export function IntegrationsArchitectureDiagram({
                     <div className="py-2 flex items-center justify-between">
                       <span className="text-slate-500">Events Accepted by Meta</span>
                       <span className="font-bold font-mono text-slate-900">
-                        {deliveryStats?.accepted ?? (eventStats.Purchase ?? 26)} events
+                        {deliveryStats ? (deliveryStats.accepted ?? 0).toLocaleString() : "—"} events
                       </span>
                     </div>
                     <div className="py-2 flex items-center justify-between">
@@ -1431,7 +1436,7 @@ export function IntegrationsArchitectureDiagram({
                     <div className="py-2 flex items-center justify-between">
                       <span className="text-slate-500">Browser PageViews Logged</span>
                       <span className="font-mono font-bold text-slate-900">
-                        {(eventStats.PageView ?? 982).toLocaleString()}
+                        {(eventStats.PageView ?? 0).toLocaleString()}
                       </span>
                     </div>
                     <div className="py-2 flex items-center justify-between">
@@ -1577,7 +1582,10 @@ export function IntegrationsArchitectureDiagram({
                       <span>Dynamic Product Ads Catalog</span>
                     </div>
                     <p className="text-slate-600 text-xs leading-relaxed">
-                      Catalog ID: <code>{catalogId}</code>. 16 live saree and apparel products synchronized via daily RSS 2.0 XML feed.
+                      Catalog ID: <code>{catalogId || "not set"}</code>.{" "}
+                      {catalogCount === null
+                        ? "Loading the product count…"
+                        : `${catalogCount.toLocaleString()} products are sent to Meta through the daily product feed.`}
                     </p>
                   </div>
                 </div>

@@ -166,6 +166,30 @@ export const META_NAV_TABS = META_NAV_GROUPS.flatMap((group) =>
 );
 
 // ── Path Match Helpers ────────────────────────────────────────────────
+/** Other names a page uses in ?tab= for the same view. */
+const TAB_ALIASES: Record<string, string> = {
+  integrations: "conversions-api",
+  pixel: "conversions-api",
+};
+
+export function normalizeNavTab(tab?: string | null): string | null {
+  if (!tab) return null;
+  return TAB_ALIASES[tab] ?? tab;
+}
+
+/** Tabs that have their own menu item, keyed by path. */
+function tabsWithOwnItem(path: string): Set<string> {
+  const tabs = new Set<string>();
+  for (const group of META_NAV_GROUPS) {
+    for (const navItem of group.items) {
+      const [p, q] = navItem.href.split("?");
+      const t = q ? new URLSearchParams(q).get("tab") : null;
+      if (p === path && t) tabs.add(t);
+    }
+  }
+  return tabs;
+}
+
 export function isRouteActive(
   pathname: string,
   item: MetaNavItem,
@@ -177,13 +201,15 @@ export function isRouteActive(
   }
   const pathMatch = pathname === itemPath || pathname.startsWith(`${itemPath}/`);
   if (!pathMatch) return false;
-  if (itemQuery) {
-    const itemTab = new URLSearchParams(itemQuery).get("tab");
-    if (itemTab) {
-      if (currentTab) return currentTab === itemTab;
-      return itemTab === "events-manager";
-    }
+  const tab = normalizeNavTab(currentTab);
+  const itemTab = itemQuery ? new URLSearchParams(itemQuery).get("tab") : null;
+  if (itemTab) {
+    if (tab) return tab === itemTab;
+    return itemTab === "events-manager";
   }
+  // A plain item gives way when the open tab has its own menu item,
+  // so only one item is highlighted at a time.
+  if (tab && tabsWithOwnItem(itemPath).has(tab)) return false;
   return true;
 }
 

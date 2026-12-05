@@ -79,7 +79,7 @@ export function EventsModals({
       <DiagnosticsReviewModal
         isOpen={isDiagnosticsModalOpen}
         onClose={onCloseDiagnosticsModal}
-        pixelId={pixelId || "1304551066085265"}
+        pixelId={pixelId}
       />
 
       {/* Event Details Slide-Over Drawer */}

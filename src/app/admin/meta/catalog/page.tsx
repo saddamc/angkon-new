@@ -1538,13 +1538,13 @@ export default function MetaCatalogPage() {
               <div>
                 <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Catalog Dataset ID</span>
                 <span className="font-mono font-bold text-slate-900 text-sm">
-                  {catalogSettings?.catalogId || "1112170671558899"}
+                  {catalogSettings?.catalogId || "Not set"}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() =>
-                  copyText(catalogSettings?.catalogId || "1112170671558899", setCopiedCatalogId)
+                  catalogSettings?.catalogId && copyText(catalogSettings.catalogId, setCopiedCatalogId)
                 }
                 className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 px-2.5 py-1 rounded-lg border border-purple-200 transition cursor-pointer"
               >

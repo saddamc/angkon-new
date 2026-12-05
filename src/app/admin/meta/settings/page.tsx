@@ -256,7 +256,7 @@ function CentralizedMetaSettingsContent() {
             setAttributionWindows(json.ads.attributionConfig.actionAttributionWindows || ["7d_click", "1d_view"]);
             setAttributionReportTime(json.ads.attributionConfig.actionReportTime || "conversion");
           }
-          setCatalogId(json.catalog.catalogId || "1112170671558899");
+          setCatalogId(json.catalog.catalogId || "");
           setDomainToken(json.domain.domainVerificationToken || "");
           setVerificationMethod(json.domain.verificationMethod || "dns_txt");
         }
@@ -830,8 +830,8 @@ function CentralizedMetaSettingsContent() {
           rows={[
             {
               label: "Dataset / Pixel ID",
-              value: pixelId || "1304551066085265",
-              isSet: Boolean((pixelId || "1304551066085265").trim()),
+              value: pixelId,
+              isSet: Boolean(pixelId.trim()),
               mono: true,
               locked: true,
               lockReason: "Active in .env via NEXT_PUBLIC_FACEBOOK_PIXEL_ID — locked to protect database connection pool",
@@ -893,7 +893,7 @@ function CentralizedMetaSettingsContent() {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3">
                       <span className="block text-[10px] font-bold uppercase text-slate-400">Meta Graph API Target</span>
-                      <span className="font-mono text-xs text-slate-800">https://graph.facebook.com/v22.0/{pixelId || "1304551066085265"}/events</span>
+                      <span className="font-mono text-xs text-slate-800">https://graph.facebook.com/v22.0/{pixelId || "{dataset-id}"}/events</span>
                       <div className="text-[11px] text-slate-500">Direct dataset event ingestion endpoint with retry queue.</div>
                     </div>
                     <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -1263,7 +1263,7 @@ function CentralizedMetaSettingsContent() {
                     </div>
                     <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3">
                       <span className="block text-[10px] font-bold uppercase text-slate-400">Catalog ID Binding</span>
-                      <span className="font-mono text-xs text-slate-800">Meta Commerce Manager: {catalogId || "1112170671558899"}</span>
+                      <span className="font-mono text-xs text-slate-800">Meta Commerce Manager: {catalogId || "not set"}</span>
                       <div className="text-[11px] text-slate-500">Connected to Advantage+ Dynamic Product Ads and Instagram shopping tags.</div>
                     </div>
                   </div>

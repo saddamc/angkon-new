@@ -191,7 +191,7 @@ export function EditDatasetIdModal({
               setPixelId(e.target.value);
               setError(null);
             }}
-            placeholder="1304551066085265"
+            placeholder="e.g. 123456789012345"
             className="w-full h-10 px-3.5 rounded-xl border border-slate-300 bg-white font-mono text-xs text-slate-900 focus:outline-none focus:border-[#1877F2] focus:ring-2 focus:ring-blue-100 transition shadow-2xs"
             autoFocus
           />
@@ -1408,7 +1408,7 @@ export function EditCatalogIdModal({
               setCatalogId(e.target.value);
               if (error) setError(null);
             }}
-            placeholder="e.g. 1112170671558899"
+            placeholder="e.g. 123456789012345"
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition"
             autoFocus
           />

@@ -77,7 +77,7 @@ export function EventsSettingsTab({
             </span>
           </div>
           <div>
-            <div className="font-mono text-base font-bold text-slate-900">{pixelId || "1304551066085265"}</div>
+            <div className="font-mono text-base font-bold text-slate-900">{pixelId || "Not set"}</div>
             <div className="text-[11px] text-slate-500 mt-1">Active dataset linked to angkon.net storefront.</div>
           </div>
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">

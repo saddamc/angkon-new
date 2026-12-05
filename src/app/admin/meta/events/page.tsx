@@ -37,6 +37,7 @@ import { HistoryTab } from "./_components/history-tab";
 import { EventsSettingsTab } from "./_components/events-settings-tab";
 import { EventsModals } from "./_components/events-modals";
 import { formatWindowLabel } from "./_utils/window-label";
+import { buildEventDiagnostics } from "@/lib/meta/event-diagnostics";
 
 /**
  * Human label for Meta's reported event volume.
@@ -94,8 +95,6 @@ export default function MetaEventsConsolidatedPage() {
   };
 
   // Header & Controls State
-  const [selectedDataset, setSelectedDataset] = useState<"angkon_pixel" | "angkon_catalog">("angkon_pixel");
-  const [isDatasetMenuOpen, setIsDatasetMenuOpen] = useState(false);
   const [datePreset, setDatePreset] = useState<"today" | "7d" | "28d" | "month" | "year">("28d");
   const [isDateMenuOpen, setIsDateMenuOpen] = useState(false);
   const [isConnectModalOpen, setIsConnectModalOpen] = useState(false);
@@ -118,9 +117,10 @@ export default function MetaEventsConsolidatedPage() {
   // Shared Data State
   const [settings, setSettings] = useState<PublicAdminPixelSettings | null>(null);
   const [marketingSettings, setMarketingSettings] = useState<PublicAdminMetaMarketingSettings | null>(null);
-  const [catalogCount, setCatalogCount] = useState<number | null>(16);
-  const [catalogId] = useState<string>("1112170671558899");
-  const [domainVerified, setDomainVerified] = useState<boolean | null>(true);
+  // Real values only: null until loaded, never a placeholder catalog.
+  const [catalogCount, setCatalogCount] = useState<number | null>(null);
+  const [catalogId, setCatalogId] = useState<string>("");
+  const [domainVerified, setDomainVerified] = useState<boolean | null>(null);
 
   // Automatic Server-Side Synchronization State
   const [syncStatus, setSyncStatus] = useState<
@@ -164,7 +164,6 @@ export default function MetaEventsConsolidatedPage() {
   >("loading");
   const [eventsTableSearch, setEventsTableSearch] = useState("");
   const [eventsTableFilter, setEventsTableFilter] = useState<"ALL" | "BROWSER" | "SERVER">("ALL");
-  const [overviewView, setOverviewView] = useState<"activities" | "integrations">("activities");
   const [expandedMetaEvent, setExpandedMetaEvent] = useState<string | null>(null);
   const [activeChartMetric, setActiveChartMetric] = useState<"events" | "revenue" | "orders">("events");
 
@@ -184,11 +183,8 @@ export default function MetaEventsConsolidatedPage() {
   const [testStats, setTestStats] = useState<Record<string, number>>({});
   const [testEvents, setTestEvents] = useState<PixelEventRecord[]>([]);
 
-  // Diagnostics State
-  const [diagnosticsFilter, setDiagnosticsFilter] = useState<"active" | "previously_detected" | "ignored">("active");
+  // Diagnostics modal (opened from the guide); the issue list itself is computed below.
   const [isDiagnosticsModalOpen, setIsDiagnosticsModalOpen] = useState(false);
-  const [isIgnoredError, setIsIgnoredError] = useState(false);
-  const [isResolvedError, setIsResolvedError] = useState(false);
 
   // History / Event Logs State
   const [searchQuery, setSearchQuery] = useState("");
@@ -225,7 +221,7 @@ export default function MetaEventsConsolidatedPage() {
   // Fetch initial telemetry & settings
   const fetchTelemetry = useCallback(async () => {
     try {
-      const [settingsRes, eventsRes, marketingRes, catalogRes, domainRes, syncRes, volumesRes] = await Promise.allSettled([
+      const [settingsRes, eventsRes, marketingRes, catalogRes, domainRes, syncRes, volumesRes, hubRes] = await Promise.allSettled([
         fetch("/api/admin/settings/pixel"),
         fetch(`/api/admin/pixel/events?period=${datePreset}`),
         fetch("/api/admin/meta/ads/credentials"),
@@ -233,6 +229,7 @@ export default function MetaEventsConsolidatedPage() {
         fetch("/api/admin/meta/domain-verification/check"),
         fetch("/api/admin/meta/sync/status"),
         fetch(`/api/admin/meta/events/volumes?period=${datePreset}`),
+        fetch("/api/admin/meta/settings"),
       ]);
 
       if (settingsRes.status === "fulfilled" && settingsRes.value.ok) {
@@ -279,6 +276,12 @@ export default function MetaEventsConsolidatedPage() {
       if (catalogRes.status === "fulfilled" && catalogRes.value.ok) {
         const c = await catalogRes.value.json();
         if (typeof c.total === "number") setCatalogCount(c.total);
+      }
+
+      if (hubRes.status === "fulfilled" && hubRes.value.ok) {
+        const hub = await hubRes.value.json();
+        const savedCatalogId = hub?.catalog?.catalogId;
+        if (typeof savedCatalogId === "string") setCatalogId(savedCatalogId);
       }
 
       if (domainRes.status === "fulfilled" && domainRes.value.ok) {
@@ -552,7 +555,8 @@ export default function MetaEventsConsolidatedPage() {
   };
 
   const handleCopyDatasetId = () => {
-    void navigator.clipboard.writeText(pixelId || "1304551066085265");
+    if (!pixelId) return;
+    void navigator.clipboard.writeText(pixelId);
     setCopiedDatasetId(true);
     setTimeout(() => setCopiedDatasetId(false), 2000);
   };
@@ -566,12 +570,12 @@ export default function MetaEventsConsolidatedPage() {
       (e) => e.name.toLowerCase() === eventName.toLowerCase()
     );
     const lastTimestamp = (ledgerKey && eventLastSeen[ledgerKey]) || sampled?.timestamp;
-    if (!lastTimestamp) return "No events recorded";
+    if (!lastTimestamp) return "Never";
     const diffSec = Math.floor((Date.now() - new Date(lastTimestamp).getTime()) / 1000);
     if (diffSec < 60) return "Just now";
-    if (diffSec < 3600) return `Last received ${Math.floor(diffSec / 60)}m ago`;
-    if (diffSec < 86400) return `Last received ${Math.floor(diffSec / 3600)}h ago`;
-    return `Last received ${Math.floor(diffSec / 86400)}d ago`;
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)} min ago`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} h ago`;
+    return `${Math.floor(diffSec / 86400)} days ago`;
   }, [events, eventLastSeen]);
 
   // Helper for channel distribution per event. Uses full-ledger counts from
@@ -597,7 +601,8 @@ export default function MetaEventsConsolidatedPage() {
   }, [events, eventChannelStats]);
 
   // E-Commerce Conversion Funnel Ordered Rows with Genuine Meta EMQ & Dual Counts
-  const metaEventsRows: MetaEventRow[] = useMemo(() => {
+  // Every event row, unfiltered. Totals and summaries use this list.
+  const allMetaEventsRows: MetaEventRow[] = useMemo(() => {
     const pageViewSplit = getEventChannelSplit("PageView");
     const viewContentSplit = getEventChannelSplit("ViewContent");
     const addToCartSplit = getEventChannelSplit("AddToCart");
@@ -825,21 +830,23 @@ export default function MetaEventsConsolidatedPage() {
       },
     ];
 
-    let filtered = rawEvents;
+    return rawEvents;
+  }, [eventStats, emqEvents, emqStatus, emqReason, metaVolumes, metaVolumesStatus, getEventChannelSplit, getEventTimeAgo, testStats, testEvents]);
+
+  // The table's channel filter and search narrow only the table, never the totals above it.
+  const metaEventsRows: MetaEventRow[] = useMemo(() => {
+    let filtered = allMetaEventsRows;
     if (eventsTableFilter === "BROWSER") {
       filtered = filtered.filter((r) => r.browserPct > 0);
     } else if (eventsTableFilter === "SERVER") {
       filtered = filtered.filter((r) => r.serverPct > 0);
     }
-
-    if (!eventsTableSearch.trim()) return filtered;
-    const q = eventsTableSearch.toLowerCase();
+    const q = eventsTableSearch.trim().toLowerCase();
+    if (!q) return filtered;
     return filtered.filter(
-      (r) =>
-        r.name.toLowerCase().includes(q) ||
-        r.displayName.toLowerCase().includes(q)
+      (r) => r.name.toLowerCase().includes(q) || r.displayName.toLowerCase().includes(q)
     );
-  }, [eventStats, eventsTableSearch, eventsTableFilter, emqEvents, emqStatus, emqReason, metaVolumes, metaVolumesStatus, getEventChannelSplit, getEventTimeAgo, testStats, testEvents]);
+  }, [allMetaEventsRows, eventsTableSearch, eventsTableFilter]);
 
   const handleOpenEventDrawer = useCallback((row: MetaEventRow) => {
     const matchingEmq = emqEvents.find((e) => e.eventName.toLowerCase() === row.name.toLowerCase());
@@ -965,12 +972,28 @@ export default function MetaEventsConsolidatedPage() {
   // Calculate high-level executive KPIs — production events only. The test
   // sandbox runs alongside the ledger but must never inflate this total.
   const totalEventsCount = useMemo(() => {
-    return metaEventsRows.reduce(
+    return allMetaEventsRows.reduce(
       (acc, r) =>
         r.name === "TestEvent" ? acc : acc + (typeof r.total === "number" ? r.total : 0),
       0
     );
-  }, [metaEventsRows]);
+  }, [allMetaEventsRows]);
+
+  // Real problems only, from data loaded on this page.
+  const diagnostics = useMemo(
+    () =>
+      buildEventDiagnostics({
+        pixelId,
+        hasCapiToken,
+        settingsLoaded: settings !== null,
+        delivery: deliveryStats,
+        dedup: deduplicationStats,
+        emqStatus,
+        emq: emqEvents.map((e) => ({ eventName: e.eventName, score: typeof e.score === "number" ? e.score : null })),
+        metaVolumesStatus,
+      }),
+    [pixelId, hasCapiToken, settings, deliveryStats, deduplicationStats, emqStatus, emqEvents, metaVolumesStatus]
+  );
 
   return (
     <div className="w-full space-y-6 font-sans text-slate-900 antialiased pb-16">
@@ -1003,10 +1026,6 @@ export default function MetaEventsConsolidatedPage() {
 
       {/* Header & Tabs */}
       <EventsWorkspaceHeader
-        selectedDataset={selectedDataset}
-        setSelectedDataset={setSelectedDataset}
-        isDatasetMenuOpen={isDatasetMenuOpen}
-        setIsDatasetMenuOpen={setIsDatasetMenuOpen}
         pixelId={pixelId}
         copiedDatasetId={copiedDatasetId}
         onCopyDatasetId={handleCopyDatasetId}
@@ -1030,8 +1049,9 @@ export default function MetaEventsConsolidatedPage() {
         activeTab={activeTab}
         isTelemetryTab={isTelemetryTab}
         onTabChange={handleTabChange}
-        isResolvedError={isResolvedError}
-        isIgnoredError={isIgnoredError}
+        diagnosticsCount={diagnostics.length}
+        hasCapiToken={hasCapiToken}
+        settingsLoaded={settings !== null}
       />
 
       {/* TAB: Integrations */}
@@ -1068,9 +1088,9 @@ export default function MetaEventsConsolidatedPage() {
           bestEmqEvent={bestEmqEvent}
           hasCapiToken={hasCapiToken}
           metaEventsRows={metaEventsRows}
+          allMetaEventsRows={allMetaEventsRows}
           eventStats={eventStats}
-          overviewView={overviewView}
-          setOverviewView={setOverviewView}
+          metaVolumesStatus={metaVolumesStatus}
           activeChartMetric={activeChartMetric}
           setActiveChartMetric={setActiveChartMetric}
           chartPeriod={chartPeriod}
@@ -1110,13 +1130,8 @@ export default function MetaEventsConsolidatedPage() {
       {/* TAB: Diagnostics */}
       {activeTab === "diagnostics" && (
         <DiagnosticsTab
-          diagnosticsFilter={diagnosticsFilter}
-          setDiagnosticsFilter={setDiagnosticsFilter}
-          isResolvedError={isResolvedError}
-          setIsResolvedError={setIsResolvedError}
-          isIgnoredError={isIgnoredError}
-          setIsIgnoredError={setIsIgnoredError}
-          onOpenDiagnosticsModal={() => setIsDiagnosticsModalOpen(true)}
+          diagnostics={diagnostics}
+          loading={settings === null}
           deliveryStats={deliveryStats}
           drainingQueue={drainingQueue}
           retryingQueue={retryingQueue}
@@ -1173,7 +1188,7 @@ export default function MetaEventsConsolidatedPage() {
         onCloseWarningModal={() => setWarningModalState((prev) => ({ ...prev, isOpen: false }))}
         isDiagnosticsModalOpen={isDiagnosticsModalOpen}
         onCloseDiagnosticsModal={() => setIsDiagnosticsModalOpen(false)}
-        pixelId={pixelId || "1304551066085265"}
+        pixelId={pixelId}
         isDrawerOpen={isDrawerOpen}
         onCloseDrawer={() => setIsDrawerOpen(false)}
         selectedDrawerEvent={selectedDrawerEvent}

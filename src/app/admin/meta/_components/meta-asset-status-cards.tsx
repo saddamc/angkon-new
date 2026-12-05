@@ -33,7 +33,7 @@ export function MetaAssetStatusCards({ overview }: MetaAssetStatusCardsProps) {
           <div className="flex items-center justify-between gap-1">
             <div className="flex items-center gap-1 min-w-0">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
-                Browser Pixel
+                Pixel
               </span>
               <InfoPopover
                 title="Meta Browser Pixel (Client SDK)"
@@ -90,7 +90,7 @@ export function MetaAssetStatusCards({ overview }: MetaAssetStatusCardsProps) {
           <div>
             <div className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
               <Activity className="h-4 w-4 text-blue-600 shrink-0" />
-              <span>Client SDK</span>
+              <span>Website pixel</span>
             </div>
             <div className="font-mono text-[10.5px] text-slate-500 truncate mt-0.5" title={pixelId || "Not configured"}>
               {pixelId ? `ID: ${pixelId}` : "Not configured"}
@@ -118,7 +118,7 @@ export function MetaAssetStatusCards({ overview }: MetaAssetStatusCardsProps) {
           <div className="flex items-center justify-between gap-1">
             <div className="flex items-center gap-1 min-w-0">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
-                Server CAPI
+                Server events
               </span>
               <InfoPopover
                 title="Conversions API (CAPI Gateway)"
@@ -177,21 +177,21 @@ export function MetaAssetStatusCards({ overview }: MetaAssetStatusCardsProps) {
           <div>
             <div className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
               <Server className="h-4 w-4 text-indigo-600 shrink-0" />
-              <span>Graph API Gateway</span>
+              <span>Conversions API</span>
             </div>
             <div className="text-[10.5px] font-mono text-slate-500 truncate mt-0.5">
               {settings === null
                 ? "Verifying gateway..."
                 : isCapiActive
-                ? "AES-256-GCM Secure"
-                : "Token Not Configured"}
+                ? "Token saved, sending events"
+                : "Token not set"}
             </div>
           </div>
         </div>
 
         <div className="pt-2.5 border-t border-slate-100 mt-3 flex items-center justify-between">
-          <span className="text-[11px] font-mono font-semibold text-slate-700">
-            SHA-256 Active
+          <span className="text-[11px] font-semibold text-slate-700">
+            Customer data hashed
           </span>
           <Link
             href="/admin/meta/events?tab=conversions-api"
@@ -209,7 +209,7 @@ export function MetaAssetStatusCards({ overview }: MetaAssetStatusCardsProps) {
           <div className="flex items-center justify-between gap-1">
             <div className="flex items-center gap-1 min-w-0">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
-                Marketing API
+                Ads
               </span>
               <InfoPopover
                 title="Meta Marketing API (Ads & Attribution)"
@@ -296,7 +296,7 @@ export function MetaAssetStatusCards({ overview }: MetaAssetStatusCardsProps) {
           <div className="flex items-center justify-between gap-1">
             <div className="flex items-center gap-1 min-w-0">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
-                Commerce Catalog
+                Catalog
               </span>
               <InfoPopover
                 title="Commerce Catalog (Product Feed)"
@@ -328,7 +328,7 @@ export function MetaAssetStatusCards({ overview }: MetaAssetStatusCardsProps) {
               <span>Product Feed</span>
             </div>
             <div className="text-[10.5px] font-mono text-slate-500 truncate mt-0.5">
-              DPA RSS 2.0 Dynamic
+              Products sent to Meta daily
             </div>
           </div>
         </div>
@@ -353,7 +353,7 @@ export function MetaAssetStatusCards({ overview }: MetaAssetStatusCardsProps) {
           <div className="flex items-center justify-between gap-1">
             <div className="flex items-center gap-1 min-w-0">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
-                Domain &amp; AEM
+                Domain
               </span>
               <InfoPopover
                 title="Domain Verification & Aggregated Event Measurement (AEM)"
@@ -408,15 +408,15 @@ export function MetaAssetStatusCards({ overview }: MetaAssetStatusCardsProps) {
               {domainVerified === null
                 ? "Verifying domain ownership..."
                 : domainVerified === true
-                ? "Meta DNS TXT Verified"
-                : "Meta tag in <head>"}
+                ? "Verified with Meta"
+                : "Not verified yet"}
             </div>
           </div>
         </div>
 
         <div className="pt-2.5 border-t border-slate-100 mt-3 flex items-center justify-between">
-          <span className="text-[11px] font-mono font-semibold text-slate-700">
-            8-Event AEM
+          <span className="text-[11px] font-semibold text-slate-700">
+            5 events prioritised
           </span>
           <Link
             href="/admin/meta/domain-verification"

@@ -34,10 +34,10 @@ export function MetaSuiteHeader({ overview }: MetaSuiteHeaderProps) {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                Meta Business Suite Overview
+                Meta overview
               </h1>
               <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 border border-blue-200">
-                5 Advertising Assets
+                5 connections
               </span>
               <InfoPopover
                 title="Meta Business Suite Overview"
@@ -58,7 +58,7 @@ export function MetaSuiteHeader({ overview }: MetaSuiteHeaderProps) {
               />
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Real-time synchronization across browser tracking, server Conversions API, catalog sync, and attribution audits.
+              How your website, ads and product catalog are working with Meta.
             </p>
           </div>
         </div>

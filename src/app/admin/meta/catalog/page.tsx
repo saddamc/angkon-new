@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
-import { describeFeedSchedule, feedScheduleLocalTime, maskFeedKey } from "@/lib/meta/catalog-feed-display";
+import { describeFeedSchedule, describeImportStatus, feedScheduleLocalTime, maskFeedKey } from "@/lib/meta/catalog-feed-display";
 import { AdminToast } from "@/components/admin/AdminToast";
 import {
   Activity,
@@ -375,7 +375,7 @@ export default function MetaCatalogPage() {
         type: "success",
         text: `Meta confirmed API access${
           data.verification?.catalogName ? ` to "${data.verification.catalogName}"` : ""
-        } (${data.verification?.productCount ?? 16} products).`,
+        } (${data.verification?.productCount ?? "unknown number of"} products).`,
       });
     } catch (error) {
       setFormMessage({
@@ -451,7 +451,7 @@ export default function MetaCatalogPage() {
       }
       setFormMessage({
         type: "success",
-        text: `Meta import telemetry retrieved: Batch status '${data.importStatus}' (${
+        text: `Latest Meta import: ${describeImportStatus(data.importStatus)} (${
           data.stats?.productsAccepted || 0
         } accepted, ${data.stats?.productsRejected || 0} rejected). Note: This queries Meta for latest batch data, not an immediate recrawl.`,
       });
@@ -586,12 +586,11 @@ export default function MetaCatalogPage() {
             </div>
 
             <h2 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
-              Catalog Operations &amp; Feed Monitoring
+              Product catalog
             </h2>
             <p className="max-w-3xl text-xs leading-relaxed text-slate-600 sm:text-[13px]">
-              Continuous operational dashboard for ANGKON&apos;s verified RSS 2.0 product feed. Feed item IDs use the
-              same numeric product IDs as the browser Pixel and server Conversions API for deterministic 3-way
-              retargeting and Advantage+ Dynamic Product Ads.
+              Your products are sent to Meta every day so they can appear in ads. Each product uses the same ID in
+              the catalog, the website pixel and server events, so Meta can show shoppers the exact items they viewed.
             </p>
           </div>
 
@@ -724,7 +723,7 @@ export default function MetaCatalogPage() {
         <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs space-y-2">
           <div className="flex items-center justify-between pb-2 border-b border-slate-100">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-              Specific Taxonomy
+              Product categories
             </span>
             <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">
               <Tag className="h-3 w-3" />
@@ -747,7 +746,7 @@ export default function MetaCatalogPage() {
         <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs space-y-2">
           <div className="flex items-center justify-between pb-2 border-b border-slate-100">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-              Meta Ingestion Telemetry
+              Meta import
             </span>
             <span
               className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
@@ -757,19 +756,19 @@ export default function MetaCatalogPage() {
               }`}
             >
               <Activity className="h-3 w-3" />
-              <span>{metaConfig?.lastImportStatus || "Not Started"}</span>
+              <span>{describeImportStatus(metaConfig?.lastImportStatus)}</span>
             </span>
           </div>
           <div>
             <div className="text-2xl font-black text-slate-900">
               {metaConfig?.lastImportStats?.productsAccepted !== undefined
-                ? `${metaConfig.lastImportStats.productsAccepted} Accepted`
-                : "Awaiting Crawl"}
+                ? `${metaConfig.lastImportStats.productsAccepted} accepted`
+                : "Not fetched yet"}
             </div>
             <p className="mt-1 text-[11px] text-slate-500 leading-snug">
               {metaConfig?.lastImportStats?.productsRejected
                 ? `${metaConfig.lastImportStats.productsRejected} rejected by Meta rules`
-                : "Local validation != Meta acceptance."}
+                : "Meta checks each product itself after fetching the feed."}
             </p>
           </div>
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
@@ -789,12 +788,12 @@ export default function MetaCatalogPage() {
           <div>
             <div className="flex items-center gap-2">
               <span className="rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-[10px] font-bold text-purple-700 uppercase tracking-wider">
-                End-to-End Pipeline
+                6 steps
               </span>
-              <h2 className="text-sm font-bold text-slate-900">Feed Connection Lifecycle</h2>
+              <h2 className="text-sm font-bold text-slate-900">How products reach Meta</h2>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              6-stage visual pipeline distinguishing ANGKON local generation from Meta Commerce Manager fetch &amp; ingestion.
+              Steps 1–3 happen on your store. Steps 4–6 happen at Meta.
             </p>
           </div>
           <span className="text-[11px] text-slate-400 font-mono">Stage 1 through Stage 6</span>
@@ -923,7 +922,7 @@ export default function MetaCatalogPage() {
                 }`}
               >
                 <Activity className="h-3 w-3" />
-                <span>{metaConfig?.lastImportStatus || "Ready"}</span>
+                <span>{describeImportStatus(metaConfig?.lastImportStatus)}</span>
               </span>
             </div>
             <h4 className="text-xs font-bold text-slate-900">Meta Processed</h4>
@@ -932,9 +931,7 @@ export default function MetaCatalogPage() {
               <div>
                 Batch:{" "}
                 <strong>
-                  {metaConfig?.lastImportStatus && metaConfig.lastImportStatus !== "NOT_STARTED"
-                    ? metaConfig.lastImportStatus
-                    : "Awaiting sync"}
+                  {describeImportStatus(metaConfig?.lastImportStatus)}
                 </strong>
               </div>
               <div>Processed: <strong>{metaConfig?.lastImportStats?.productsProcessed ?? 0}</strong></div>
@@ -1095,14 +1092,14 @@ export default function MetaCatalogPage() {
             <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/50">
               <span className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Processed</span>
               <span className="text-xl font-black text-slate-900">
-                {metaConfig?.lastImportStats?.productsProcessed ?? 16}
+                {metaConfig?.lastImportStats?.productsProcessed ?? "—"}
               </span>
             </div>
 
             <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/50">
               <span className="text-[10px] font-bold text-emerald-600 uppercase block mb-1">Accepted</span>
               <span className="text-xl font-black text-emerald-700">
-                {metaConfig?.lastImportStats?.productsAccepted ?? 16}
+                {metaConfig?.lastImportStats?.productsAccepted ?? "—"}
               </span>
             </div>
 
@@ -1175,7 +1172,7 @@ export default function MetaCatalogPage() {
             </p>
           </div>
           <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
-            {classificationPct}% Specific Taxonomy ({mappedCount} of {totalClassified})
+            {classificationPct}% in a specific category ({mappedCount} of {totalClassified})
           </span>
         </div>
 

@@ -451,15 +451,14 @@ test("Import Monitoring: accurately parses Meta uploads batch status and metrics
         JSON.stringify({
           data: [
             {
+              // Meta's documented ProductFeedUpload fields (no "status" field exists).
               id: "batch_upload_8899",
-              status: "COMPLETED",
               start_time: "2026-11-01T04:00:00+0000",
               end_time: "2026-11-01T04:00:15+0000",
-              num_rows_read: 16,
-              num_rows_accepted: 16,
-              num_rows_rejected: 0,
+              num_detected_items: 16,
+              num_persisted_items: 3,
+              num_invalid_items: 0,
               error_count: 0,
-              errors: [],
             },
           ],
         }),
@@ -485,26 +484,27 @@ test("Import Monitoring: accurately parses Meta uploads batch status and metrics
 
 test("Import Monitoring: accurately flags partial rejection with error messages", async () => {
   const mockFetch = async (url) => {
+    if (url.includes("batch_upload_part/errors")) {
+      // Error details come from the upload's errors edge.
+      return new Response(
+        JSON.stringify({
+          data: [{ summary: "Missing image link on product 228099", severity: "fatal" }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
     if (url.includes("/uploads")) {
       return new Response(
         JSON.stringify({
           data: [
             {
               id: "batch_upload_part",
-              status: "COMPLETED",
               start_time: "2026-11-01T04:00:00+0000",
               end_time: "2026-11-01T04:00:12+0000",
-              num_rows_read: 16,
-              num_rows_accepted: 14,
-              num_rows_rejected: 2,
+              num_detected_items: 16,
+              num_persisted_items: 14,
+              num_invalid_items: 2,
               error_count: 2,
-              errors: [
-                {
-                  code: 108,
-                  message: "Missing image link on product 228099",
-                  severity: "ERROR",
-                },
-              ],
             },
           ],
         }),

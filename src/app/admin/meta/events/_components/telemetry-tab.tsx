@@ -287,7 +287,7 @@ export function TelemetryTab({
                 )}
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Authentic per-event quality ratings queried directly from Meta Dataset Quality API. Click any event below for full parameter match coverage.
+                Meta&apos;s score (out of 10) for how well each event identifies the shopper. Higher scores help ads reach the right people. Click an event below for details.
               </p>
             </div>
           </div>
@@ -331,10 +331,10 @@ export function TelemetryTab({
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
             <TrendingUp className="h-4 w-4 text-blue-600" />
-            <span>Conversion Progression & Funnel Velocity</span>
+            <span>Shopper journey</span>
           </h3>
           <span className="text-[11px] text-slate-500 font-medium">
-            Standard E-Commerce Step Ratios
+            Same 28-day window as Meta Events Manager
           </span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">

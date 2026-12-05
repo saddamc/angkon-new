@@ -133,10 +133,10 @@ export function ProductPerformanceMatrix() {
               <Sparkles className="h-4 w-4" />
             </div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-              Product Intelligence &amp; Top Performers Matrix
+              Product performance
             </h2>
             <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-[#1877F2] border border-blue-200/70">
-              Live Catalog Analytics
+              From your store
             </span>
             <InfoPopover
               title="Product Performance Matrix"
@@ -148,7 +148,7 @@ export function ProductPerformanceMatrix() {
             />
           </div>
           <p className="text-xs text-slate-500 leading-relaxed max-w-3xl">
-            Live e-commerce telemetry identifying which products drive profit, which products shoppers abandon in cart, and where Meta advertising budget should be allocated.
+            Which products sell, which ones shoppers leave in the cart, and which ones are worth advertising.
           </p>
         </div>
 
@@ -158,8 +158,8 @@ export function ProductPerformanceMatrix() {
             {(
               [
                 { key: "today", label: "Today" },
-                { key: "7d", label: "7D" },
-                { key: "30d", label: "30D" },
+                { key: "7d", label: "7 Days" },
+                { key: "30d", label: "30 Days" },
                 { key: "month", label: "This Month" },
                 { key: "all", label: "All Time" },
               ] as const
@@ -210,7 +210,7 @@ export function ProductPerformanceMatrix() {
               Hero Winners
             </span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300/80">
-              Validated N≥5
+              5+ orders
             </span>
           </div>
           <div>
@@ -246,7 +246,7 @@ export function ProductPerformanceMatrix() {
               Early Signals
             </span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-300/80">
-              Sample N&lt;5
+              1–4 orders
             </span>
           </div>
           <div>

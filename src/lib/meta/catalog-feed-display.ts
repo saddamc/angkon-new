@@ -44,3 +44,19 @@ export function feedScheduleLocalTime(schedule?: { hour?: number; minute?: numbe
   const minute = typeof schedule?.minute === "number" ? schedule.minute : 0;
   return clock(hour + BANGLADESH_OFFSET_HOURS, minute);
 }
+
+/** Plain words for the stored Meta feed import status. */
+export function describeImportStatus(status?: string | null): string {
+  switch ((status || "").toUpperCase()) {
+    case "SUCCESS":
+      return "Imported";
+    case "PARTIAL":
+      return "Imported with issues";
+    case "RUNNING":
+      return "Importing now";
+    case "FAILED":
+      return "Import failed";
+    default:
+      return "Not fetched yet";
+  }
+}

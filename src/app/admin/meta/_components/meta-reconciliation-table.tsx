@@ -32,19 +32,16 @@ export function MetaReconciliationTable({ overview }: MetaReconciliationTablePro
         <div>
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-2">
             <Scale className="h-4 w-4 text-emerald-600" />
-            <span>Dual-Ledger Attribution Reconciliation</span>
-            <span className="text-[10px] font-normal text-slate-400">
-              (First-Party vs Meta Reported)
-            </span>
+            <span>Your store vs what Meta reports</span>
           </h3>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            Reconciles verified store bank &amp; COD revenue against Meta Ads Manager claims to detect over-attribution.
+            Meta can count more sales than your store really made. This compares the two side by side.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-            <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-            Zero-Loss Verification
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-0.5 rounded-full">
+            <CheckCircle2 className="h-3 w-3 text-slate-500" />
+            Store numbers from your database
           </span>
         </div>
       </div>
@@ -53,7 +50,7 @@ export function MetaReconciliationTable({ overview }: MetaReconciliationTablePro
       <div className="p-3 rounded-xl bg-blue-50/60 border border-blue-200/80 text-[11px] text-slate-700 leading-relaxed space-y-1">
         <div className="font-bold text-blue-900 flex items-center gap-1.5">
           <Info className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-          <span>Attribution &amp; Telemetry Signal Audit Notice</span>
+          <span>Summary</span>
         </div>
         <p>
           Your store database confirms{" "}
@@ -62,10 +59,7 @@ export function MetaReconciliationTable({ overview }: MetaReconciliationTablePro
           </strong>{" "}
           ({completedOrders.toLocaleString()} completed, gross revenue{" "}
           <strong>৳{grossRevenue.toLocaleString("en-BD")} BDT</strong>) for {periodLabel}.{" "}
-          <strong>{purchaseSignals.toLocaleString()} Purchase events</strong> are logged in{" "}
-          <code className="font-mono text-[10.5px] bg-white px-1.5 py-0.5 rounded border border-blue-200">
-            metaeventlogs
-          </code>{" "}
+          <strong>{purchaseSignals.toLocaleString()} Purchase events</strong> were sent to Meta{" "}
           ({totalEventsInPeriod.toLocaleString()} events in total for {periodLabel}, browser and server copies counted separately).{" "}
           {isMarketingConnected && adSpendTotal > 0 ? (
             <>
@@ -93,10 +87,10 @@ export function MetaReconciliationTable({ overview }: MetaReconciliationTablePro
           <thead>
             <tr className="border-b border-slate-100 text-[10px] uppercase font-bold text-slate-400">
               <th className="py-2 pr-4">Metric</th>
-              <th className="py-2 px-4">ANGKON Verified Store Data</th>
-              <th className="py-2 px-4">Meta Ads Reported (v22.0)</th>
-              <th className="py-2 px-4">Attribution Variance</th>
-              <th className="py-2 pl-4 text-right">Audit Assessment</th>
+              <th className="py-2 px-4">Your store</th>
+              <th className="py-2 px-4">Meta</th>
+              <th className="py-2 px-4">Difference</th>
+              <th className="py-2 pl-4 text-right">What it means</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
@@ -115,7 +109,7 @@ export function MetaReconciliationTable({ overview }: MetaReconciliationTablePro
               </td>
               <td className="py-2.5 px-4 text-slate-500">
                 {analyticsData
-                  ? `${Math.abs(totalOrders - purchaseSignals).toLocaleString()} delta`
+                  ? `${Math.abs(totalOrders - purchaseSignals).toLocaleString()} apart`
                   : "—"}
               </td>
               <td className="py-2.5 pl-4 text-right font-sans font-medium text-emerald-700">
@@ -142,7 +136,7 @@ export function MetaReconciliationTable({ overview }: MetaReconciliationTablePro
             </tr>
             <tr>
               <td className="py-2.5 pr-4 font-sans font-semibold text-slate-900 flex items-center gap-1.5">
-                <span>Ad Spend (Currency Benchmark)</span>
+                <span>Ad Spend</span>
                 <InfoPopover metricKey="meta-ad-spend" iconSize="xs" />
               </td>
               <td className="py-2.5 px-4 font-bold text-slate-800">
@@ -159,7 +153,7 @@ export function MetaReconciliationTable({ overview }: MetaReconciliationTablePro
               </td>
               <td className="py-2.5 px-4 text-slate-500">Rate: 1 USD ≈ {exchangeRate} BDT</td>
               <td className="py-2.5 pl-4 text-right font-sans font-medium text-amber-700">
-                {isMarketingConnected ? "Dual-Currency Reconciled" : "Awaiting Ad Account"}
+                {isMarketingConnected ? "Converted at the rate shown" : "Ad account not connected"}
               </td>
             </tr>
             <tr>

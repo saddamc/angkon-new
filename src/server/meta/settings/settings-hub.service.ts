@@ -38,6 +38,21 @@ export function isMaskedPlaceholder(val?: string | null): boolean {
   return val.includes("••••") || val.includes("...") || /^EAAG[•*]+/.test(val);
 }
 
+/**
+ * The Business Portfolio saved in Settings (tenant first, then any saved
+ * document, then the environment). Every Meta page shows this one value.
+ */
+export async function getBusinessPortfolio(tenantId: string): Promise<{ name: string; id: string }> {
+  let doc = await Settings.findOne({ tenantId, key: "meta_business" }).lean().catch(() => null);
+  if (!doc) doc = await Settings.findOne({ key: "meta_business" }).lean().catch(() => null);
+  const value = (doc?.value as Record<string, unknown>) || {};
+  const { meta: envMeta } = getServerConfig();
+  return {
+    name: String(value.businessName || "ANGKON"),
+    id: String(value.businessId || envMeta.businessId || ""),
+  };
+}
+
 export async function getAggregatedMetaSettings(tenantId: string) {
   const [
     pixelSettings,
@@ -92,10 +107,11 @@ export async function getAggregatedMetaSettings(tenantId: string) {
   }
   const hasAppSecret = Boolean(rawAppSecret);
   const maskedAppSecret = hasAppSecret ? maskSecret(rawAppSecret) : "";
+  // Same rule as the health summary: all three set = Configured, some = Partial, none = Unavailable.
   const generalStatus =
     businessId && appId && hasAppSecret
       ? "Configured"
-      : businessId && appId
+      : businessId || appId || hasAppSecret
       ? "Partially Configured"
       : "Unavailable";
 

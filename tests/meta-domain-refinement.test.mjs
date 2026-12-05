@@ -97,7 +97,14 @@ test("Invariant 2: Three Independent Diagnostic Pillars exist in Domain page", (
   // Pillar 3: Meta Business Manager Ownership
   assert.ok(pageContent.includes("Pillar 3: Meta Ownership"), "Pillar 3 Meta Ownership must be present");
   assert.ok(pageContent.includes("ANGKON"), "Business Portfolio name must be referenced");
-  assert.ok(pageContent.includes("1068222718624963"), "Portfolio ID 1068222718624963 must be referenced");
+  // The portfolio comes from Meta Suite Settings, the same value every Meta page shows.
+  assert.ok(pageContent.includes("checkResult?.portfolio?.id"), "Portfolio ID must come from the API");
+  assert.ok(!pageContent.includes("1068222718624963"), "no hard-coded portfolio ID");
+  const routeContent = fs.readFileSync(
+    path.resolve("src/app/api/admin/meta/domain-verification/check/route.ts"),
+    "utf-8"
+  );
+  assert.ok(routeContent.includes("getBusinessPortfolio(tenantId)"), "route reads the saved portfolio");
 });
 
 test("Invariant 3: AEM 8-Slot Configuration Service provides 5 calibrated + 3 open slots", () => {

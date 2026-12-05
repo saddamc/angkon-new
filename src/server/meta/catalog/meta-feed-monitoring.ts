@@ -11,21 +11,55 @@ import { getPixelSettings } from "../pixel/pixel-settings";
 import { DEFAULT_TENANT_ID } from "@/server/auth/tenant";
 import { resolveEnvMetaToken } from "@/server/env/config";
 
+/**
+ * A ProductFeedUpload node as Meta documents it. There is no status field:
+ * an upload is still running until it has an end_time.
+ */
 export interface MetaUploadBatchSession {
   id: string;
   start_time?: string;
   end_time?: string;
-  status?: string; // "COMPLETED", "IN_PROGRESS", "FAILED", etc.
-  num_rows_read?: number;
-  num_rows_accepted?: number;
-  num_rows_rejected?: number;
+  input_method?: string;
+  num_detected_items?: number;
+  num_persisted_items?: number;
+  num_invalid_items?: number;
+  num_deleted_items?: number;
   error_count?: number;
-  errors?: Array<{
-    code?: number;
-    message?: string;
-    description?: string;
-    severity?: string;
-  }>;
+  warning_count?: number;
+}
+
+/** A ProductFeedUploadError, read from the upload's `errors` edge. */
+export interface MetaUploadError {
+  summary?: string;
+  description?: string;
+  severity?: string;
+}
+
+export const FEED_UPLOAD_FIELDS =
+  "id,start_time,end_time,input_method,num_detected_items,num_persisted_items,num_invalid_items,num_deleted_items,error_count,warning_count";
+
+/** Maps one upload to our import status and counts. */
+export function summarizeFeedUpload(upload: MetaUploadBatchSession): {
+  status: MetaImportStatus;
+  stats: IMetaImportStats;
+} {
+  const detected = upload.num_detected_items || 0;
+  const persisted = upload.num_persisted_items || 0;
+  const invalid = upload.num_invalid_items || 0;
+  const errorCount = upload.error_count || 0;
+  const stats: IMetaImportStats = {
+    productsProcessed: detected,
+    productsAccepted: Math.max(detected - invalid, 0),
+    productsRejected: invalid,
+    errorCount,
+  };
+
+  if (upload.start_time && !upload.end_time) return { status: "RUNNING", stats };
+  if (!upload.end_time) return { status: "NOT_STARTED", stats };
+  if (invalid > 0 && detected - invalid > 0) return { status: "PARTIAL", stats };
+  if (detected > 0 && invalid >= detected) return { status: "FAILED", stats };
+  if (detected === 0 && persisted === 0 && errorCount > 0) return { status: "FAILED", stats };
+  return { status: "SUCCESS", stats };
 }
 
 export interface FeedImportStatusResult {
@@ -102,11 +136,7 @@ export async function checkFeedImportStatus(options: {
     }>(`${feedId}/uploads`, {
       accessToken: token,
       fetchFn: options.fetchFn,
-      params: {
-        fields:
-          "id,start_time,end_time,status,num_rows_read,num_rows_accepted,num_rows_rejected,error_count,errors",
-        limit: 1,
-      },
+      params: { fields: FEED_UPLOAD_FIELDS, limit: 1 },
       timeoutMs: 12_000,
     });
 
@@ -126,33 +156,29 @@ export async function checkFeedImportStatus(options: {
     }
 
     const latest = uploads[0];
-    const processed = latest.num_rows_read || 0;
-    const accepted = latest.num_rows_accepted || 0;
-    const rejected = latest.num_rows_rejected || 0;
-    const errorCount = latest.error_count || (latest.errors ? latest.errors.length : 0);
-    const metaStatus = (latest.status || "").toUpperCase();
+    const { status: computedStatus, stats } = summarizeFeedUpload(latest);
+    const accepted = stats.productsAccepted;
+    const metaStatus = latest.end_time ? "COMPLETED" : "IN_PROGRESS";
 
-    let computedStatus: MetaImportStatus = "NOT_STARTED";
-    if (metaStatus === "IN_PROGRESS" || metaStatus === "PROCESSING") {
-      computedStatus = "RUNNING";
-    } else if (metaStatus === "COMPLETED") {
-      if (rejected > 0 && accepted > 0) {
-        computedStatus = "PARTIAL";
-      } else if (rejected > 0 && accepted === 0) {
-        computedStatus = "FAILED";
-      } else {
-        computedStatus = "SUCCESS";
+    // Error details live on the upload's `errors` edge, not on the upload itself.
+    let uploadErrors: MetaUploadError[] = [];
+    if ((stats.errorCount > 0 || stats.productsRejected > 0) && latest.id) {
+      try {
+        const errorsResponse = await callMetaGraphApi<{ data: MetaUploadError[] }>(
+          `${latest.id}/errors`,
+          {
+            accessToken: token,
+            fetchFn: options.fetchFn,
+            params: { fields: "summary,description,severity", limit: 5 },
+            timeoutMs: 12_000,
+            maxRetries: 0,
+          }
+        );
+        uploadErrors = errorsResponse.data.data || [];
+      } catch {
+        uploadErrors = [];
       }
-    } else if (metaStatus === "FAILED" || metaStatus === "ERROR") {
-      computedStatus = "FAILED";
     }
-
-    const stats: IMetaImportStats = {
-      productsProcessed: processed,
-      productsAccepted: accepted,
-      productsRejected: rejected,
-      errorCount,
-    };
 
     config.lastImportStatus = computedStatus;
     config.lastImportStats = stats;
@@ -163,15 +189,15 @@ export async function checkFeedImportStatus(options: {
       config.lastSuccessfulImportAt = new Date();
     }
 
-    const errorSamples = (latest.errors || []).slice(0, 5).map((e) => ({
-      message: e.message || e.description || "Import warning or error",
+    const errorSamples = uploadErrors.slice(0, 5).map((e) => ({
+      message: e.summary || e.description || "Import warning or error",
       severity: e.severity,
     }));
 
     if (errorSamples.length > 0) {
       config.lastImportError = errorSamples[0].message;
     } else if (computedStatus === "FAILED") {
-      config.lastImportError = `Import failed with Meta status ${metaStatus}.`;
+      config.lastImportError = `Meta could not import the feed (${stats.productsRejected} invalid of ${stats.productsProcessed} items).`;
     } else {
       config.lastImportError = null;
     }

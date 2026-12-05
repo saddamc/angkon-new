@@ -43,9 +43,9 @@ test("Ads & Attribution Page: Replaces credential controls with Suite Settings l
 test("Ads & Attribution Page: Financial Dual-Ledger Audit preserves net realized cash & cross-system diagnostic", () => {
   const adsPage = fs.readFileSync(path.resolve("src/app/admin/meta/ads/page.tsx"), "utf-8");
 
-  assert.ok(adsPage.includes("Meta Ads Manager Attributed"), "Preserves Meta Attributed card");
-  assert.ok(adsPage.includes("Store Realized Cash (Net)"), "Preserves Store Realized Cash (Net) card");
-  assert.ok(adsPage.includes("Cross-System Diagnostic"), "Preserves Cross-System Diagnostic card");
+  assert.ok(adsPage.includes("What Meta reports"), "Preserves Meta Attributed card");
+  assert.ok(adsPage.includes("Money your store collected"), "Preserves the store-collected cash card");
+  assert.ok(adsPage.includes("Money collected ÷ ad spend"), "Preserves the store cash ÷ ad spend card");
   assert.ok(adsPage.includes("Unsettled / In-Transit COD"), "Isolates unsettled COD from realized cash");
   assert.ok(adsPage.includes("Delivered status alone is never treated as collected cash"), "Documents cash basis rule");
 });
@@ -56,7 +56,7 @@ test("Ads & Attribution Page: Reporting isolation levels and date presets preven
   assert.ok(adsPage.includes("Campaign Level"), "Supports Campaign Level isolation");
   assert.ok(adsPage.includes("Ad Set Level"), "Supports Ad Set Level isolation");
   assert.ok(adsPage.includes("Ad Level"), "Supports Ad Level isolation");
-  assert.ok(adsPage.includes("Prevents Double-Counting"), "Documents isolation principle");
+  assert.ok(adsPage.includes("so totals are never added twice"), "Documents isolation principle");
   assert.ok(adsPage.includes("setDatePreset"), "Provides date presets (Today, 7D, 30D, Month)");
 });
 

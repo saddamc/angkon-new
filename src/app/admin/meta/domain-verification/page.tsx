@@ -643,7 +643,7 @@ export default function MetaDomainVerificationPage() {
             </span>
           </div>
           <div>
-            <div className="text-sm font-bold text-slate-900">5 Calibrated / 3 Open</div>
+            <div className="text-sm font-bold text-slate-900">5 events set / 3 slots free</div>
             <div className="text-[11px] text-slate-500 mt-1">Apple iOS 14.5+ conversion priority</div>
           </div>
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
@@ -830,7 +830,7 @@ export default function MetaDomainVerificationPage() {
                   Portfolio: {checkResult?.portfolio?.name || "ANGKON"}
                 </div>
                 <div className="text-xs text-slate-600 font-mono mt-0.5">
-                  ID: {checkResult?.portfolio?.id || "1068222718624963"}
+                  ID: {checkResult?.portfolio?.id || "Not set"}
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
                   {isOwnershipVerified

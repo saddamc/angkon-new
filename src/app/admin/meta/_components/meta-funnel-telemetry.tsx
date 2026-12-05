@@ -29,7 +29,7 @@ export function MetaFunnelTelemetry({ overview }: MetaFunnelTelemetryProps) {
         <div>
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <Activity className="h-4 w-4 text-blue-600" />
-            <span>Full E-Commerce Conversion Funnel Telemetry</span>
+            <span>Shopper journey</span>
             <InfoPopover
               title="E-Commerce Conversion Funnel Telemetry"
               description="Real-time multi-stage telemetry pipeline capturing the complete shopper journey from top-of-funnel discovery to bottom-of-funnel purchase on angkon.net. Logged concurrently to your local database and dispatched via Browser Pixel + Server CAPI."
@@ -50,7 +50,7 @@ export function MetaFunnelTelemetry({ overview }: MetaFunnelTelemetryProps) {
             />
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Live aggregated counts matching Meta Events Manager (Dual Channel: Browser SDK + Server CAPI).
+            How many visitors reach each step, from viewing the shop to buying. Counts include browser and server copies.
           </p>
         </div>
 
@@ -148,7 +148,7 @@ export function MetaFunnelTelemetry({ overview }: MetaFunnelTelemetryProps) {
 
             <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[10.5px]">
               <span className="font-semibold text-slate-600">
-                {countPageView > 0 ? "Signal Logged" : "Awaiting Traffic"}
+                {countPageView > 0 ? "Recorded" : "None yet"}
               </span>
               <span className="text-slate-400">Browser + CAPI</span>
             </div>
@@ -214,9 +214,9 @@ export function MetaFunnelTelemetry({ overview }: MetaFunnelTelemetryProps) {
 
             <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[10.5px]">
               <span className="font-semibold text-slate-600">
-                {countViewContent > 0 ? "Signal Logged" : "Awaiting Traffic"}
+                {countViewContent > 0 ? "Recorded" : "None yet"}
               </span>
-              <span className="text-purple-700 font-semibold">DPA Signal</span>
+              <span className="text-purple-700 font-semibold">Used for product ads</span>
             </div>
           </div>
 
@@ -280,7 +280,7 @@ export function MetaFunnelTelemetry({ overview }: MetaFunnelTelemetryProps) {
 
             <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[10.5px]">
               <span className="font-semibold text-slate-600">
-                {countAddToCart > 0 ? "Signal Logged" : "Awaiting Traffic"}
+                {countAddToCart > 0 ? "Recorded" : "None yet"}
               </span>
               <span className="text-slate-400">Browser + CAPI</span>
             </div>
@@ -346,7 +346,7 @@ export function MetaFunnelTelemetry({ overview }: MetaFunnelTelemetryProps) {
 
             <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[10.5px]">
               <span className="font-semibold text-slate-600">
-                {countInitiateCheckout > 0 ? "Signal Logged" : "Awaiting Traffic"}
+                {countInitiateCheckout > 0 ? "Recorded" : "None yet"}
               </span>
               <span className="text-slate-400">Browser + CAPI</span>
             </div>
@@ -412,7 +412,7 @@ export function MetaFunnelTelemetry({ overview }: MetaFunnelTelemetryProps) {
 
             <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[10.5px]">
               <span className="font-semibold text-slate-600">
-                {countPurchase > 0 ? "Verified CAPI" : "Awaiting Orders"}
+                {countPurchase > 0 ? "Recorded" : "No purchases yet"}
               </span>
               <span className="text-emerald-700 font-bold">
                 {countPurchase > 0 ? "Server + Browser" : "—"}

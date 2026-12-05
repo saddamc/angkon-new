@@ -25,16 +25,16 @@ test("Catalog Feed Page: Phase 1 — Catalog Health Overview (4 KPI cards with T
   assert.ok(catalogPage.includes("Database Products"), "Card 1: Displays Database Products count");
   assert.ok(catalogPage.includes("in XML feed"), "Card 1: Displays count of products included in feed");
   assert.ok(catalogPage.includes("Feed Validation"), "Card 2: Displays Local Feed Validation state");
-  assert.ok(catalogPage.includes("Specific Taxonomy"), "Card 3: Displays Specific Category Taxonomy count");
-  assert.ok(catalogPage.includes("Meta Ingestion Telemetry"), "Card 4: Displays Meta Ingestion Telemetry");
-  assert.ok(catalogPage.includes("Local validation != Meta acceptance"), "Truthfully notes separation of local validation vs Meta acceptance");
+  assert.ok(catalogPage.includes("Product categories"), "Card 3: Displays specific category count");
+  assert.ok(catalogPage.includes("Meta import"), "Card 4: Displays Meta import status");
+  assert.ok(catalogPage.includes("Meta checks each product itself after fetching the feed."), "Notes that local validation is not Meta acceptance");
   assert.ok(catalogPage.includes("Fallbacks (not counted)"), "Explicitly does not count fallback categories as specific mappings");
 });
 
 test("Catalog Feed Page: Phase 2 — 6-Stage Feed Connection Lifecycle Monitoring", () => {
   const catalogPage = fs.readFileSync(path.resolve("src/app/admin/meta/catalog/page.tsx"), "utf-8");
 
-  assert.ok(catalogPage.includes("Feed Connection Lifecycle"), "Section heading exists");
+  assert.ok(catalogPage.includes("How products reach Meta"), "Section heading exists");
   assert.ok(catalogPage.includes("Stage 1"), "Lifecycle Stage 1 exists");
   assert.ok(catalogPage.includes("Feed Generated"), "Stage 1: Feed Generated");
   assert.ok(catalogPage.includes("Stage 2"), "Lifecycle Stage 2 exists");

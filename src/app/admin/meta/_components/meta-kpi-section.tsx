@@ -30,8 +30,8 @@ export function MetaKpiSection({ overview }: MetaKpiSectionProps) {
         <div>
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <BarChart2 className="h-4 w-4 text-emerald-600" />
-            <span>Business Intelligence</span>
-            <span className="text-xs font-normal text-slate-500">(Orders &amp; Revenue from Store)</span>
+            <span>Key numbers</span>
+            <span className="text-xs font-normal text-slate-500">(tick a card to show it on the chart)</span>
           </h2>
         </div>
         <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
@@ -78,9 +78,9 @@ export function MetaKpiSection({ overview }: MetaKpiSectionProps) {
         {/* Card 1: Meta Events Telemetry (Sky Blue - Exact Meta Events Manager #70C5F7) */}
         <MetricToggleCard
           id="events"
-          label="Total Events"
-          value={totalCapturedEvents.toLocaleString()}
-          subValue="Website + CAPI Signals"
+          label="Tracked Events"
+          value={analyticsLoading && !analyticsData ? "Loading…" : totalCapturedEvents.toLocaleString()}
+          subValue="Browser + server, sent to Meta"
           checked={activeMetrics.events}
           onToggle={handleToggleMetric}
           color="sky"
@@ -114,7 +114,7 @@ export function MetaKpiSection({ overview }: MetaKpiSectionProps) {
         {/* Card 3: Orders (Purple) */}
         <MetricToggleCard
           id="orders"
-          label="Orders Completed"
+          label="Store Orders"
           value={
             analyticsData
               ? analyticsData.orders.total
@@ -136,7 +136,7 @@ export function MetaKpiSection({ overview }: MetaKpiSectionProps) {
         {/* Card 4: Ad Spend (Amber) */}
         <MetricToggleCard
           id="spend"
-          label={`Meta Ad Spend (${analyticsData?.adSpend?.currency || "USD"})`}
+          label="Ad Spend"
           value={
             analyticsData?.adSpend
               ? analyticsData.adSpend.total > 0
@@ -154,8 +154,10 @@ export function MetaKpiSection({ overview }: MetaKpiSectionProps) {
             analyticsData?.adSpend?.currency === "USD" && (analyticsData.adSpend.totalInBdt ?? 0) > 0
               ? `≈ ৳${analyticsData.adSpend.totalInBdt?.toLocaleString()} BDT · ${analyticsData.adSpend.clicks.toLocaleString()} clicks`
               : analyticsData?.adSpend
-              ? `${analyticsData.adSpend.clicks.toLocaleString()} clicks · ${analyticsData.adSpend.impressions.toLocaleString()} impr.`
-              : "No active spend"
+              ? `${analyticsData.adSpend.clicks.toLocaleString()} clicks · ${analyticsData.adSpend.impressions.toLocaleString()} views`
+              : analyticsLoading
+              ? "Fetching ad spend"
+              : "No ad spend in this period"
           }
           checked={activeMetrics.spend}
           onToggle={handleToggleMetric}
@@ -166,12 +168,18 @@ export function MetaKpiSection({ overview }: MetaKpiSectionProps) {
         {/* Card 5: Ad Clicks & Blended ROAS (Indigo) */}
         <MetricToggleCard
           id="clicks"
-          label="Ad Clicks & Blended ROAS"
-          value={analyticsData?.adSpend ? analyticsData.adSpend.clicks.toLocaleString() : "0"}
+          label="Ad Clicks"
+          value={
+            analyticsData?.adSpend
+              ? analyticsData.adSpend.clicks.toLocaleString()
+              : analyticsLoading
+              ? "Loading…"
+              : "0"
+          }
           subValue={
             analyticsData?.adSpend && analyticsData.adSpend.blendedRoas > 0
-              ? `Blended ROAS: ${analyticsData.adSpend.blendedRoas}x`
-              : "Blended ROAS: —"
+              ? `Return on ad spend: ${analyticsData.adSpend.blendedRoas}x`
+              : "Return on ad spend: — (no store sales)"
           }
           checked={activeMetrics.clicks}
           onToggle={handleToggleMetric}
@@ -203,8 +211,8 @@ export function MetaKpiSection({ overview }: MetaKpiSectionProps) {
               </span>
             )}
           </div>
-          <div className="text-[11px] text-slate-400 font-mono">
-            Hover over points to inspect metrics
+          <div className="text-[11px] text-slate-500">
+            Hover over the chart to see each day
           </div>
         </div>
         <PerformanceChart

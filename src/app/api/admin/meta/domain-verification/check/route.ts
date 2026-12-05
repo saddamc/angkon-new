@@ -1,5 +1,6 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { lookupNameservers, providerFromNameservers } from "@/server/meta/domain/dns-provider";
+import { getBusinessPortfolio } from "@/server/meta/settings/settings-hub.service";
 import { requireSuperAdminSession } from "@/server/auth/admin-auth";
 import {
   CANONICAL_ROOT_DOMAIN,
@@ -81,6 +82,8 @@ export async function GET(request: NextRequest) {
 
     // Live nameservers, so the page names the DNS host that really serves the domain.
     const liveNameservers = await lookupNameservers(activeDomainDoc.domain);
+    // The same Business Portfolio that Meta Suite Settings shows.
+    const businessPortfolio = await getBusinessPortfolio(tenantId);
 
     const lastCheckTime = activeDomainDoc.lastCheckedAt
       ? new Date(activeDomainDoc.lastCheckedAt).getTime()
@@ -110,8 +113,8 @@ export async function GET(request: NextRequest) {
       metaOwnershipSource: activeDomainDoc.metaOwnershipSource || "meta_business_manager",
       metaOwnershipConfirmedBy: activeDomainDoc.metaOwnershipConfirmedBy,
       portfolio: {
-        name: "Plain Stitch",
-        id: "1068222718624963",
+        name: businessPortfolio.name,
+        id: businessPortfolio.id,
         role: "Primary Meta Business Portfolio",
       },
       lastCheckedAt: activeDomainDoc.lastCheckedAt,

@@ -95,7 +95,7 @@ export function MetaSettingRow({
           ) : loading ? (
             <span className="inline-block h-3.5 w-24 rounded bg-slate-100 animate-pulse" />
           ) : (
-            <span className="truncate text-[12.5px] italic text-slate-400">Not configured</span>
+            <span className="whitespace-nowrap text-[12.5px] text-slate-400">Not set</span>
           )}
         </div>
 

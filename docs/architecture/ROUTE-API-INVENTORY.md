@@ -87,7 +87,7 @@ All new and active endpoints follow standard pluralized domain paths.
 ### 3.4 Webhooks & Background Cron (`/api/cron/*`, `/api/webhooks/*`)
 *Protected by `Authorization: Bearer <CRON_SECRET>` or cryptographic signatures.*
 - `POST /api/cron/courier-sync`: Periodic shipment tracking synchronization
-- `POST /api/cron/meta-sync`: Meta Conversions API event dispatch
+- `POST /api/cron/meta-sync`: daily Meta sync: integration status, assets, event counts, the last 30 days of campaign ad spend, and event match quality (EMQ)
 - `POST /api/payments/reconcile`: Nightly payment reconciliation
 - `POST /api/webhooks/steadfast`: Steadfast real-time status update webhook
 

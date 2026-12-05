@@ -13,6 +13,8 @@ import { getPixelSettings } from "@/server/meta/pixel/pixel-settings";
 import { getMetaMarketingSettings, normalizeAdAccountId } from "@/server/meta/marketing/meta-marketing-settings";
 import { fetchEventMatchQuality, resolveEmqTokens } from "@/server/meta/pixel/meta-emq";
 import { callMetaMarketingGraphApi } from "@/server/meta/marketing/meta-marketing-api";
+import { createAndRunAdImportJob } from "@/server/meta/marketing/reporting";
+import { runDailyAdSpendImport } from "@/server/meta/marketing/daily-ad-import";
 import { MetaDomain } from "@/models/MetaDomain";
 import { Product } from "@/models/Product";
 import { MetaEventLog } from "@/models/MetaEventLog";
@@ -326,6 +328,20 @@ export async function executeMetaSync(
       }
 
       snapshotData.metaEventStats = metaEventStats;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // E. AD SPEND IMPORT (daily, with the "all" sync)
+    // Fills MetaAdReport, which the Overview and Ads pages read. Before this,
+    // spend was stored only when an admin pressed "Sync Insights". A failure
+    // here is recorded in the snapshot and does not fail the other steps.
+    // ─────────────────────────────────────────────────────────────
+    if (syncType === "all") {
+      snapshotData.adSpendImport = await runDailyAdSpendImport({
+        tenantId,
+        settings: marketingSettings,
+        runImport: createAndRunAdImportJob,
+      });
     }
 
     // ─────────────────────────────────────────────────────────────

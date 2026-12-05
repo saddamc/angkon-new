@@ -82,6 +82,8 @@ In Coolify, open the application → **Scheduled Tasks** and add one task per ro
 | Email outbox | `*/5 * * * *` | `curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3000/api/cron/email-outbox` |
 | Meta sync | `0 0 * * *` | `curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3000/api/cron/meta-sync` |
 
+The Meta sync also imports the last 30 days of campaign ad spend from Meta (read-only), which the admin Meta Overview and Ads pages show. Without this task the Overview's ad spend stays at 0 unless an admin presses **Sync Insights** on the Ads page. Its outcome is stored as `adSpendImport` in the sync snapshot (`GET /api/admin/meta/sync/status`).
+
 Check each task once with **Run now** and read its log: a JSON body with `"ok": true` means it worked; `401` means the header or `CRON_SECRET` is wrong. Run one replica only, or the in-process Meta CAPI worker runs in each.
 
 ## 3b. Release Steps

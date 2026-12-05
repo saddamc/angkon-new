@@ -65,6 +65,17 @@ export interface IMetaSyncSnapshotData {
     lastEventAt: Date | null;
   };
   metaEventStats?: Record<string, { count: number; lastSeenAt?: string }>;
+  /** Outcome of the daily ad spend import (see src/server/meta/marketing/daily-ad-import.ts). */
+  adSpendImport?: {
+    status: string;
+    since?: string;
+    until?: string;
+    jobId?: string;
+    records?: number;
+    spend?: number;
+    error?: string;
+    at: string;
+  };
   rateLimits?: {
     appUsage?: number;
     adAccountUsage?: number;

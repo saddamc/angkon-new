@@ -12,10 +12,12 @@ import {
   isSslcommerzLiveReady,
 } from "@/server/payments/config/sslcommerz";
 import { getPixelSettings } from "@/server/meta/pixel/pixel-settings";
+import { getLastLiveGatewayResult } from "@/server/payments/services/last-live-gateway-result";
+import { describeSslcommerzStatus } from "@/server/payments/utils/describe-gateway-status";
 
 export const dynamic = "force-dynamic";
 
-type IntegrationState = "connected" | "sandbox" | "live" | "not-configured" | "disabled";
+type IntegrationState = "connected" | "sandbox" | "live" | "not-configured" | "disabled" | "error";
 
 interface IntegrationCard {
   id: string;
@@ -40,6 +42,12 @@ export const GET = withAdminRoute(
   const sslConfigured = isSslcommerzConfigured();
   const sslLive = isSslcommerzLive();
   const sslLiveReady = isSslcommerzLiveReady();
+  const sslStatus = describeSslcommerzStatus({
+    configured: sslConfigured,
+    live: sslLive,
+    liveReady: sslLiveReady,
+    lastLive: sslConfigured && sslLive ? await getLastLiveGatewayResult() : null,
+  });
 
   let pixelSettings: Awaited<ReturnType<typeof getPixelSettings>> | null = null;
   try {
@@ -70,14 +78,8 @@ export const GET = withAdminRoute(
       name: "SSLCOMMERZ",
       category: "Payments",
       description: "Card, mobile banking and net-banking checkout with server-side validation.",
-      state: sslConfigured ? (sslLive ? "live" : "sandbox") : "not-configured",
-      detail: !sslConfigured
-        ? "Store ID / password missing"
-        : sslLive
-          ? sslLiveReady
-            ? "Live credentials verified"
-            : "Live mode selected — credentials need review"
-          : "Sandbox credentials active",
+      state: sslStatus.state,
+      detail: sslStatus.detail,
       href: "/admin/settings?tab=checkout",
       actionLabel: "Payment settings",
       restricted: !canConfigure,
@@ -97,16 +99,20 @@ export const GET = withAdminRoute(
       name: "Steadfast Courier",
       category: "Courier",
       description: "Primary delivery partner — booking, tracking and COD settlement.",
-      state: providers.steadfast?.configured
-        ? courierMode.mode === "live"
-          ? "live"
-          : "sandbox"
-        : "not-configured",
-      detail: providers.steadfast?.configured
-        ? courierMode.mode === "live"
-          ? "Live bookings enabled"
-          : "Mock mode (no real parcels booked)"
-        : "API key / secret missing",
+      state: !providers.steadfast?.configured
+        ? "not-configured"
+        : courierMode.mode !== "live"
+          ? "sandbox"
+          : courierMode.liveBookingEnabled && courierMode.hasCredentials
+            ? "live"
+            : "error",
+      detail: !providers.steadfast?.configured
+        ? "API key / secret missing"
+        : courierMode.mode !== "live"
+          ? "Mock mode (no real parcels booked)"
+          : courierMode.liveBookingEnabled && courierMode.hasCredentials
+            ? "Live bookings enabled"
+            : courierMode.reason || "Live mode is set, but booking is blocked",
       href: "/admin/settings?tab=courier",
       actionLabel: "Courier settings",
       restricted: !canConfigure,
@@ -224,7 +230,7 @@ export const GET = withAdminRoute(
     connected: integrations.filter((i) => i.state === "connected" || i.state === "live").length,
     sandbox: integrations.filter((i) => i.state === "sandbox").length,
     needsAttention: integrations.filter(
-      (i) => i.state === "not-configured" || i.state === "disabled"
+      (i) => i.state === "not-configured" || i.state === "disabled" || i.state === "error"
     ).length,
   };
 

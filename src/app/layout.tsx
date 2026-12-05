@@ -5,6 +5,7 @@ import { RootShell } from "@/components/layout/root-shell";
 import { getCategoryTree } from "@/server/categories/catalog-queries";
 import { FacebookPixel } from "@/components/analytics/facebook-pixel";
 import { getPixelSettings } from "@/server/meta/pixel/pixel-settings";
+import { isProductionEnvironment } from "@/server/env/app-environment";
 import { getPublicSiteUrl } from "@/lib/public-env";
 
 const poppins = Poppins({
@@ -61,7 +62,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${poppins.variable} ${lato.variable}`}>
       <body className="font-sans antialiased text-white bg-[#530911]" suppressHydrationWarning>
-        <FacebookPixel initialConfig={pixelSettings} />
+        {/* Local copies (next dev) never load the pixel, so their visits never reach Meta. */}
+        {isProductionEnvironment() && <FacebookPixel initialConfig={pixelSettings} />}
         <RootShell categoryTree={categoryTree}>{children}</RootShell>
       </body>
     </html>

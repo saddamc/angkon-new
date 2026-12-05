@@ -42,6 +42,10 @@ async function loadCheckoutConfig(): Promise<CheckoutConfig> {
   };
 }
 
+/** Shown when card or mobile payment could not be started and Cash on Delivery was selected instead. */
+export const ONLINE_PAYMENT_FALLBACK_MESSAGE =
+  "Online payment isn't available right now, so we've switched you to Cash on Delivery. Press Place order to confirm.";
+
 export function useCheckoutFlow() {
   const [mounted, setMounted] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -532,6 +536,13 @@ export function useCheckoutFlow() {
           // retrying or switching to Cash on Delivery starts a fresh order.
           idempotencyKeyRef.current = null;
         }
+        if (result?.code === "PAYMENT_INIT_FAILED") {
+          // The gateway refused to start a payment. Switch the shopper to Cash
+          // on Delivery instead of showing the gateway's own error text.
+          setPaymentMethod("cod");
+          setSubmitError(ONLINE_PAYMENT_FALLBACK_MESSAGE);
+          return;
+        }
         setSubmitError(
           result?.error ||
             (response.status >= 500
@@ -550,10 +561,8 @@ export function useCheckoutFlow() {
       // gateway session must exist. Never show the success screen otherwise.
       const isOnlineActive = activePaymentMethod !== "cod";
       if (isOnlineActive && !result.gatewayUrl) {
-        setSubmitError(
-          result.error ||
-            "Online payment could not be started. Please choose Cash on Delivery."
-        );
+        setPaymentMethod("cod");
+        setSubmitError(ONLINE_PAYMENT_FALLBACK_MESSAGE);
         return;
       }
 

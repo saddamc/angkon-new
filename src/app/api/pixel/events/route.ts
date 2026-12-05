@@ -5,6 +5,7 @@ import { getPixelSettings, DEFAULT_TENANT_ID } from "@/server/meta/pixel/pixel-s
 import { sendMetaCapiEvent, extractClientIp } from "@/server/meta/capi/meta-capi";
 import { clientIp, hashIp, rateLimitProgressive, createRateLimitResponse } from "@/server/security/rate-limit";
 import { getServerConfig } from "@/server/env/config";
+import { getAppEnvironment } from "@/server/env/app-environment";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,11 @@ const ALLOWED_STANDARD_EVENTS = new Set([
  * Stores verified browser events into the durable MetaEventLog collection.
  */
 export async function POST(request: NextRequest) {
+  // A local copy (next dev) shares the live database: never record its browser events.
+  if (getAppEnvironment() === "development") {
+    return NextResponse.json({ success: true, silenced: true, reason: "development" });
+  }
+
   try {
     // 1. Check content-length to prevent unbounded payload abuse (< 16KB)
     const contentLength = request.headers.get("content-length");

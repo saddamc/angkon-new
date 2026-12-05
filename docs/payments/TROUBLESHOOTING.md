@@ -20,6 +20,15 @@ Common issues, causes, and step-by-step resolution steps for the payment subsyst
 
 ---
 
+## Issue 1b: SSLCOMMERZ refuses to start a live payment
+
+**Symptom:** Admin → Integrations shows SSLCOMMERZ as **Not working**, with SSLCOMMERZ's reason (for example "Store Credential Error Or Store is De-active").
+**Cause:** The live store ID or password saved on the server is wrong, or SSLCOMMERZ has not activated the store. The card reads the latest live attempt in `payments` and its `gateway_session_created` / `gateway_session_failed` event; the store ID format alone never marks it as working.
+**What the shopper sees:** Checkout gets `PAYMENT_INIT_FAILED`, switches the payment method to Cash on Delivery and asks them to press Place order again. SSLCOMMERZ's own error text is not shown. The refused order is put on hold and its stock released.
+**Fix:** Check `SSLCOMMERZ_LIVE_STORE_ID` and `SSLCOMMERZ_LIVE_STORE_PASSWORD` in the server environment against the SSLCOMMERZ merchant panel, or ask SSLCOMMERZ to activate the store, then redeploy.
+
+---
+
 ## Issue 2: "Customer was charged by bank but order shows pending"
 
 **Symptom:** Customer returns without confirmation or closed their app during 2FA, but money was deducted.  

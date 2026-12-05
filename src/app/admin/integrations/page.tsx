@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 
-type IntegrationState = "connected" | "sandbox" | "live" | "not-configured" | "disabled";
+type IntegrationState = "connected" | "sandbox" | "live" | "not-configured" | "disabled" | "error";
 
 interface IntegrationCard {
   id: string;
@@ -60,6 +60,7 @@ const STATE_STYLE: Record<IntegrationState, { label: string; cls: string }> = {
     cls: "border-rose-200 bg-rose-50 text-rose-700",
   },
   disabled: { label: "Disabled", cls: "border-stone-200 bg-stone-100 text-stone-500" },
+  error: { label: "Not working", cls: "border-rose-200 bg-rose-50 text-rose-700" },
 };
 
 const CATEGORY_ORDER = ["Payments", "Courier", "Marketing", "Messaging", "Media", "Platform"];
@@ -215,8 +216,8 @@ export default function AdminIntegrationsPage() {
 
                       <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                         <p
-                          className={`truncate text-[10.5px] font-semibold ${
-                            item.state === "not-configured" ? "text-rose-600" : "text-gray-500"
+                          className={`line-clamp-2 text-[10.5px] font-semibold ${
+                            item.state === "not-configured" || item.state === "error" ? "text-rose-600" : "text-gray-500"
                           }`}
                           title={item.detail}
                         >

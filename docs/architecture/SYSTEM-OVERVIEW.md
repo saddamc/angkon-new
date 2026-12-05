@@ -72,3 +72,6 @@ ANGKON enforces strict separation across business concerns:
   email or phone; those are read from the order. A retry uses the stored values and fills gaps
   from the order's checkout context (`visitorContext`). Nothing is invented: an event without a
   real IP or user agent is sent without them. Tests: `tests/services/meta-queue-user-data.test.ts`.
+* A local copy (`next dev`) uses the live database, so it sends nothing to Meta: the browser
+  pixel is not loaded, `/api/pixel/events` stores nothing, and `sendMetaCapiEvent` neither logs
+  nor sends unless the event carries a test event code. Tests: `tests/meta-local-events-blocked.test.ts`.

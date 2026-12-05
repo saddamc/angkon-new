@@ -201,6 +201,16 @@ export async function sendMetaCapiEvent(
 ): Promise<MetaCapiResponse> {
   const safeTenant = tenantId || DEFAULT_TENANT_ID;
 
+  // A local copy (next dev) shares the live database: record and send nothing
+  // unless the caller tags the event as a Meta test event.
+  if (getAppEnvironment() === "development" && !event.testEventCode) {
+    return {
+      success: false,
+      status: "silenced",
+      error: "Not sent: local development copy. Real events are sent only by the live site.",
+    };
+  }
+
   // 1. Ensure event is recorded in durable ledger as 'queued'
   const logDoc = await queueMetaEventInLedger(event, "server", safeTenant);
   const logId = logDoc?._id ? String(logDoc._id) : undefined;

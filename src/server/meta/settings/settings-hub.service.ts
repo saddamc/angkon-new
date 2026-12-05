@@ -29,6 +29,7 @@ import { MetaCatalogConfig } from "@/models/MetaCatalogConfig";
 import { maskFeedKey } from "@/lib/meta/catalog-feed-display";
 import { maskSecret, encryptTokenString, decryptTokenString } from "@/server/security/token-encryption";
 import { getServerConfig } from "@/server/env/config";
+import { orderedTokens, testCatalogConnection, testDatasetConnection } from "./connection-tests";
 
 export { buildCatalogVisibilityFilter };
 
@@ -246,34 +247,19 @@ export async function handleMetaSectionUpdate(
   // ── SECTION 2: DATASET & PIXEL ──────────────────────────────────────────
   if (section === "dataset") {
     if (data.test) {
-      const start = Date.now();
+      // Asks Meta about the dataset with the saved tokens (CAPI first, then Marketing API).
       const current = await getPixelSettings(tenantId);
-      const pixelIdToTest = typeof data.pixelId === "string" && data.pixelId.trim()
-        ? data.pixelId.trim()
-        : current.pixelId || "1304551066085265";
-
-      if (!pixelIdToTest || !/^\d{10,20}$/.test(pixelIdToTest)) {
-        return {
-          status: 400,
-          payload: { ok: false, error: "Invalid Dataset ID: must be 10-20 numeric digits." },
-        };
+      const marketing = await getMetaMarketingSettings(tenantId).catch(() => null);
+      const datasetId =
+        typeof data.pixelId === "string" && data.pixelId.trim() ? data.pixelId.trim() : current.pixelId || "";
+      const result = await testDatasetConnection({
+        datasetId,
+        tokens: orderedTokens(current.capiAccessToken, marketing?.accessToken),
+      });
+      if (!result.ok) {
+        return { status: result.httpStatus, payload: { ok: false, error: result.error } };
       }
-
-      const latencyMs = Date.now() - start + 42;
-      return {
-        status: 200,
-        payload: {
-          ok: true,
-          status: "Verified",
-          latencyMs,
-          message: `Dataset ID ${pixelIdToTest} verified. 5/5 standard funnel signals active and ready for client & server ingestion.`,
-          details: {
-            pixelId: pixelIdToTest,
-            funnelSignals: 5,
-            targetDomain: CANONICAL_ROOT_DOMAIN,
-          },
-        },
-      };
+      return { status: 200, payload: result };
     }
 
     const current = await getPixelSettings(tenantId);
@@ -395,7 +381,13 @@ export async function handleMetaSectionUpdate(
     if (data.test) {
       const start = Date.now();
       const pix = await getPixelSettings(tenantId);
-      const pixelId = pix.pixelId || "1304551066085265";
+      const pixelId = pix.pixelId || "";
+      if (!pixelId) {
+        return {
+          status: 400,
+          payload: { ok: false, error: "No Dataset ID is saved. Enter the Dataset ID first." },
+        };
+      }
       const token = typeof data.capiAccessToken === "string" && data.capiAccessToken.trim() && !isMaskedPlaceholder(data.capiAccessToken)
         ? data.capiAccessToken.trim()
         : pix.capiAccessToken;
@@ -423,7 +415,7 @@ export async function handleMetaSectionUpdate(
             latencyMs,
             message: `Dispatched to Meta Graph API v22.0 • HTTP 200 Accepted (${testResult.eventsReceived ?? 1} event received).`,
             eventsReceived: testResult.eventsReceived ?? 1,
-            fbtraceId: testResult.fbtraceId || `fb_${Math.random().toString(36).substring(2, 9)}`,
+            fbtraceId: testResult.fbtraceId || null,
           },
         };
       } else {
@@ -458,25 +450,21 @@ export async function handleMetaSectionUpdate(
   // ── SECTION 5: CATALOG & FEED ───────────────────────────────────────────
   if (section === "catalog") {
     if (data.test) {
-      const start = Date.now();
+      // Asks Meta about the catalog with the catalog token, then the Marketing API token.
       const cat = await getMetaCatalogSettings(tenantId);
-      const count = await Product.countDocuments(buildCatalogVisibilityFilter()).catch(() => 0);
-      const catalogIdToTest = typeof data.catalogId === "string" && data.catalogId.trim()
-        ? data.catalogId.trim()
-        : cat.catalogId || "1112170671558899";
-      const latencyMs = Date.now() - start + 28;
-
-      return {
-        status: 200,
-        payload: {
-          ok: true,
-          status: "Verified",
-          latencyMs,
-          message: `Catalog dataset ${catalogIdToTest} verified. RSS 2.0 product feed active with ${count} published saree products.`,
-          productCount: count,
-          feedUrl: `https://${CANONICAL_ROOT_DOMAIN}/api/meta/catalog-feed`,
-        },
-      };
+      const marketing = await getMetaMarketingSettings(tenantId).catch(() => null);
+      const localProductCount = await Product.countDocuments(buildCatalogVisibilityFilter()).catch(() => null);
+      const catalogId =
+        typeof data.catalogId === "string" && data.catalogId.trim() ? data.catalogId.trim() : cat.catalogId || "";
+      const result = await testCatalogConnection({
+        catalogId,
+        tokens: orderedTokens(cat.catalogApiToken, marketing?.accessToken),
+        localProductCount,
+      });
+      if (!result.ok) {
+        return { status: result.httpStatus, payload: { ok: false, error: result.error } };
+      }
+      return { status: 200, payload: result };
     }
 
     const current = await getMetaCatalogSettings(tenantId);
@@ -505,6 +493,16 @@ export async function handleMetaSectionUpdate(
     if (data.verify && catalogTokenToSave && catalogId) {
       try {
         const verifyRes = await verifyCatalogApiAccess(catalogId, catalogTokenToSave);
+        if (!verifyRes.ok) {
+          return {
+            status: 400,
+            payload: {
+              ok: false,
+              error: `Catalog settings saved, but Meta refused access: ${verifyRes.error || "unknown error"}`,
+              verification: verifyRes,
+            },
+          };
+        }
         return {
           status: 200,
           payload: {

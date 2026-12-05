@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useMemo } from "react";
+import { moneyAxisSymbol, plottedSpend } from "@/lib/meta/overview-figures";
 import {
   AreaChart,
   Area,
@@ -34,6 +35,8 @@ interface PerformanceChartProps {
   activeMetrics?: Record<string, boolean>; // e.g. { events: true, revenue: false, ... }
   spendCurrency?: string;
   spendCurrencySymbol?: string;
+  /** BDT per unit of spendCurrency. Used to draw USD spend on the BDT revenue axis. */
+  spendToBdtRate?: number;
   primaryMetricKey?: string; // defaults to 'events' or first active metric
   height?: number;
   period?: string;
@@ -50,11 +53,13 @@ function MetaEventsTooltip({
   active,
   payload,
   spendCurrency,
+  spendToBdtRate,
   activeMetrics,
 }: {
   active?: boolean;
   payload?: any[];
   spendCurrency: string;
+  spendToBdtRate?: number;
   activeMetrics: Record<string, boolean>;
 }) {
   if (!active || !payload || !payload.length) return null;
@@ -151,7 +156,11 @@ function MetaEventsTooltip({
           </div>
           <span className="font-semibold text-slate-900">
             {spendCurrency === "USD"
-              ? `$${(pointData.spend || 0).toFixed(2)} USD`
+              ? `${(pointData.spend || 0).toFixed(2)} USD${
+                  spendToBdtRate
+                    ? ` (≈ ৳${Math.round((pointData.spend || 0) * spendToBdtRate).toLocaleString("en-BD")})`
+                    : ""
+                }`
               : `৳${Math.round(pointData.spend || 0).toLocaleString("en-BD")}`}
           </span>
         </div>
@@ -193,9 +202,15 @@ export function PerformanceChart({
   data,
   activeMetrics = { events: true },
   spendCurrency = "USD",
+  spendToBdtRate,
   primaryMetricKey = "events",
   height = 250,
 }: PerformanceChartProps) {
+  const hasAnyMetric = Object.values(activeMetrics).some(Boolean);
+  const shownMetrics = hasAnyMetric ? activeMetrics : { events: true };
+  const spendSharesAxisWithRevenue = Boolean(
+    (shownMetrics as Record<string, boolean>).revenue && (shownMetrics as Record<string, boolean>).spend
+  );
   const chartConfig = useMemo(
     () =>
       ({
@@ -240,11 +255,17 @@ export function PerformanceChart({
         revenue: d.revenue || 0,
         orders: d.orders || 0,
         spend: d.spend || 0,
+        // Drawn value: in BDT when it shares the axis with BDT revenue.
+        spendPlot: plottedSpend(d.spend || 0, {
+          currency: spendCurrency,
+          bdtPerUnit: spendToBdtRate,
+          sharesAxisWithRevenue: spendSharesAxisWithRevenue,
+        }),
         clicks: d.clicks || 0,
         impressions: d.impressions || 0,
       };
     });
-  }, [data]);
+  }, [data, spendCurrency, spendToBdtRate, spendSharesAxisWithRevenue]);
 
   // Clean Meta Y-Axis tick generation (0, 50, 100, 150, 200, 250, 300)
   // Determine if any active metrics are enabled, default to events
@@ -289,10 +310,10 @@ export function PerformanceChart({
   };
 
   const currencyScale = useMemo(() => {
-    const keys = (["revenue", "spend"] as const).filter(
-      (k) => effectiveActiveMetrics[k]
-    );
-    return computeAxisScale(keys.length ? [...keys] : ["revenue"], 100);
+    const keys = (["revenue", "spend"] as const)
+      .filter((k) => effectiveActiveMetrics[k])
+      .map((k) => (k === "spend" ? "spendPlot" : k));
+    return computeAxisScale(keys.length ? keys : ["revenue"], 100);
   }, [chartData, effectiveActiveMetrics]);
 
   const countScale = useMemo(() => {
@@ -302,12 +323,11 @@ export function PerformanceChart({
     return computeAxisScale(keys.length ? [...keys] : ["events"], 10);
   }, [chartData, effectiveActiveMetrics]);
 
-  const currencySymbol =
-    !effectiveActiveMetrics.revenue &&
-    effectiveActiveMetrics.spend &&
-    spendCurrency === "USD"
-      ? "$"
-      : "৳";
+  const currencySymbol = moneyAxisSymbol({
+    revenueShown: Boolean(effectiveActiveMetrics.revenue),
+    spendShown: Boolean(effectiveActiveMetrics.spend),
+    spendCurrency,
+  });
 
   const formatCurrencyTick = (v: number) => {
     if (v === 0) return "0";
@@ -446,6 +466,7 @@ export function PerformanceChart({
             content={
               <MetaEventsTooltip
                 spendCurrency={spendCurrency}
+                spendToBdtRate={spendToBdtRate}
                 activeMetrics={effectiveActiveMetrics}
               />
             }
@@ -519,7 +540,7 @@ export function PerformanceChart({
             <Area
               yAxisId="currency"
               type="monotone"
-              dataKey="spend"
+              dataKey="spendPlot"
               stroke="#F59E0B"
               strokeWidth={2}
               fill="url(#spendGrad)"
@@ -578,6 +599,25 @@ export function PerformanceChart({
           )}
         </AreaChart>
       </ChartContainer>
+      {/* Legend: which line is which, and the unit of each axis */}
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
+        {(Object.keys(chartConfig) as Array<keyof typeof chartConfig>)
+          .filter((key) => effectiveActiveMetrics[key])
+          .map((key) => (
+            <span key={key} className="inline-flex items-center gap-1.5">
+              <span
+                className="h-2 w-2 rounded-full shrink-0"
+                style={{ backgroundColor: chartConfig[key].color }}
+              />
+              {key === "spend" && spendSharesAxisWithRevenue && spendCurrency === "USD"
+                ? `Meta Ad Spend (shown in ৳ at ${spendToBdtRate ?? "—"} BDT/USD)`
+                : chartConfig[key].label}
+            </span>
+          ))}
+        {hasCurrencySeries && hasCountSeries && (
+          <span className="text-slate-400">Left axis: {currencySymbol} · Right axis: counts</span>
+        )}
+      </div>
     </div>
   );
 }

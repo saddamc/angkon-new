@@ -25,6 +25,8 @@ import { testMetaCapiConnection } from "@/server/meta/capi/meta-capi";
 import { MetaSyncSnapshot } from "@/models/MetaSyncSnapshot";
 import { Settings } from "@/models/Settings";
 import { Product } from "@/models/Product";
+import { MetaCatalogConfig } from "@/models/MetaCatalogConfig";
+import { maskFeedKey } from "@/lib/meta/catalog-feed-display";
 import { maskSecret, encryptTokenString, decryptTokenString } from "@/server/security/token-encryption";
 import { getServerConfig } from "@/server/env/config";
 
@@ -45,6 +47,7 @@ export async function getAggregatedMetaSettings(tenantId: string) {
     catalogCount,
     bizSettingsDoc,
     catalogSettings,
+    catalogConfigDoc,
   ] = await Promise.all([
     getPixelSettings(tenantId),
     getPublicMetaMarketingSettings(tenantId),
@@ -60,7 +63,11 @@ export async function getAggregatedMetaSettings(tenantId: string) {
     Product.countDocuments(buildCatalogVisibilityFilter()).catch(() => 0),
     Settings.findOne({ tenantId, key: "meta_business" }).lean(),
     getMetaCatalogSettings(tenantId).catch(() => null),
+    MetaCatalogConfig.findOne({ tenantId }).select("feedUrl").lean().catch(() => null),
   ]);
+  // The URL Meta fetches is the registered one; its feed key is masked before it leaves the server.
+  const registeredFeedUrl =
+    catalogConfigDoc && typeof catalogConfigDoc.feedUrl === "string" ? catalogConfigDoc.feedUrl.trim() : "";
 
   const activeDomain = domains.find((d) => d.isPrimary) || domains[0];
   const isDomainVerified = Boolean(
@@ -148,7 +155,9 @@ export async function getAggregatedMetaSettings(tenantId: string) {
     },
     catalog: {
       catalogId: catalogSettings?.catalogId || "",
-      feedUrl: `https://${CANONICAL_ROOT_DOMAIN}/api/meta/catalog-feed`,
+      feedUrl: registeredFeedUrl
+        ? maskFeedKey(registeredFeedUrl)
+        : `https://www.${CANONICAL_ROOT_DOMAIN}/api/meta/catalog-feed`,
       hasCatalogApiToken: Boolean(catalogSettings?.catalogApiToken),
       maskedCatalogApiToken: maskSecret(catalogSettings?.catalogApiToken || ""),
       hasFeedKey: Boolean(feedKey),

@@ -86,7 +86,9 @@ test("Invariant 2: Three Independent Diagnostic Pillars exist in Domain page", (
 
   // Pillar 1: DNS TXT
   assert.ok(pageContent.includes("Pillar 1: DNS TXT"), "Pillar 1 DNS TXT must be present");
-  assert.ok(pageContent.includes("Namecheap"), "Namecheap DNS provider must be referenced");
+  // The DNS host comes from the live nameserver lookup (it moved to Cloudflare), never a fixed name.
+  assert.ok(pageContent.includes("checkResult?.dnsProvider"), "DNS provider must come from the live lookup");
+  assert.ok(!pageContent.includes("Namecheap"), "the page must not hard-code a DNS provider");
 
   // Pillar 2: HTML Meta Tag
   assert.ok(pageContent.includes("Pillar 2: HTML Meta Tag"), "Pillar 2 HTML Meta Tag must be present");

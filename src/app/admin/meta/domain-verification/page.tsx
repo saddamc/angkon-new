@@ -314,6 +314,10 @@ export default function MetaDomainVerificationPage() {
   const dnsSnippet = `facebook-domain-verification=${verificationToken}`;
   const metaTagSnippet = `<meta name="facebook-domain-verification" content="${verificationToken}" />`;
   const rootDomain = checkResult?.domain || "angkon.net";
+  // DNS host from the live nameserver lookup; generic wording when it is unknown.
+  const dnsProvider =
+    checkResult?.dnsProvider && checkResult.dnsProvider !== "Unknown" ? checkResult.dnsProvider : "";
+  const dnsHostLabel = dnsProvider || "your DNS host";
   const isOwnershipVerified = Boolean(checkResult?.metaOwnershipVerified);
   const isDnsDetected = checkResult?.dnsStatus === "DETECTED";
   const isHtmlDetected = checkResult?.htmlStatus === "DETECTED";
@@ -335,14 +339,14 @@ export default function MetaDomainVerificationPage() {
           label: "VERIFIED & ACTIVE",
           badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
           dotClass: "bg-emerald-500",
-          desc: "Confirmed in Meta Business Manager and verified locally via Namecheap DNS TXT records.",
+          desc: `Confirmed in Meta Business Manager and verified locally via the DNS TXT record at ${dnsHostLabel}.`,
         };
       case "DNS_DETECTED":
         return {
           label: "DNS RECORD DETECTED",
           badgeClass: "bg-blue-50 text-blue-700 border-blue-200",
           dotClass: "bg-blue-500",
-          desc: "Valid TXT record detected on Namecheap apex. Awaiting ownership confirmation in Meta Business Manager.",
+          desc: `Valid TXT record detected at ${dnsHostLabel}. Awaiting ownership confirmation in Meta Business Manager.`,
         };
       case "PENDING_META":
         return {
@@ -356,14 +360,14 @@ export default function MetaDomainVerificationPage() {
           label: "DNS TOKEN MISMATCH",
           badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
           dotClass: "bg-rose-500",
-          desc: "A TXT record was detected on Namecheap, but the token does not match the configured verification key.",
+          desc: `A TXT record was detected at ${dnsHostLabel}, but the token does not match the configured verification key.`,
         };
       case "FAILED":
         return {
           label: "VERIFICATION FAILED",
           badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
           dotClass: "bg-rose-500",
-          desc: "DNS record missing or unresolvable across recent checks. Confirm records on Namecheap cPanel.",
+          desc: `DNS record missing or unresolvable across recent checks. Check the TXT record at ${dnsHostLabel}.`,
         };
       case "NEEDS_VERIFICATION":
       default:
@@ -467,7 +471,7 @@ export default function MetaDomainVerificationPage() {
               Domain Ownership &amp; Aggregated Event Measurement (AEM)
             </h2>
             <p className="text-xs text-slate-500 leading-relaxed max-w-2xl">
-              Monitor apex domain verification, live Namecheap DNS TXT record propagation, and iOS 14.5+ conversion priority tiers for <strong>{rootDomain}</strong>. All configuration and token edits are centralized in Meta Suite Settings.
+              Monitor apex domain verification, live DNS TXT record propagation, and iOS 14.5+ conversion priority tiers for <strong>{rootDomain}</strong>. All configuration and token edits are centralized in Meta Suite Settings.
             </p>
           </div>
         </div>
@@ -566,7 +570,7 @@ export default function MetaDomainVerificationPage() {
           </div>
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
             <span className="text-slate-400 text-[11px]">DNS Provider</span>
-            <span className="text-slate-700 font-semibold text-[11px]">Namecheap Apex</span>
+            <span className="text-slate-700 font-semibold text-[11px]">{dnsProvider || "Unknown"}</span>
           </div>
         </div>
 
@@ -584,7 +588,7 @@ export default function MetaDomainVerificationPage() {
               {checkResult?.lifecycleState === "VERIFIED"
                 ? "Meta & DNS Confirmed"
                 : checkResult?.lifecycleState === "DNS_DETECTED"
-                ? "Namecheap DNS Detected"
+                ? "DNS Record Detected"
                 : "Awaiting Verification"}
             </div>
             <div className="text-[11px] text-slate-500 mt-1 truncate">
@@ -701,7 +705,7 @@ export default function MetaDomainVerificationPage() {
                   Host: @ | Type: TXT
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                  {checkResult?.lastDetails || "Querying live DNS TXT records directly on Namecheap..."}
+                  {checkResult?.lastDetails || "Querying live DNS TXT records..."}
                 </p>
               </div>
               <div className="p-2.5 rounded-lg bg-white border border-slate-200/80 text-[11px] space-y-1">
@@ -722,7 +726,7 @@ export default function MetaDomainVerificationPage() {
 
             <div className="pt-3 border-t border-slate-200/60 space-y-2">
               <div className="text-[11px] text-slate-500 flex items-center justify-between">
-                <span>Provider: <strong>Namecheap</strong></span>
+                <span>Provider: <strong>{dnsProvider || "Unknown"}</strong></span>
                 <span>Records: <strong>{checkResult?.lastExaminedRecords?.length || 0}</strong></span>
               </div>
               <div className="flex items-center justify-between gap-2">
@@ -732,7 +736,7 @@ export default function MetaDomainVerificationPage() {
                   disabled={recheckingDns}
                   className="w-full text-center py-1.5 px-3 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold cursor-pointer disabled:opacity-40 transition"
                 >
-                  {recheckingDns ? "Querying Namecheap..." : "Re-check DNS"}
+                  {recheckingDns ? "Querying DNS..." : "Re-check DNS"}
                 </button>
               </div>
             </div>
@@ -882,7 +886,7 @@ export default function MetaDomainVerificationPage() {
           </div>
         </div>
 
-        {/* Collapsible Technical Details: Code Snippets & Namecheap Records Inspector */}
+        {/* Collapsible Technical Details: Code Snippets & DNS Records Inspector */}
         {showTechnicalDetails && (
           <div className="space-y-4 pt-4 border-t border-slate-200/80 animate-in fade-in-0 duration-150">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -891,7 +895,7 @@ export default function MetaDomainVerificationPage() {
                 <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
                   <span className="flex items-center gap-1.5">
                     <Server className="h-3.5 w-3.5 text-slate-600" />
-                    <span>DNS TXT Record Spec (Namecheap Advanced DNS)</span>
+                    <span>DNS TXT Record Spec ({dnsHostLabel})</span>
                   </span>
                   <button
                     type="button"
@@ -906,7 +910,7 @@ export default function MetaDomainVerificationPage() {
                   {dnsSnippet}
                 </pre>
                 <p className="text-[11px] text-slate-500 leading-normal">
-                  In Namecheap cPanel or Advanced DNS, add a <strong>TXT Record</strong> with Host: <code>@</code> and Value: <code>{dnsSnippet}</code>. TTL can be set to Automatic or 1 min for fast propagation.
+                  At {dnsHostLabel}, add a <strong>TXT Record</strong> with Host: <code>@</code> and Value: <code>{dnsSnippet}</code>. TTL can be set to Automatic or 1 min for fast propagation.
                 </p>
               </div>
 
@@ -935,7 +939,7 @@ export default function MetaDomainVerificationPage() {
               </div>
             </div>
 
-            {/* Live Namecheap TXT Records Inspector */}
+            {/* Live TXT Records Inspector */}
             {checkResult && checkResult.lastExaminedRecords && checkResult.lastExaminedRecords.length > 0 && (
               <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-2">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-800">
@@ -1158,7 +1162,7 @@ export default function MetaDomainVerificationPage() {
 
                   <p className="text-[11px] text-slate-600">
                     {item.isGrouped
-                      ? `${item.groupCount} routine scheduled checks confirmed Namecheap DNS TXT records without changes.`
+                      ? `${item.groupCount} routine scheduled checks confirmed the DNS TXT record without changes.`
                       : item.details || "Domain verification event executed."}
                   </p>
 

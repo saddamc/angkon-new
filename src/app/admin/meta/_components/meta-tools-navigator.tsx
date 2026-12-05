@@ -9,7 +9,7 @@ interface MetaToolsNavigatorProps {
 }
 
 export function MetaToolsNavigator({ overview }: MetaToolsNavigatorProps) {
-  const { totalCapturedEvents } = overview;
+  const { totalCapturedEvents, catalogCount } = overview;
 
   return (
     <div className="space-y-3">
@@ -128,7 +128,7 @@ export function MetaToolsNavigator({ overview }: MetaToolsNavigatorProps) {
                 </div>
               </div>
               <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200 font-mono">
-                16 Products
+                {catalogCount === null ? "Products" : `${catalogCount} Products`}
               </span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed pt-1">

@@ -2,24 +2,29 @@
 
 import { Scale, CheckCircle2, Info } from "lucide-react";
 import { InfoPopover } from "@/components/admin/meta/info-popover";
+import Link from "next/link";
 import type { MetaOverviewState } from "../_types/meta-overview.types";
+import { OVERVIEW_PERIOD_LABELS } from "@/lib/meta/overview-figures";
 
 interface MetaReconciliationTableProps {
   overview: MetaOverviewState;
 }
 
 export function MetaReconciliationTable({ overview }: MetaReconciliationTableProps) {
-  const { analyticsData, stats, isMarketingConnected } = overview;
+  const { analyticsData, stats, isMarketingConnected, analyticsPeriod } = overview;
+  const periodLabel = OVERVIEW_PERIOD_LABELS[analyticsPeriod].toLowerCase();
 
   const totalOrders = analyticsData?.orders.total ?? 0;
   const completedOrders = analyticsData?.orders.completed ?? 0;
   const grossRevenue = analyticsData?.revenue.total ?? 0;
   const purchaseSignals = stats?.Purchase ?? 0;
-  const totalLast30d = stats?.last30d ?? 0;
+  // Production events (browser + server copies) in the selected period.
+  const totalEventsInPeriod = stats?.total ?? 0;
   const adSpendTotal = analyticsData?.adSpend?.total ?? 0;
   const adSpendCurrency = analyticsData?.adSpend?.currency ?? "USD";
   const adSpendBdt = analyticsData?.adSpend?.totalInBdt ?? 0;
   const blendedRoas = analyticsData?.adSpend?.blendedRoas ?? 0;
+  const exchangeRate = analyticsData?.adSpend?.exchangeRate ?? 120;
 
   return (
     <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs space-y-3">
@@ -56,12 +61,12 @@ export function MetaReconciliationTable({ overview }: MetaReconciliationTablePro
             {totalOrders.toLocaleString()} {totalOrders === 1 ? "order" : "orders"}
           </strong>{" "}
           ({completedOrders.toLocaleString()} completed, gross revenue{" "}
-          <strong>৳{grossRevenue.toLocaleString("en-BD")} BDT</strong>) for the selected window.{" "}
-          <strong>{purchaseSignals.toLocaleString()} Purchase signals</strong> are logged in{" "}
+          <strong>৳{grossRevenue.toLocaleString("en-BD")} BDT</strong>) for {periodLabel}.{" "}
+          <strong>{purchaseSignals.toLocaleString()} Purchase events</strong> are logged in{" "}
           <code className="font-mono text-[10.5px] bg-white px-1.5 py-0.5 rounded border border-blue-200">
             metaeventlogs
           </code>{" "}
-          ({totalLast30d.toLocaleString()} total events in the last 30 days).{" "}
+          ({totalEventsInPeriod.toLocaleString()} events in total for {periodLabel}, browser and server copies counted separately).{" "}
           {isMarketingConnected && adSpendTotal > 0 ? (
             <>
               Meta Ad Spend is{" "}
@@ -75,9 +80,9 @@ export function MetaReconciliationTable({ overview }: MetaReconciliationTablePro
             </>
           ) : (
             <>
-              No active Meta Ad Spend is synced for this period (
-              {isMarketingConnected ? "৳0.00" : "Marketing API not connected"}), so all realized revenue is{" "}
-              <strong>100% Organic / Direct</strong>.
+              {isMarketingConnected
+                ? "No Meta ad spend is recorded for this period."
+                : "The Meta Marketing API is not connected, so ad spend is not available."}
             </>
           )}
         </p>
@@ -106,7 +111,7 @@ export function MetaReconciliationTable({ overview }: MetaReconciliationTablePro
                   : "—"}
               </td>
               <td className="py-2.5 px-4 text-slate-600">
-                {purchaseSignals > 0 ? `${purchaseSignals.toLocaleString()} telemetry signals` : "0 signals"}
+                {`${purchaseSignals.toLocaleString()} Purchase ${purchaseSignals === 1 ? "event" : "events"}`}
               </td>
               <td className="py-2.5 px-4 text-slate-500">
                 {analyticsData
@@ -125,14 +130,14 @@ export function MetaReconciliationTable({ overview }: MetaReconciliationTablePro
               <td className="py-2.5 px-4 font-bold text-blue-700">
                 {analyticsData ? `৳${grossRevenue.toLocaleString("en-BD")} BDT` : "—"}
               </td>
-              <td className="py-2.5 px-4 text-slate-600">
-                {adSpendTotal > 0
-                  ? `$${adSpendTotal.toFixed(2)} ${adSpendCurrency} Ad Spend`
-                  : "৳0.00"}
+              <td className="py-2.5 px-4 text-slate-600 font-sans">
+                <Link href="/admin/meta/ads" className="text-blue-700 hover:underline">
+                  See Ads &amp; Attribution
+                </Link>
               </td>
-              <td className="py-2.5 px-4 text-slate-500">First-Party Realized</td>
+              <td className="py-2.5 px-4 text-slate-500">—</td>
               <td className="py-2.5 pl-4 text-right font-sans font-medium text-blue-700">
-                100% Verified Bank/COD
+                {grossRevenue > 0 ? "Store-verified" : "No revenue in range"}
               </td>
             </tr>
             <tr>
@@ -152,7 +157,7 @@ export function MetaReconciliationTable({ overview }: MetaReconciliationTablePro
                   ? `${adSpendCurrency === "USD" ? "$" : "৳"}${adSpendTotal.toFixed(2)} ${adSpendCurrency}`
                   : "$0.00 USD"}
               </td>
-              <td className="py-2.5 px-4 text-slate-500">Rate: 1 USD ≈ 120 BDT</td>
+              <td className="py-2.5 px-4 text-slate-500">Rate: 1 USD ≈ {exchangeRate} BDT</td>
               <td className="py-2.5 pl-4 text-right font-sans font-medium text-amber-700">
                 {isMarketingConnected ? "Dual-Currency Reconciled" : "Awaiting Ad Account"}
               </td>
@@ -165,18 +170,20 @@ export function MetaReconciliationTable({ overview }: MetaReconciliationTablePro
               <td className="py-2.5 px-4 font-bold text-emerald-700">
                 {blendedRoas > 0
                   ? `${blendedRoas.toFixed(2)}x (First-Party MER)`
-                  : "— (Organic)"}
-              </td>
-              <td className="py-2.5 px-4 text-slate-600">
-                {blendedRoas > 0
-                  ? `${(blendedRoas * 1.12).toFixed(2)}x (Claimed)`
                   : "—"}
               </td>
-              <td className="py-2.5 px-4 text-slate-500">Multi-touch deduplicated</td>
+              <td className="py-2.5 px-4 text-slate-600 font-sans">
+                <Link href="/admin/meta/ads" className="text-blue-700 hover:underline">
+                  See Ads &amp; Attribution
+                </Link>
+              </td>
+              <td className="py-2.5 px-4 text-slate-500">Store revenue ÷ ad spend</td>
               <td className="py-2.5 pl-4 text-right font-sans font-medium text-emerald-700">
                 {blendedRoas > 0
                   ? `${blendedRoas.toFixed(2)}x Blended ROAS`
-                  : "100% Organic Revenue"}
+                  : adSpendTotal > 0
+                  ? "No store revenue yet"
+                  : "No ad spend in range"}
               </td>
             </tr>
           </tbody>

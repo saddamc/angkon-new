@@ -1882,7 +1882,7 @@ export function AddDomainModal({
                 className="sr-only"
               />
               <span className="block text-xs font-bold text-slate-900 mb-0.5">DNS TXT Record</span>
-              <span className="text-[11px] text-slate-500">Recommended for apex domains on Namecheap</span>
+              <span className="text-[11px] text-slate-500">Recommended for apex domains</span>
             </label>
 
             <label
@@ -2028,7 +2028,7 @@ export function ConfigureDomainTokenModal({
           </div>
           <div className="flex items-center justify-between text-slate-600">
             <span>DNS Apex Authority:</span>
-            <span className="font-medium text-slate-800">Namecheap DNS</span>
+            <span className="font-medium text-slate-800">Your DNS host (Cloudflare)</span>
           </div>
         </div>
 

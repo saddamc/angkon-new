@@ -212,6 +212,7 @@ export function MetaKpiSection({ overview }: MetaKpiSectionProps) {
           activeMetrics={activeMetrics}
           spendCurrency={analyticsData?.adSpend?.currency || "USD"}
           spendCurrencySymbol={analyticsData?.adSpend?.currencySymbol || "$"}
+          spendToBdtRate={analyticsData?.adSpend?.exchangeRate}
         />
       </div>
     </div>

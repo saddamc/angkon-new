@@ -87,6 +87,11 @@ export function resolveTelemetrySinceDate(
   if (period === "7d") {
     return getAnalyticsPeriodRange("7d", now).start;
   }
+  if (period === "30d") {
+    // Same window as the store analytics, so the Overview's event counts and
+    // revenue cover identical days.
+    return getAnalyticsPeriodRange("30d", now).start;
+  }
   if (period === "28d") {
     const since = new Date(now);
     since.setUTCDate(since.getUTCDate() - 28);

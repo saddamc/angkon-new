@@ -70,7 +70,7 @@ test("Catalog Feed Page: Phase 4 & 7 — Meta Import & Scheduled Feed Monitoring
   assert.ok(catalogPage.includes("Fetch Meta Telemetry"), "Provides 'Fetch Meta Telemetry' button");
   assert.ok(catalogPage.includes("checkImportStatusFromMeta"), "Wires checkImportStatusFromMeta API handler");
   assert.ok(catalogPage.includes("Scheduled Feed Registration"), "Scheduled feed section present");
-  assert.ok(catalogPage.includes("Daily at 04:00 AM BD Time"), "Displays daily 04:00 AM BD Time crawl schedule");
+  assert.ok(catalogPage.includes("describeFeedSchedule(metaConfig?.feedSchedule)"), "Displays the crawl schedule computed from the saved feed schedule (UTC + Bangladesh time)");
   assert.ok(catalogPage.includes("Next Expected Meta Fetch"), "Computes next expected fetch time");
 });
 

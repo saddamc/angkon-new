@@ -1,9 +1,9 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
+import { lookupNameservers, providerFromNameservers } from "@/server/meta/domain/dns-provider";
 import { requireSuperAdminSession } from "@/server/auth/admin-auth";
 import {
   CANONICAL_ROOT_DOMAIN,
   CANONICAL_SITE_URL,
-  CANONICAL_NAMESERVERS,
   listTenantDomains,
   checkDomainHealth,
   recordOwnershipConfirmation,
@@ -79,6 +79,9 @@ export async function GET(request: NextRequest) {
       ? `${rawToken.slice(0, 10)}${"•".repeat(Math.max(0, rawToken.length - 10))}`
       : "Not configured";
 
+    // Live nameservers, so the page names the DNS host that really serves the domain.
+    const liveNameservers = await lookupNameservers(activeDomainDoc.domain);
+
     const lastCheckTime = activeDomainDoc.lastCheckedAt
       ? new Date(activeDomainDoc.lastCheckedAt).getTime()
       : Date.now();
@@ -93,8 +96,8 @@ export async function GET(request: NextRequest) {
         activeDomainDoc.metaOwnershipStatus === "VERIFIED"
       ),
       isPrimary: activeDomainDoc.isPrimary,
-      nameservers: CANONICAL_NAMESERVERS,
-      dnsProvider: "Namecheap",
+      nameservers: liveNameservers,
+      dnsProvider: providerFromNameservers(liveNameservers),
       verificationToken: rawToken,
       maskedToken,
       verificationMethod: activeDomainDoc.verificationMethod,

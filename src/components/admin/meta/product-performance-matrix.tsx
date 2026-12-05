@@ -148,7 +148,7 @@ export function ProductPerformanceMatrix() {
             />
           </div>
           <p className="text-xs text-slate-500 leading-relaxed max-w-3xl">
-            Live e-commerce telemetry identifying which sarees drive profit, which products shoppers abandon in cart, and where Meta advertising budget should be allocated.
+            Live e-commerce telemetry identifying which products drive profit, which products shoppers abandon in cart, and where Meta advertising budget should be allocated.
           </p>
         </div>
 
@@ -342,7 +342,7 @@ export function ProductPerformanceMatrix() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by saree name, SKU, or category..."
+            placeholder="Search by product name, SKU, or category..."
             className="w-full h-9 pl-9 pr-3.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#1877F2] focus:ring-2 focus:ring-blue-100 transition shadow-2xs"
           />
         </div>
@@ -381,7 +381,7 @@ export function ProductPerformanceMatrix() {
         <table className="w-full text-left text-xs border-collapse">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/80 text-[10.5px] uppercase font-bold text-slate-500 tracking-wider">
-              <th className="py-3 px-4">Saree Product</th>
+              <th className="py-3 px-4">Product</th>
               <th className="py-3 px-3">Price</th>
               <th className="py-3 px-3 text-center">Telemetry Funnel (Views → Carts → Orders)</th>
               <th className="py-3 px-3 text-center">Conversion</th>
@@ -402,7 +402,7 @@ export function ProductPerformanceMatrix() {
             ) : filteredProducts.length === 0 ? (
               <tr>
                 <td colSpan={8} className="py-12 text-center text-xs text-slate-500">
-                  No saree products matched the selected filters.
+                  No products matched the selected filters.
                 </td>
               </tr>
             ) : (
@@ -416,7 +416,7 @@ export function ProductPerformanceMatrix() {
                     key={p.id}
                     className="hover:bg-slate-50/70 transition-colors group"
                   >
-                    {/* Saree Product */}
+                    {/* Product */}
                     <td className="py-3 px-4 max-w-xs">
                       <div className="flex items-center gap-3">
                         <div className="relative h-12 w-12 rounded-xl border border-slate-200/80 bg-slate-100 overflow-hidden shrink-0">

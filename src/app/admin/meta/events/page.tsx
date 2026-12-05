@@ -156,6 +156,8 @@ export default function MetaEventsConsolidatedPage() {
   const [eventChannelStats, setEventChannelStats] = useState<
     Record<string, { browser: number; server: number }>
   >({});
+  // Last production event time per event name, across the whole window.
+  const [eventLastSeen, setEventLastSeen] = useState<Record<string, string>>({});
   const [metaVolumes, setMetaVolumes] = useState<Record<string, number>>({});
   const [metaVolumesStatus, setMetaVolumesStatus] = useState<
     "loading" | "ready" | "no-permission" | "error"
@@ -245,6 +247,7 @@ export default function MetaEventsConsolidatedPage() {
         setEvents(e.events || []);
         if (e.stats) setEventStats(e.stats);
         if (e.eventChannelStats) setEventChannelStats(e.eventChannelStats);
+        setEventLastSeen(e.eventLastSeen || {});
         if (e.deliveryStats) setDeliveryStats(e.deliveryStats);
         if (e.deduplicationStats) setDeduplicationStats(e.deduplicationStats);
         if (e.channelStats) setChannelStats(e.channelStats);
@@ -556,16 +559,20 @@ export default function MetaEventsConsolidatedPage() {
 
   // Helper for human-readable relative time
   const getEventTimeAgo = useCallback((eventName: string): string => {
-    const matching = events.find(
+    const ledgerKey = Object.keys(eventLastSeen).find(
+      (name) => name.toLowerCase() === eventName.toLowerCase()
+    );
+    const sampled = events.find(
       (e) => e.name.toLowerCase() === eventName.toLowerCase()
     );
-    if (!matching || !matching.timestamp) return "No events recorded";
-    const diffSec = Math.floor((Date.now() - new Date(matching.timestamp).getTime()) / 1000);
+    const lastTimestamp = (ledgerKey && eventLastSeen[ledgerKey]) || sampled?.timestamp;
+    if (!lastTimestamp) return "No events recorded";
+    const diffSec = Math.floor((Date.now() - new Date(lastTimestamp).getTime()) / 1000);
     if (diffSec < 60) return "Just now";
     if (diffSec < 3600) return `Last received ${Math.floor(diffSec / 60)}m ago`;
     if (diffSec < 86400) return `Last received ${Math.floor(diffSec / 3600)}h ago`;
     return `Last received ${Math.floor(diffSec / 86400)}d ago`;
-  }, [events]);
+  }, [events, eventLastSeen]);
 
   // Helper for channel distribution per event. Uses full-ledger counts from
   // the API; the recent-events sample is only a fallback.

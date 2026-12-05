@@ -816,7 +816,7 @@ function CentralizedMetaSettingsContent() {
             <div className="flex items-center gap-2 text-xs font-medium text-amber-900">
               <Lock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
               <span>
-                Configured in the <strong>.env file</strong> (zero database connection overhead). Changes are locked in the admin interface to protect serverless database stability and prevent Atlas pool spikes.
+                Configured in the <strong>.env file</strong> on the server, so it cannot be changed here. To change it, update the environment variable in Coolify and redeploy.
               </span>
             </div>
           }
@@ -1189,7 +1189,7 @@ function CentralizedMetaSettingsContent() {
               auto: true,
             },
             {
-              label: "Public feed URL",
+              label: "Feed URL registered with Meta",
               value: data?.catalog.feedUrl || "—",
               isSet: Boolean(data?.catalog.feedUrl),
               mono: true,
@@ -1335,7 +1335,7 @@ function CentralizedMetaSettingsContent() {
                   ) : (
                     <Play className="h-3.5 w-3.5 fill-emerald-700 text-emerald-700" />
                   )}
-                  <span>{testingSection === "domain" ? "Querying Namecheap DNS..." : "Test Live DNS TXT Lookup"}</span>
+                  <span>{testingSection === "domain" ? "Querying DNS..." : "Test Live DNS TXT Lookup"}</span>
                 </button>
 
                 <button
@@ -1366,7 +1366,7 @@ function CentralizedMetaSettingsContent() {
               {expandedDetails["domain"] && (
                 <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-xs">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Domain Verification &amp; Namecheap Apex DNS Record
+                    Domain Verification &amp; Apex DNS TXT Record
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -1374,7 +1374,7 @@ function CentralizedMetaSettingsContent() {
                       <span className="break-all font-mono text-xs text-slate-800">
                         facebook-domain-verification={domainToken || "<your-meta-verification-token>"}
                       </span>
-                      <div className="text-[11px] text-slate-500">Host: @ • TTL: Automatic / 300s on Namecheap DNS.</div>
+                      <div className="text-[11px] text-slate-500">Host: @ • TTL: Automatic / 300s at your DNS host (currently Cloudflare).</div>
                     </div>
                     <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3">
                       <span className="block text-[10px] font-bold uppercase text-slate-400">Alternative HTML Meta Injection</span>
@@ -1537,36 +1537,15 @@ function CentralizedMetaSettingsContent() {
           onCancel={() => {}}
           rows={[
             {
-              label: "Event reporting",
-              value: `Every ${data?.sync.intervals.eventsReportingMinutes ?? 10} min`,
+              label: "What the daily sync covers",
+              value: "Integrations, assets, event counts, last 30 days of ad spend, match quality (EMQ)",
               isSet: true,
               readOnly: true,
               auto: true,
             },
             {
-              label: "Integrations health check",
-              value: `Every ${data?.sync.intervals.integrationsVerificationMinutes ?? 20} min`,
-              isSet: true,
-              readOnly: true,
-              auto: true,
-            },
-            {
-              label: "Asset relationships",
-              value: `Every ${data?.sync.intervals.assetRelationshipsMinutes ?? 45} min`,
-              isSet: true,
-              readOnly: true,
-              auto: true,
-            },
-            {
-              label: "Dataset quality (EMQ)",
-              value: `Every ${data?.sync.intervals.datasetQualityHours ?? 12} hours`,
-              isSet: true,
-              readOnly: true,
-              auto: true,
-            },
-            {
-              label: "Production cron schedule",
-              value: "0 0 * * * (/api/cron/meta-sync - daily)",
+              label: "Production schedule",
+              value: "Coolify scheduled task, 0 0 * * * (/api/cron/meta-sync, daily)",
               isSet: true,
               mono: true,
               readOnly: true,
@@ -1620,7 +1599,7 @@ function CentralizedMetaSettingsContent() {
                   <span>{expandedDetails["sync"] ? "Hide Technical Details" : "Show Technical Details"}</span>
                 </button>
 
-                <span className="ml-auto font-mono text-[11px] text-slate-400">Vercel Cron: Daily cadence</span>
+                <span className="ml-auto font-mono text-[11px] text-slate-400">Coolify scheduled task: daily</span>
               </div>
 
               {expandedDetails["sync"] && (

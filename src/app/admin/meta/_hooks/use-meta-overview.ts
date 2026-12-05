@@ -69,7 +69,7 @@ export function useMetaOverview(): MetaOverviewState {
       [
         "Gross Store Revenue",
         `৳${analyticsData.revenue.total.toLocaleString("en-BD")}`,
-        `৳${Math.round((analyticsData.adSpend?.total || 0) * (analyticsData.adSpend?.blendedRoas || 1)).toLocaleString("en-BD")}`,
+        "See Ads & Attribution (Meta-reported purchase value)",
         "BDT",
         "100% verified cash & digital payments received via SSLCommerz / COD.",
       ],
@@ -80,19 +80,19 @@ export function useMetaOverview(): MetaOverviewState {
           : "$0.00",
         analyticsData.adSpend ? `$${analyticsData.adSpend.total.toFixed(2)} USD` : "$0.00",
         analyticsData.adSpend?.currency || "USD",
-        "Meta bills in USD; converted to BDT at 120 BDT/USD commercial benchmark.",
+        `Meta bills in USD; converted to BDT at ${analyticsData.adSpend?.exchangeRate ?? 120} BDT/USD.`,
       ],
       [
         "Blended ROAS (MER)",
         `${analyticsData.adSpend?.blendedRoas || 0}x`,
-        `${((analyticsData.adSpend?.blendedRoas || 0) * 1.12).toFixed(2)}x`,
+        "See Ads & Attribution (Meta-reported ROAS)",
         "Ratio",
         "Store Revenue ÷ Meta Ad Spend in BDT. First-party verified without third-party modeling.",
       ],
       [
         "Total Captured Signals",
         String(totalCapturedEvents),
-        String(totalCapturedEvents),
+        "—",
         "Events",
         "Aggregate volume across PageView, ViewContent, AddToCart, InitiateCheckout, and Purchase.",
       ],
@@ -116,9 +116,11 @@ export function useMetaOverview(): MetaOverviewState {
     setAnalyticsLoading(true);
     setAnalyticsError(null);
     try {
-      const [aRes, tsRes] = await Promise.allSettled([
+      const [aRes, tsRes, eRes] = await Promise.allSettled([
         fetch(`/api/admin/meta/analytics?period=${period}`, { credentials: "include" }),
         fetch(`/api/admin/meta/analytics/timeseries?period=${period}`, { credentials: "include" }),
+        // Same window as the store figures, so every number on the page covers the same days.
+        fetch(`/api/admin/pixel/events?period=${period}`, { credentials: "include" }),
       ]);
 
       let failed = false;
@@ -136,6 +138,13 @@ export function useMetaOverview(): MetaOverviewState {
         failed = true;
       }
 
+      if (eRes.status === "fulfilled" && eRes.value.ok) {
+        const e = (await eRes.value.json()) as { stats?: Record<string, number> };
+        setStats(e.stats || {});
+      } else {
+        failed = true;
+      }
+
       if (failed) {
         setAnalyticsError("Could not load some store analytics metrics.");
       }
@@ -149,9 +158,8 @@ export function useMetaOverview(): MetaOverviewState {
   const fetchData = useCallback(async () => {
     try {
       setRefreshing(true);
-      const [sRes, eRes, cRes, dRes, mRes] = await Promise.allSettled([
+      const [sRes, cRes, dRes, mRes] = await Promise.allSettled([
         fetch("/api/admin/settings/pixel", { credentials: "include" }),
-        fetch("/api/admin/pixel/events", { credentials: "include" }),
         fetch("/api/meta/catalog?format=json", { credentials: "include" }),
         fetch("/api/admin/meta/domain-verification/check", { credentials: "include" }),
         fetch("/api/admin/meta/ads/account", { credentials: "include" }),
@@ -161,10 +169,6 @@ export function useMetaOverview(): MetaOverviewState {
       if (sRes.status === "fulfilled" && sRes.value.ok) {
         const s = await sRes.value.json();
         setSettings(s);
-      }
-      if (eRes.status === "fulfilled" && eRes.value.ok) {
-        const e = await eRes.value.json();
-        setStats(e.stats || {});
       }
       if (cRes.status === "fulfilled" && cRes.value.ok) {
         const c = await cRes.value.json();
@@ -189,9 +193,8 @@ export function useMetaOverview(): MetaOverviewState {
   useEffect(() => {
     let ignore = false;
     async function loadInitialAssets() {
-      const [sRes, eRes, cRes, dRes, mRes] = await Promise.allSettled([
+      const [sRes, cRes, dRes, mRes] = await Promise.allSettled([
         fetch("/api/admin/settings/pixel", { credentials: "include" }),
-        fetch("/api/admin/pixel/events", { credentials: "include" }),
         fetch("/api/meta/catalog?format=json", { credentials: "include" }),
         fetch("/api/admin/meta/domain-verification/check", { credentials: "include" }),
         fetch("/api/admin/meta/ads/account", { credentials: "include" }),
@@ -200,10 +203,6 @@ export function useMetaOverview(): MetaOverviewState {
       if (sRes.status === "fulfilled" && sRes.value.ok) {
         const s = await sRes.value.json();
         if (!ignore) setSettings(s);
-      }
-      if (eRes.status === "fulfilled" && eRes.value.ok) {
-        const e = await eRes.value.json();
-        if (!ignore) setStats(e.stats || {});
       }
       if (cRes.status === "fulfilled" && cRes.value.ok) {
         const c = await cRes.value.json();

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Activity, PlayCircle } from "lucide-react";
 import { InfoPopover } from "@/components/admin/meta/info-popover";
 import type { MetaOverviewState } from "../_types/meta-overview.types";
+import { OVERVIEW_PERIOD_LABELS } from "@/lib/meta/overview-figures";
 
 interface MetaFunnelTelemetryProps {
   overview: MetaOverviewState;
@@ -19,6 +20,7 @@ export function MetaFunnelTelemetry({ overview }: MetaFunnelTelemetryProps) {
     countPurchase,
     viewToCartRate,
     cartToPurchaseRate,
+    analyticsPeriod,
   } = overview;
 
   return (
@@ -58,7 +60,7 @@ export function MetaFunnelTelemetry({ overview }: MetaFunnelTelemetryProps) {
             Total Logged: <strong>{totalCapturedEvents.toLocaleString()}</strong> events
           </span>
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium text-[11px]">
-            28-Day Rolling Window
+            {OVERVIEW_PERIOD_LABELS[analyticsPeriod]}
           </span>
         </div>
       </div>
@@ -390,7 +392,7 @@ export function MetaFunnelTelemetry({ overview }: MetaFunnelTelemetryProps) {
                 <div className="text-2xl font-black text-emerald-700 tracking-tight">
                   {countPurchase.toLocaleString()}
                 </div>
-                <div className="text-[11px] text-slate-500 font-medium">Confirmed Orders</div>
+                <div className="text-[11px] text-slate-500 font-medium">Purchase events</div>
               </div>
 
               {/* Funnel Retention Bar */}

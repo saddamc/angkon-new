@@ -184,6 +184,12 @@ export async function getDurablePixelEvents(
    * infer an event's delivery mix.
    */
   eventChannelStats: Record<string, { browser: number; server: number }>;
+  /**
+   * Most recent production event time (ISO) per event name in the window.
+   * Rare events (Purchase) are often outside the recent-events sample, so the
+   * "last received" label must come from here.
+   */
+  eventLastSeen: Record<string, string>;
   testStats: Record<string, number>;
   testEvents: PixelEventRecord[];
 }> {
@@ -236,7 +242,7 @@ export async function getDurablePixelEvents(
     ] = await Promise.all([
       MetaEventLog.aggregate([
         { $match: productionMatch },
-        { $group: { _id: "$eventName", count: { $sum: 1 } } },
+        { $group: { _id: "$eventName", count: { $sum: 1 }, lastSeen: { $max: "$createdAt" } } },
       ]),
       MetaEventLog.countDocuments(productionMatch),
       MetaEventLog.aggregate([
@@ -294,9 +300,14 @@ export async function getDurablePixelEvents(
       Purchase: 0,
     };
 
+    const eventLastSeen: Record<string, string> = {};
     for (const item of aggregateCounts) {
       if (item._id && typeof item.count === "number") {
         stats[item._id] = item.count;
+      }
+      if (item._id && item.lastSeen) {
+        const seen = new Date(item.lastSeen);
+        if (Number.isFinite(seen.getTime())) eventLastSeen[item._id] = seen.toISOString();
       }
     }
 
@@ -419,6 +430,7 @@ export async function getDurablePixelEvents(
       },
       channelStats,
       eventChannelStats,
+      eventLastSeen,
       testStats,
       testEvents,
     };
@@ -451,6 +463,7 @@ export async function getDurablePixelEvents(
         serverRatio: null,
       },
       eventChannelStats: {},
+      eventLastSeen: {},
       testStats: {
         total: 0,
         PageView: 0,

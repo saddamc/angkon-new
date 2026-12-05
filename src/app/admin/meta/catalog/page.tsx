@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
+import { describeFeedSchedule, feedScheduleLocalTime, maskFeedKey } from "@/lib/meta/catalog-feed-display";
 import { AdminToast } from "@/components/admin/AdminToast";
 import {
   Activity,
@@ -467,8 +468,14 @@ export default function MetaCatalogPage() {
 
   // Metrics calculation
   const pixelId = settings?.pixelId || "";
-  const productionUrl =
-    feedInfo?.productionUrl || diagnostics?.productionFeedUrl || "https://angkon.net/api/meta/catalog-feed.xml";
+  const publicFeedUrl =
+    feedInfo?.productionUrl || diagnostics?.productionFeedUrl || "https://www.angkon.net/api/meta/catalog";
+  // The URL Meta actually fetches is the one registered with the Product Feeds API
+  // (it carries the feed key). Fall back to the public feed when none is registered.
+  const productionUrl = metaConfig?.feedUrl || publicFeedUrl;
+  const productionUrlDisplay = maskFeedKey(productionUrl);
+  const isRegisteredFeedUrl = Boolean(metaConfig?.feedUrl);
+  const feedScheduleText = describeFeedSchedule(metaConfig?.feedSchedule);
   const localUrl = feedInfo?.currentUrl || diagnostics?.localFeedUrl || "http://localhost:3001/api/meta/catalog";
   const counts = diagnostics?.counts;
   const coverage = diagnostics?.categoryCoverage;
@@ -623,12 +630,14 @@ export default function MetaCatalogPage() {
                   HTTPS Verified
                 </span>
                 <span className="font-mono text-[10px] text-slate-500">
-                  Source: canonical production domain (angkon.net)
+                  {isRegisteredFeedUrl
+                    ? "Source: URL registered with Meta (feed key hidden)"
+                    : "Source: public feed (no feed registered with Meta yet)"}
                 </span>
               </div>
               <div className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 shadow-2xs flex items-center justify-between gap-3">
                 <code className="block break-all font-mono text-xs text-slate-800 font-semibold">
-                  {productionUrl}
+                  {productionUrlDisplay}
                 </code>
                 <button
                   type="button"
@@ -865,7 +874,7 @@ export default function MetaCatalogPage() {
             <div className="space-y-1 text-[11px] text-slate-500">
               <div>Source: <strong>Product Feeds API</strong></div>
               <div>Feed ID: <strong className="font-mono text-purple-700">{metaConfig?.productFeedId || "Not registered"}</strong></div>
-              <div>Interval: <strong>Daily at 04:00 UTC</strong></div>
+              <div>Interval: <strong>{feedScheduleText}</strong></div>
             </div>
             <div className="pt-2 border-t border-slate-200/60 text-[10px] text-slate-400">
               {metaConfig?.productFeedId ? "Commerce Manager bound" : "Register feed below"}
@@ -893,7 +902,7 @@ export default function MetaCatalogPage() {
             <div className="space-y-1 text-[11px] text-slate-500">
               <div>Source: <strong>Meta Telemetry</strong></div>
               <div>Schedule: <strong>Daily Crawl</strong></div>
-              <div>Next: <strong>10:00 AM BD Time</strong></div>
+              <div>Next: <strong>{feedScheduleLocalTime(metaConfig?.feedSchedule)} Bangladesh time</strong></div>
             </div>
             <div className="pt-2 border-t border-slate-200/60 text-[10px] text-slate-400">
               Last: {metaConfig?.lastSuccessfulImportAt ? formatDateTime(metaConfig.lastSuccessfulImportAt) : "Awaiting crawl"}
@@ -1051,7 +1060,7 @@ export default function MetaCatalogPage() {
           <div className="p-3 rounded-xl border border-emerald-100 bg-emerald-50/60 text-emerald-950 flex items-start gap-2.5 text-xs">
             <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
             <div className="text-[11px] leading-relaxed">
-              <strong>Live Production Feed Healthy:</strong> Public feed at <code>https://angkon.net/api/meta/catalog-feed.xml</code> is reachable, returns valid RSS 2.0 XML with CDATA escaping, and emits canonical numeric IDs matching both Pixel and CAPI.
+              <strong>Live Production Feed Healthy:</strong> The feed at <code>{productionUrlDisplay}</code> is reachable, returns valid RSS 2.0 XML with CDATA escaping, and emits canonical numeric IDs matching both Pixel and CAPI.
             </div>
           </div>
         </div>
@@ -1121,7 +1130,7 @@ export default function MetaCatalogPage() {
             </div>
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
               <span className="text-slate-500">Scheduled Ingestion Cadence:</span>
-              <span className="font-semibold text-slate-800">Daily at 04:00 AM BD Time (UTC+6)</span>
+              <span className="font-semibold text-slate-800">{feedScheduleText}</span>
             </div>
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
               <span className="text-slate-500">Next Expected Meta Fetch:</span>
@@ -1476,7 +1485,7 @@ export default function MetaCatalogPage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1">
                 <span className="text-[10px] uppercase font-bold text-slate-400 block">Crawl Cadence</span>
-                <p className="font-semibold text-slate-900">Daily at 04:00 AM BD Time</p>
+                <p className="font-semibold text-slate-900">{feedScheduleText}</p>
               </div>
               <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1">
                 <span className="text-[10px] uppercase font-bold text-slate-400 block">Meta Graph Version</span>
@@ -1576,7 +1585,7 @@ export default function MetaCatalogPage() {
                 <div className="font-bold text-slate-800 uppercase tracking-wider text-[10px]">
                   Technical Delivery Specifications
                 </div>
-                <div>Feed Endpoint: <code>https://angkon.net/api/meta/catalog-feed.xml</code></div>
+                <div>Feed Endpoint: <code>{productionUrlDisplay}</code></div>
                 <div>API Token Envelope: AES-256-GCM symmetric key encryption with IV &amp; authentication tag</div>
                 <div>Permissions Required: <code>catalog_management</code> on System User token</div>
               </div>

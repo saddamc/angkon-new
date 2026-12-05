@@ -150,7 +150,11 @@ export function buildSettingsHealth(data: SettingsHealthData | null): HealthItem
       detail: businessComplete
         ? truncateMiddle(general.businessId, 8, 4)
         : businessPartial
-          ? "App secret not saved"
+          ? !general.businessId
+            ? "No Business ID"
+            : !general.appId
+              ? "App ID not set"
+              : "App secret not saved"
           : "No Business ID",
     },
     {

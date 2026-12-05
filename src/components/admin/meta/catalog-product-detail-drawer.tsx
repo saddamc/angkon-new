@@ -398,7 +398,7 @@ export function CatalogProductDetailDrawer({
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500">
-                    Emitted as <code>&lt;g:id&gt;{item.id}&lt;/g:id&gt;</code> in <code>https://angkon.net/api/meta/catalog-feed.xml</code>
+                    Emitted as <code>&lt;g:id&gt;{item.id}&lt;/g:id&gt;</code> in the Meta catalog feed
                   </p>
                 </div>
 

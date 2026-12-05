@@ -701,7 +701,13 @@ export function MetaNavigationHeader({
                       ? "Synchronize Meta Ad accounts, campaign performance metrics, and multi-touch ROAS attribution."
                       : activeItem.label === "Catalog Feed"
                       ? "Manage Facebook Product Catalog XML feed synchronization and product taxonomy compliance."
-                      : "Verify domain ownership and Aggregated Event Measurement (AEM) protocols for angkon.net."}
+                      : activeItem.label === "Domain Verification"
+                      ? "Verify domain ownership and Aggregated Event Measurement (AEM) protocols for angkon.net."
+                      : activeItem.label === "Backup & Restore"
+                      ? "Download a full database backup, or merge a previous backup back in."
+                      : activeItem.label === "Meta Suite Settings"
+                      ? "Business Portfolio, dataset, ads, Conversions API, catalog, domain and sync configuration."
+                      : "Meta Business Suite tools for angkon.net."}
                   </p>
                 </div>
               </div>
@@ -767,7 +773,8 @@ export function MetaNavigationHeader({
               <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
             </a>
 
-            {/* Primary Meta Action Button */}
+            {/* Primary Meta Action Button: only where events are managed */}
+            {(activeItem.label === "Events Manager" || activeItem.label === "Conversions API") && (
             <a
               href={
                 isConnected
@@ -781,6 +788,7 @@ export function MetaNavigationHeader({
               <Plus className="h-3.5 w-3.5" />
               <span>Add Event</span>
             </a>
+            )}
           </div>
         </div>
       </header>

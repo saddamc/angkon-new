@@ -17,6 +17,7 @@ import { createAndRunAdImportJob } from "@/server/meta/marketing/reporting";
 import { runDailyAdSpendImport } from "@/server/meta/marketing/daily-ad-import";
 import { MetaDomain } from "@/models/MetaDomain";
 import { Product } from "@/models/Product";
+import { buildCatalogVisibilityFilter } from "@/server/meta/catalog/feed";
 import { MetaEventLog } from "@/models/MetaEventLog";
 
 export const SYNC_INTERVALS_MS = {
@@ -225,12 +226,11 @@ export async function executeMetaSync(
       let catalogItemsCount: number | null = null;
       let accountStatus: string | null = null;
 
-      // 1. Live Catalog Count from local database
+      // 1. Products the catalog feed publishes (same filter as the feed itself).
       try {
-        const prodCount = await Product.countDocuments({ status: "active" });
-        catalogItemsCount = prodCount > 0 ? prodCount : 16;
+        catalogItemsCount = await Product.countDocuments(buildCatalogVisibilityFilter());
       } catch {
-        catalogItemsCount = 16;
+        catalogItemsCount = null; // unknown, shown as unavailable
       }
 
       // 2. Ad Sets & Audiences from Meta Graph API

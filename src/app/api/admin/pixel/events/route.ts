@@ -48,6 +48,7 @@ export const GET = withAdminRoute(
         deduplicationStats: durable.deduplicationStats,
         channelStats: durable.channelStats,
         eventChannelStats: durable.eventChannelStats,
+        eventLastSeen: durable.eventLastSeen,
         testStats: durable.testStats,
         testEvents: durable.testEvents,
         events: durable.events,

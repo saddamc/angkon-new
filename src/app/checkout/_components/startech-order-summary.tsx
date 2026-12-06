@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import type { CartItem } from "@/types/product";
 import type { ShippingQuote } from "@/lib/shipping";
-import type { AppliedPromo } from "../_types/checkout.types";
+import type { AppliedPromo, CheckoutPaymentMethod } from "../_types/checkout.types";
 import { getColorDisplayName } from "@/lib/storefront/color-swatches";
 import { normalizeKnownCloudinaryProductUrl } from "@/lib/cloudinary/cloudinary-tawakkal-assets";
 
@@ -32,6 +32,8 @@ interface OrderSummaryProps {
   appliedPromo: AppliedPromo | null;
   discountAmount: number;
   finalTotal: number;
+  /** Set on the payment step so the summary can show the payment charge and when payment happens. */
+  paymentMethod?: CheckoutPaymentMethod;
   enablePromoCodes?: boolean;
   couponCode: string;
   setCouponCode: (value: string) => void;
@@ -63,6 +65,7 @@ export function OrderSummary({
   appliedPromo,
   discountAmount,
   finalTotal,
+  paymentMethod,
   enablePromoCodes = true,
   couponCode,
   setCouponCode,
@@ -324,7 +327,7 @@ export function OrderSummary({
                 </span>
               ) : effectiveFree ? (
                 <span className="font-semibold text-[#166534]">
-                  {formatBdt(0)}
+                  Free
                 </span>
               ) : (
                 <span className="font-semibold text-[#271719]">
@@ -363,6 +366,14 @@ export function OrderSummary({
           {formatBdt(finalTotal)}
         </span>
       </div>
+
+      {paymentMethod && (
+        <p className="mt-2.5 px-1 text-[11px] leading-relaxed text-[#5C4A47] sm:text-xs" aria-live="polite">
+          {paymentMethod === "cod"
+            ? `Pay ${formatBdt(finalTotal)} in cash to the delivery agent when your order arrives.`
+            : `You will pay ${formatBdt(finalTotal)} on the secure payment page. Your order is confirmed only after we verify the payment.`}
+        </p>
+      )}
     </aside>
   );
 }

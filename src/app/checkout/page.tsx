@@ -139,6 +139,7 @@ export default function CheckoutPage() {
                   paymentMethod={flow.paymentMethod}
                   setPaymentMethod={flow.setPaymentMethod}
                   onlinePaymentAvailable={onlinePaymentAvailable}
+                  availabilityLoading={!flow.checkoutConfig}
                   supportedOnlineChannels={supportedOnlineChannels}
                 />
 
@@ -231,6 +232,7 @@ export default function CheckoutPage() {
               appliedPromo={flow.appliedPromo}
               discountAmount={flow.discountAmount}
               finalTotal={flow.finalTotal}
+              paymentMethod={flow.checkoutStep === 2 ? activePaymentMethod : undefined}
               enablePromoCodes={enablePromoCodes}
               couponCode={flow.couponCode}
               setCouponCode={flow.setCouponCode}

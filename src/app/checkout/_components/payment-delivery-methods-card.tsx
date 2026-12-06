@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { AlertCircle, CreditCard, ShieldCheck, Truck } from "lucide-react";
 import type {
   CheckoutPaymentMethod,
@@ -11,6 +11,8 @@ type PaymentDeliveryMethodsCardProps = {
   paymentMethod: CheckoutPaymentMethod;
   setPaymentMethod: (method: CheckoutPaymentMethod) => void;
   onlinePaymentAvailable?: boolean;
+  /** True until the server has said whether online payment is available. */
+  availabilityLoading?: boolean;
   supportedOnlineChannels?: SupportedOnlineChannel[];
 };
 
@@ -68,6 +70,7 @@ type PaymentOptionCardProps = {
   value: CheckoutPaymentMethod;
   title: string;
   badge?: string;
+  badgeTone?: "burgundy" | "muted" | "green";
   description: string;
   icon: ReactNode;
   channels?: SupportedOnlineChannel[];
@@ -80,16 +83,24 @@ export function PaymentOptionCard({
   value,
   title,
   badge,
+  badgeTone = "burgundy",
   description,
   icon,
   channels = [],
   onSelect,
 }: PaymentOptionCardProps) {
+  const descriptionId = useId();
+  const badgeClass =
+    badgeTone === "muted"
+      ? "border border-[#E2D3CB] bg-[#F3ECE7] text-[#5C4A47]"
+      : badgeTone === "green"
+        ? "border border-[#CDE6D6] bg-[#EEF7F1] text-[#166534]"
+        : "bg-[#781426] text-[#FAF7F3]";
   return (
     <label
-      className={`group relative block rounded-xl border p-4 transition-all sm:p-5 ${
+      className={`group relative block rounded-xl border p-4 transition-all has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#781426] has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-white sm:p-5 ${
         disabled
-          ? "cursor-not-allowed border-[#E9DCD5] bg-[#FAF7F3]/75 opacity-60"
+          ? "cursor-not-allowed border-dashed border-[#E2D3CB] bg-[#FAF7F3]"
           : checked
             ? "cursor-pointer border-[#781426] bg-[#F9EBEA] ring-1 ring-[#781426]/20"
             : "cursor-pointer border-[#E9DCD5] bg-white hover:border-[#C7B3A9] hover:bg-[#FAF7F3]/40"
@@ -101,6 +112,7 @@ export function PaymentOptionCard({
         value={value}
         checked={checked}
         disabled={disabled}
+        aria-describedby={descriptionId}
         onChange={onSelect}
         className="sr-only"
       />
@@ -136,17 +148,23 @@ export function PaymentOptionCard({
         {/* Details */}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-sans text-sm font-semibold text-[#271719] sm:text-[15px]">
+            <span
+              className={`font-sans text-sm font-semibold sm:text-[15px] ${
+                disabled ? "text-[#5C4A47]" : "text-[#271719]"
+              }`}
+            >
               {title}
             </span>
             {badge && (
-              <span className="inline-flex items-center rounded-full bg-[#781426] px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-[#FAF7F3]">
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wide ${badgeClass}`}
+              >
                 {badge}
               </span>
             )}
           </div>
 
-          <p className="mt-1 text-xs leading-relaxed text-[#5C4A47] sm:text-[13px]">
+          <p id={descriptionId} className="mt-1 text-xs leading-relaxed text-[#5C4A47] sm:text-[13px]">
             {description}
           </p>
 
@@ -178,12 +196,20 @@ export function PaymentDeliveryMethodsCard({
   paymentMethod,
   setPaymentMethod,
   onlinePaymentAvailable = true,
+  availabilityLoading = false,
   supportedOnlineChannels = [],
 }: PaymentDeliveryMethodsCardProps) {
-  const activeMethod: CheckoutPaymentMethod = onlinePaymentAvailable
+  // Online payment is selectable only once the server has said it is available.
+  const onlineSelectable = onlinePaymentAvailable && !availabilityLoading;
+  const activeMethod: CheckoutPaymentMethod = onlineSelectable
     ? paymentMethod
     : "cod";
   const visibleChannels = onlinePaymentAvailable ? supportedOnlineChannels : [];
+  const onlineDescription = availabilityLoading
+    ? "Checking whether online payment is available…"
+    : onlinePaymentAvailable
+      ? "Pay securely using supported cards, mobile banking and wallets. Your order is confirmed once the payment is verified."
+      : "Not available right now. Please choose Cash on Delivery.";
 
   return (
     <section
@@ -217,33 +243,45 @@ export function PaymentDeliveryMethodsCard({
         </span>
       </div>
 
-      <div className="mt-5 space-y-3.5" role="radiogroup" aria-labelledby="payment-method-heading">
-        <PaymentOptionCard
-          value="sslcommerz"
-          checked={activeMethod === "sslcommerz"}
-          disabled={!onlinePaymentAvailable}
-          title="Online Payment"
-          badge={onlinePaymentAvailable ? "Instant Confirmation" : undefined}
-          description="Pay securely using supported cards, mobile banking and wallets."
-          icon={<CreditCard className="h-4.5 w-4.5" aria-hidden="true" />}
-          channels={visibleChannels}
-          onSelect={() => {
-            if (!onlinePaymentAvailable) return;
-            setPaymentMethod("sslcommerz");
-          }}
-        />
+      <fieldset className="mt-5 min-w-0">
+        <legend className="sr-only">Choose a payment method</legend>
+        <div className="grid grid-cols-1 gap-3.5">
+          <PaymentOptionCard
+            value="cod"
+            checked={activeMethod === "cod"}
+            title="Cash on Delivery (COD)"
+            badge="No extra charge"
+            badgeTone="green"
+            description="Pay the delivery agent in cash when your order arrives."
+            icon={<Truck className="h-4.5 w-4.5" aria-hidden="true" />}
+            onSelect={() => setPaymentMethod("cod")}
+          />
 
-        <PaymentOptionCard
-          value="cod"
-          checked={activeMethod === "cod"}
-          title="Cash on Delivery (COD)"
-          description="Pay the delivery agent when your order arrives."
-          icon={<Truck className="h-4.5 w-4.5" aria-hidden="true" />}
-          onSelect={() => setPaymentMethod("cod")}
-        />
-      </div>
+          <PaymentOptionCard
+            value="sslcommerz"
+            checked={activeMethod === "sslcommerz"}
+            disabled={!onlineSelectable}
+            title="Online Payment"
+            badge={
+              availabilityLoading
+                ? undefined
+                : onlinePaymentAvailable
+                  ? "Secure payment"
+                  : "Unavailable"
+            }
+            badgeTone={onlinePaymentAvailable ? "burgundy" : "muted"}
+            description={onlineDescription}
+            icon={<CreditCard className="h-4.5 w-4.5" aria-hidden="true" />}
+            channels={visibleChannels}
+            onSelect={() => {
+              if (!onlineSelectable) return;
+              setPaymentMethod("sslcommerz");
+            }}
+          />
+        </div>
+      </fieldset>
 
-      {!onlinePaymentAvailable && (
+      {!availabilityLoading && !onlinePaymentAvailable && (
         <div
           role="status"
           className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#F2D3A4] bg-[#FEF8EC] px-3.5 py-3 text-xs font-medium text-[#6C4308]"

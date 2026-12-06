@@ -177,6 +177,7 @@ export async function getAdminOrderDetails(id: string): Promise<OrderServiceResu
     shipmentBookingState: order.shipmentBookingState,
     consignmentId: order.consignmentId,
     hasActiveShipmentRow: Boolean(activeShipment),
+    callStatus: order.callConfirmation?.status ?? null,
   });
   const allowedNextStatuses = getAllowedNextStatuses(order.orderStatus);
 

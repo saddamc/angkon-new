@@ -30,6 +30,7 @@ import { CourierPrintAction } from "./courier-print-action";
 import { WhatsAppIcon } from "./whatsapp-icon";
 import { ProductThumbnail } from "./product-thumbnail";
 import { getOrderActionCategory } from "./needs-action-helper";
+import { CallActions } from "./call-actions";
 import { ORDER_TABLE_GRID } from "./order-table-grid";
 import {
   STATUS_BADGE,
@@ -941,7 +942,7 @@ export function OrderRow({ order, idx: _idx, state }: OrderRowProps) {
 
         {/* Actions */}
         <div className="relative flex items-center justify-end gap-1.5">
-          {order.status === "pending" && (
+          {order.status === "pending" && !order.needsCall && (
             <button
               type="button"
               onClick={async (e) => {
@@ -996,6 +997,18 @@ export function OrderRow({ order, idx: _idx, state }: OrderRowProps) {
           </button>
         </div>
       </div>
+
+      {/* Desktop: confirmation-call strip for unpaid Cash on Delivery orders */}
+      {order.needsCall && (
+        <div className="hidden lg:flex items-center justify-between gap-3 border-t border-dashed border-orange-200 bg-orange-50/60 px-4 py-2 pl-[52px]">
+          <p className="text-[11.5px] font-medium text-orange-900">
+            {order.callConfirmation?.status === "no_answer"
+              ? `No answer so far (${order.callConfirmation.attempts} ${order.callConfirmation.attempts === 1 ? "call" : "calls"}). Try again before booking the courier.`
+              : "Cash on Delivery: call the customer to confirm items, size and address before booking the courier."}
+          </p>
+          <CallActions order={order} state={state} compact />
+        </div>
+      )}
 
       {/* Responsive Mobile / Tablet Card (< lg) â€” zero horizontal overflow */}
       <div
@@ -1123,8 +1136,9 @@ export function OrderRow({ order, idx: _idx, state }: OrderRowProps) {
               </button>
             )}
           </div>
-          <div className="flex items-center gap-1.5">
-            {order.status === "pending" && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <CallActions order={order} state={state} />
+            {order.status === "pending" && !order.needsCall && (
               <button
                 type="button"
                 onClick={async (e) => {

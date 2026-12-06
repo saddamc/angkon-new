@@ -490,6 +490,47 @@ export function useAdminOrders() {
     setDetailsError(null);
   }, []);
 
+  /** Records a confirmation call to a COD customer (POST /api/admin/orders/[id]/call). */
+  const handleCallOutcome = async (
+    orderId: string | number,
+    outcome: "confirmed" | "no_answer"
+  ): Promise<boolean> => {
+    setUpdating(orderId);
+    try {
+      const res = await authFetch(`/api/admin/orders/${orderId}/call`, {
+        method: "POST",
+        body: JSON.stringify({ outcome }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(body.error || `Could not record the call for order #${orderId}`, "error");
+        return false;
+      }
+      if (outcome === "no_answer") {
+        showToast(`Order #${orderId}: no answer recorded. Try again later.`, "success");
+      } else if (body?.statusUpdate && !body.statusUpdate.ok) {
+        showToast(
+          `Call confirmed, but the order could not be moved to Confirmed: ${body.statusUpdate.data?.error || "check the order"}`,
+          "error"
+        );
+      } else if (body?.statusUpdate?.data?.autoBook?.booked) {
+        showToast(`Order #${orderId} confirmed by phone and booked with the courier`, "success");
+      } else {
+        showToast(`Order #${orderId} confirmed by phone`, "success");
+      }
+      await load(filterStatus, false);
+      if (detailsOrderNumber === String(orderId)) {
+        void fetchOrderDetails(orderId);
+      }
+      return true;
+    } catch {
+      showToast("Network error — please try again", "error");
+      return false;
+    } finally {
+      setUpdating(null);
+    }
+  };
+
   const handleStatusChange = async (
     orderId: string | number,
     newStatus: string,
@@ -1535,6 +1576,7 @@ export function useAdminOrders() {
     creatingOrder,
     createManualOrder,
     handleStatusChange,
+    handleCallOutcome,
     reopenOrder,
     handleTogglePayment,
     handleFilterChange,

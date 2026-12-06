@@ -249,6 +249,62 @@ export function computeOrderFinancials(input: OrderFinancialInput): ComputedOrde
  * Notice: `pending` (unconfirmed), `cancelled`, `returned`, `refunded`, `failed`,
  * and already-completed orders are blocked unless overridden only through valid confirmation first.
  */
+export type CallConfirmationStatus = "pending" | "confirmed" | "no_answer";
+
+export const CALL_CONFIRMATION_LABELS: Record<CallConfirmationStatus, string> = {
+  pending: "Needs call",
+  confirmed: "Call confirmed",
+  no_answer: "No answer",
+};
+
+/** Order statuses in which a missing phone confirmation still matters. */
+export const CALL_CONFIRMATION_OPEN_ORDER_STATUSES = [
+  "pending",
+  "confirmed",
+  "processing",
+  "on-hold",
+] as const;
+
+/**
+ * A phone confirmation is required for Cash on Delivery orders where the
+ * customer has paid nothing in advance. Paid or part-paid orders already prove
+ * the customer is real, so they skip the call.
+ */
+export function isCallConfirmationRequired(args: {
+  paymentMethod?: string | null;
+  paymentStatus?: string | null;
+  paidAmount?: number | null;
+}): boolean {
+  const paymentMethod = String(args.paymentMethod || "cod").trim().toLowerCase();
+  const paymentStatus = String(args.paymentStatus || "").trim().toLowerCase();
+  if (paymentMethod !== "cod") return false;
+  if (paymentStatus === "paid" || paymentStatus === "partially_paid") return false;
+  return !(Number(args.paidAmount) > 0);
+}
+
+export function normalizeCallStatus(status: string | null | undefined): CallConfirmationStatus {
+  return status === "confirmed" || status === "no_answer" ? status : "pending";
+}
+
+/** True when staff still need to call the customer before this order can ship. */
+export function needsCallConfirmation(args: {
+  orderStatus?: string | null;
+  paymentMethod?: string | null;
+  paymentStatus?: string | null;
+  paidAmount?: number | null;
+  callStatus?: string | null;
+}): boolean {
+  const orderStatus = normalizeOrderStatus(args.orderStatus);
+  if (
+    !CALL_CONFIRMATION_OPEN_ORDER_STATUSES.includes(
+      orderStatus as (typeof CALL_CONFIRMATION_OPEN_ORDER_STATUSES)[number]
+    )
+  ) {
+    return false;
+  }
+  return isCallConfirmationRequired(args) && normalizeCallStatus(args.callStatus) !== "confirmed";
+}
+
 export const COURIER_BOOKING_ELIGIBLE_ORDER_STATUSES = [
   "confirmed",
   "processing",
@@ -265,6 +321,12 @@ export function checkCourierBookingEligibility(args: {
   shipmentBookingState?: string | null;
   consignmentId?: string | null;
   hasActiveShipmentRow?: boolean;
+  /**
+   * The order's phone-confirmation status. Server callers always pass it (a
+   * missing value means "pending"); when the key is left out the call rule is
+   * not checked.
+   */
+  callStatus?: string | null;
 }): { ok: true } | { ok: false; code: string; status: number; reason: string } {
   const orderStatus = normalizeOrderStatus(args.orderStatus);
   const bookingState = String(args.shipmentBookingState || "not_booked").toLowerCase();
@@ -334,6 +396,21 @@ export function checkCourierBookingEligibility(args: {
       code: "ORDER_NOT_ELIGIBLE",
       status: 400,
       reason: `Orders in "${ORDER_STATUS_LABELS[orderStatus] || orderStatus}" status are not eligible for courier booking.`,
+    };
+  }
+
+  // Rule 3b: Unpaid Cash on Delivery orders ship only after a confirmation call.
+  if (
+    "callStatus" in args &&
+    isCallConfirmationRequired(args) &&
+    normalizeCallStatus(args.callStatus) !== "confirmed"
+  ) {
+    return {
+      ok: false,
+      code: "CALL_CONFIRMATION_REQUIRED",
+      status: 409,
+      reason:
+        "Call the customer and mark the call confirmed before booking a courier for this Cash on Delivery order.",
     };
   }
 

@@ -55,6 +55,16 @@ export interface WCOrder {
   } | null;
   shipmentStatus?: string;
   shipmentBookingState?: string;
+  /** Phone confirmation for unpaid Cash on Delivery orders. */
+  callConfirmation?: {
+    status: "pending" | "confirmed" | "no_answer" | string;
+    attempts: number;
+    lastAttemptAt?: string | Date | null;
+    confirmedAt?: string | Date | null;
+    confirmedBy?: string;
+  } | null;
+  /** True when staff must still call the customer before this order can ship. */
+  needsCall?: boolean;
   /** COD amount currently stored on the latest active courier consignment. */
   shipmentCodAmount?: number | null;
   /** True when the active courier consignment would collect more than the order's current balance. */
@@ -124,6 +134,7 @@ export interface OrdersSummaryStats {
   paymentIssuesCount?: number;
   needsActionCount?: number;
   readyToBookCount?: number;
+  needsCallCount?: number;
   inTransitCount?: number;
   trends?: {
     total7d: number;

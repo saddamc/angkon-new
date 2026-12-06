@@ -5,6 +5,7 @@ export interface OrderActionCategory {
     | "cancellation_request"
     | "payment_verification"
     | "awaiting_confirmation"
+    | "awaiting_call"
     | "ready_to_ship"
     | "booking_failed"
     | "delivery_exception"
@@ -18,6 +19,7 @@ export interface OrderActionCategory {
     | "verify_payment"
     | "switch_cod"
     | "confirm_order"
+    | "call_customer"
     | "book_shipment"
     | "retry_booking"
     | "view_delivery"
@@ -77,6 +79,22 @@ export function getOrderActionCategory(order: WCOrder): OrderActionCategory | nu
       reason: "Unpaid SSLCOMMERZ transaction. Verify gateway status or agree COD fallback.",
       recommendedAction: "Verify with gateway or Switch to COD",
       actionKind: "verify_payment",
+    };
+  }
+
+  // Category 3a: Unpaid COD orders wait for a confirmation call before shipping.
+  if (order.needsCall) {
+    const attempts = order.callConfirmation?.attempts ?? 0;
+    const noAnswer = order.callConfirmation?.status === "no_answer";
+    return {
+      category: "awaiting_call",
+      label: noAnswer ? `No Answer · ${attempts} ${attempts === 1 ? "call" : "calls"}` : "Needs Call",
+      badgeTone: "bg-orange-100 text-orange-900 border-orange-300",
+      reason: noAnswer
+        ? "Customer did not answer. Try again before booking the courier."
+        : "Cash on Delivery order. Call the customer to confirm items, size and address.",
+      recommendedAction: "Call customer, then record the result",
+      actionKind: "call_customer",
     };
   }
 

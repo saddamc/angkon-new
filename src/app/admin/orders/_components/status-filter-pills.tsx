@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Clock } from "lucide-react";
+import { AlertCircle, Clock, Phone } from "lucide-react";
 import type { AdminOrdersHookReturn } from "../_hooks/use-admin-orders";
 
 interface StatusFilterPillsProps {
@@ -11,6 +11,7 @@ const PRIMARY_TABS = [
   { key: "any", label: "All Orders" },
   { key: "pending", label: "Pending", isPending: true },
   { key: "needs_action", label: "Needs Action", isAlert: true },
+  { key: "needs_call", label: "Needs Call" },
   { key: "ready_to_book", label: "Ready to Book" },
   { key: "in_transit", label: "In Transit" },
   { key: "delivered", label: "Delivered" },
@@ -24,6 +25,7 @@ export function StatusFilterPills({ state }: StatusFilterPillsProps) {
     if (key === "any") return summary.totalOrders;
     if (key === "pending") return summary.pendingCount ?? statusCounts.pending ?? 0;
     if (key === "needs_action") return summary.needsActionCount ?? statusCounts.needs_action ?? 0;
+    if (key === "needs_call") return summary.needsCallCount ?? statusCounts.needs_call ?? 0;
     if (key === "ready_to_book") return summary.readyToBookCount ?? statusCounts.ready_to_book ?? 0;
     if (key === "in_transit") return summary.inTransitCount ?? statusCounts.in_transit ?? 0;
     if (key === "delivered") return (statusCounts.delivered || 0) + (statusCounts.completed || 0);
@@ -37,7 +39,7 @@ export function StatusFilterPills({ state }: StatusFilterPillsProps) {
         const count = getCount(tab.key);
         const active = filterStatus === tab.key;
         const isPendingTab = tab.key === "pending";
-        const isNeedsActionTab = tab.key === "needs_action";
+        const isNeedsActionTab = tab.key === "needs_action" || tab.key === "needs_call";
         const isIssuesTab = tab.key === "issues";
 
         return (
@@ -66,7 +68,12 @@ export function StatusFilterPills({ state }: StatusFilterPillsProps) {
                 className={`h-3.5 w-3.5 ${active ? "text-white" : "text-amber-600"}`}
               />
             )}
-            {isNeedsActionTab && (
+            {tab.key === "needs_call" && (
+              <Phone
+                className={`h-3.5 w-3.5 ${active ? "text-white" : "text-amber-600"}`}
+              />
+            )}
+            {tab.key === "needs_action" && (
               <AlertCircle
                 className={`h-3.5 w-3.5 ${active ? "text-white" : "text-amber-600"}`}
               />

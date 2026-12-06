@@ -62,6 +62,7 @@ export async function getOrderShipmentView(id: string): Promise<OrderServiceResu
     shipmentBookingState: order.shipmentBookingState,
     consignmentId: order.consignmentId,
     hasActiveShipmentRow: Boolean(activeShipment),
+    callStatus: order.callConfirmation?.status ?? null,
   });
 
   const productIds = (order.items || [])

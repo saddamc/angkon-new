@@ -288,6 +288,7 @@ export class CourierService {
       shipmentBookingState: order.shipmentBookingState,
       consignmentId: order.consignmentId,
       hasActiveShipmentRow: Boolean(existingActive),
+      callStatus: order.callConfirmation?.status ?? null,
     });
 
     if (!eligibility.ok) {

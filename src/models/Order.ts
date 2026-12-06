@@ -55,6 +55,20 @@ export interface IOrderAdminNote {
   at: Date;
 }
 
+/**
+ * Phone confirmation before a Cash on Delivery order is shipped. Staff call the
+ * customer and record the outcome; courier booking waits for "confirmed".
+ */
+export interface IOrderCallConfirmation {
+  status: "pending" | "confirmed" | "no_answer";
+  attempts: number;
+  lastAttemptAt?: Date | null;
+  lastAttemptBy?: string;
+  confirmedAt?: Date | null;
+  confirmedBy?: string;
+  note?: string;
+}
+
 export interface IOrderManualDeliveryDetails {
   courierName?: string;
   trackingNumber?: string;
@@ -225,6 +239,7 @@ export interface IOrder extends Document {
   notes?: string;
   statusHistory?: IOrderStatusHistoryEntry[];
   adminNotes?: IOrderAdminNote[];
+  callConfirmation?: IOrderCallConfirmation | null;
   /** Set when an administrator cancels the order. */
   cancellationDetails?: IOrderCancellationDetails | null;
   /** Set when a customer asks for cancellation and admin review is required. */
@@ -291,6 +306,19 @@ const OrderAdminNoteSchema = new Schema<IOrderAdminNote>(
     text: { type: String, required: true },
     actor: { type: String, required: true },
     at: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
+const OrderCallConfirmationSchema = new Schema<IOrderCallConfirmation>(
+  {
+    status: { type: String, enum: ["pending", "confirmed", "no_answer"], default: "pending" },
+    attempts: { type: Number, default: 0, min: 0 },
+    lastAttemptAt: { type: Date, default: null },
+    lastAttemptBy: { type: String, default: "" },
+    confirmedAt: { type: Date, default: null },
+    confirmedBy: { type: String, default: "" },
+    note: { type: String, default: "", maxlength: 500 },
   },
   { _id: false }
 );
@@ -458,6 +486,7 @@ const OrderSchema = new Schema<IOrder>(
     notes: { type: String, default: "" },
     statusHistory: { type: [OrderStatusHistorySchema], default: [] },
     adminNotes: { type: [OrderAdminNoteSchema], default: [] },
+    callConfirmation: { type: OrderCallConfirmationSchema, default: null },
     shipmentStatus: { type: String, default: "not_booked", index: true },
     shipmentBookingState: {
       type: String,

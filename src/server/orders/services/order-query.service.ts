@@ -4,8 +4,35 @@ import { Product } from "@/models/Product";
 import { Shipment } from "@/models/Shipment";
 import { User } from "@/models/User";
 import { getProviderConfigSummary } from "@/server/courier";
-import { computeOrderFinancials } from "@/lib/orders/workflow";
+import {
+  CALL_CONFIRMATION_OPEN_ORDER_STATUSES,
+  computeOrderFinancials,
+  needsCallConfirmation,
+} from "@/lib/orders/workflow";
 import { ONLINE_PAYMENT_METHODS } from "@/lib/payment-methods";
+
+/**
+ * Unpaid Cash on Delivery orders still waiting for a confirmation call. Mirrors
+ * `needsCallConfirmation` in src/lib/orders/workflow.ts as a MongoDB filter.
+ */
+const NEEDS_CALL_MATCH = {
+  paymentMethod: "cod",
+  paymentStatus: { $nin: ["paid", "partially_paid"] },
+  paidAmount: { $not: { $gt: 0 } },
+  orderStatus: { $in: [...CALL_CONFIRMATION_OPEN_ORDER_STATUSES] },
+  "callConfirmation.status": { $ne: "confirmed" },
+};
+
+/** The same rule as an aggregation expression, for the tab counts. */
+const NEEDS_CALL_EXPR = {
+  $and: [
+    { $eq: ["$paymentMethod", "cod"] },
+    { $not: { $in: ["$paymentStatus", ["paid", "partially_paid"]] } },
+    { $not: { $gt: [{ $ifNull: ["$paidAmount", 0] }, 0] } },
+    { $in: ["$orderStatus", [...CALL_CONFIRMATION_OPEN_ORDER_STATUSES]] },
+    { $ne: [{ $ifNull: ["$callConfirmation.status", "pending"] }, "confirmed"] },
+  ],
+};
 
 export async function resolveLiveProductImageMap(
   productIds: number[]
@@ -119,6 +146,8 @@ export async function queryAdminOrders(params: AdminOrderQueryParams) {
           },
         ],
       });
+    } else if (status === "needs_call") {
+      andClauses.push(NEEDS_CALL_MATCH);
     } else if (status === "delivered") {
       andClauses.push({ orderStatus: { $in: ["delivered", "completed"] } });
     } else if (status === "returned") {
@@ -127,6 +156,8 @@ export async function queryAdminOrders(params: AdminOrderQueryParams) {
       andClauses.push({
         $and: [
           { orderStatus: { $in: ["confirmed", "processing", "ready_to_ship"] } },
+          // A COD order cannot be booked until the customer confirms by phone.
+          { $nor: [NEEDS_CALL_MATCH] },
           {
             $or: [
               { shipmentBookingState: { $in: ["not_booked", "booking_failed", "", null] } },
@@ -422,12 +453,16 @@ export async function queryAdminOrders(params: AdminOrderQueryParams) {
               ],
             },
           },
+          needsCallCount: {
+            $sum: { $cond: [NEEDS_CALL_EXPR, 1, 0] },
+          },
           readyToBookCount: {
             $sum: {
               $cond: [
                 {
                   $and: [
                     { $in: ["$orderStatus", ["confirmed", "processing", "ready_to_ship"]] },
+                    { $not: [NEEDS_CALL_EXPR] },
                     {
                       $or: [
                         { $in: ["$shipmentBookingState", ["not_booked", "booking_failed", "", null]] },
@@ -521,6 +556,7 @@ export async function queryAdminOrders(params: AdminOrderQueryParams) {
   const kpiRaw = kpiAgg[0] || {};
   statusCounts.needs_action = Number(kpiRaw.needsActionCount || 0);
   statusCounts.ready_to_book = Number(kpiRaw.readyToBookCount || 0);
+  statusCounts.needs_call = Number(kpiRaw.needsCallCount || 0);
   statusCounts.in_transit = Number(kpiRaw.inTransitCount || 0);
   statusCounts.issues =
     (statusCounts.returned || 0) +
@@ -548,6 +584,7 @@ export async function queryAdminOrders(params: AdminOrderQueryParams) {
     paymentIssuesCount: Number(kpiRaw.paymentIssuesCount || 0),
     needsActionCount: Number(kpiRaw.needsActionCount || 0),
     readyToBookCount: Number(kpiRaw.readyToBookCount || 0),
+    needsCallCount: Number(kpiRaw.needsCallCount || 0),
     inTransitCount: Number(kpiRaw.inTransitCount || 0),
     trends: {
       total7d: Number(kpiRaw.totalOrders7d || 0),
@@ -645,6 +682,22 @@ export async function queryAdminOrders(params: AdminOrderQueryParams) {
       courierConfirmedAt: o.courierConfirmedAt || null,
       isTestOrder: Boolean(o.isTestOrder),
       shipmentStatus: o.shipmentStatus || "none",
+      callConfirmation: o.callConfirmation
+        ? {
+            status: o.callConfirmation.status,
+            attempts: Number(o.callConfirmation.attempts || 0),
+            lastAttemptAt: o.callConfirmation.lastAttemptAt || null,
+            confirmedAt: o.callConfirmation.confirmedAt || null,
+            confirmedBy: o.callConfirmation.confirmedBy || "",
+          }
+        : null,
+      needsCall: needsCallConfirmation({
+        orderStatus: o.orderStatus,
+        paymentMethod: o.paymentMethod,
+        paymentStatus: o.paymentStatus,
+        paidAmount: o.paidAmount,
+        callStatus: o.callConfirmation?.status,
+      }),
       shipmentCodAmount,
       shipmentCodMismatch,
       shipmentBookingState: bookingStalled

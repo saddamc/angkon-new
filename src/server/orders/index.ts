@@ -17,3 +17,4 @@ export * from "./services/order-settlement.service";
 export * from "./services/order-reopen.service";
 export * from "./services/order-notes.service";
 export * from "./services/order-email.service";
+export * from "./services/order-call-confirmation.service";

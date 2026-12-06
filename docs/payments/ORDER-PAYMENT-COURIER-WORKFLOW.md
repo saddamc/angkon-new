@@ -42,6 +42,16 @@ Tracks logistics via canonical internal states and preserves raw courier strings
 - Canonical States: `not_booked`, `booking_pending`, `booking_failed`, `booked`, `pickup_pending`, `picked_up`, `in_transit`, `out_for_delivery`, `delivered`, `delivery_failed`, `return_initiated`, `returned`, `cancelled`, `unknown`.
 - `providerStatus`: Exact string returned by Steadfast (e.g. `in_review`, `delivered_approval_pending`, `hold`).
 
+### D. Phone Confirmation (`callConfirmation`)
+Unpaid Cash on Delivery orders are confirmed by phone before they ship. This cuts fake orders and refused parcels.
+- **Who needs a call:** `paymentMethod = cod` with nothing paid in advance (`isCallConfirmationRequired`, `src/lib/orders/workflow.ts`). Paid online and part-paid orders skip it.
+- **When:** while the order is Pending, Confirmed, Processing or On Hold (`needsCallConfirmation`).
+- **Stored on the order:** `callConfirmation.status` (`pending`, `confirmed`, `no_answer`), `attempts`, `lastAttemptAt/By`, `confirmedAt/By`, `note`. Each outcome also adds an admin note and an `order.call_confirmation` audit entry.
+- **Recording a call:** `POST /api/admin/orders/[id]/call` with `{ outcome: "confirmed" | "no_answer", note? }` (`order-call-confirmation.service.ts`). "Confirmed" on a Pending order also moves it to Confirmed through the normal status update, so workflow rules and auto-booking apply. To cancel after a call, use the cancel action.
+- **Courier guard:** `checkCourierBookingEligibility` returns `CALL_CONFIRMATION_REQUIRED` (409) until the call is confirmed. Manual booking, bulk booking and auto-book on confirm all go through it.
+- **Admin list:** a **Needs Call** tab and count; such orders are left out of **Ready to Book**. Rows show Call, Confirmed and No answer buttons.
+- Tests: `tests/services/order-call-confirmation.service.test.ts`.
+
 ---
 
 ## 3. The 3 Payment Arrangements & COD Calculation (Phases 6 & 7)

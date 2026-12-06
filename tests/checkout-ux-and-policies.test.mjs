@@ -9,13 +9,10 @@ const read = (file) => fs.readFileSync(file, "utf8");
 
 const checkoutPage = read("src/app/checkout/page.tsx");
 const checkoutHook = read("src/app/checkout/_hooks/use-checkout-flow.ts");
-const deliveryStep = read("src/app/checkout/_components/delivery-details-step.tsx");
-const reviewStep = read("src/app/checkout/_components/order-review-step.tsx");
-const paymentStep = read("src/app/checkout/_components/payment-method-step.tsx");
+const checkoutNavigation = read("src/app/checkout/_components/checkout-navigation.tsx");
 const paymentSelector = read("src/app/checkout/_components/payment-delivery-methods-card.tsx");
 const checkoutOrderSummary = read("src/app/checkout/_components/startech-order-summary.tsx");
 const stepIndicator = read("src/app/checkout/_components/checkout-step-indicator.tsx");
-const summarySidebar = read("src/app/checkout/_components/order-summary-sidebar.tsx");
 const returnPolicyPage = read("src/app/return-refund-policy/page.tsx");
 const warrantyPolicyPage = read("src/app/warranty-policy/page.tsx");
 const privacyPolicyPage = read("src/app/privacy-policy/page.tsx");
@@ -38,19 +35,11 @@ test("checkout: valid Bangladeshi phone number pattern is strictly enforced", ()
   assert.equal(bdPhoneRegex.test("abcdefghijk"), false);
 });
 
-test("checkout: step 1 delivery form does not submit premature order", () => {
-  assert.match(deliveryStep, /onContinueToReview/);
-  assert.match(deliveryStep, /Continue to Review Order/i);
-  assert.doesNotMatch(deliveryStep, /type="submit"/);
-});
-
-test("checkout: step 2 review displays complete order breakdown with edit triggers", () => {
-  assert.match(reviewStep, /Recipient &amp; Delivery Destination|Recipient & Delivery Destination/i);
-  assert.match(reviewStep, /Items in Your Bag/i);
-  assert.match(reviewStep, /Financial Breakdown/i);
-  assert.match(reviewStep, /onEditDelivery/);
-  assert.match(reviewStep, /onConfirmAndContinue/);
-  assert.match(reviewStep, /Confirm Details &amp; Continue|Confirm Details & Continue/i);
+test("checkout: step 1 moves to payment without placing an order", () => {
+  assert.match(checkoutPage, /primaryLabel="Continue to Payment"/);
+  assert.ok(checkoutPage.includes("void flow.proceedToPayment();"));
+  assert.doesNotMatch(checkoutNavigation, /type="submit"/);
+  assert.match(checkoutNavigation, /type="button"/);
 });
 
 test("checkout: presents COD or one generic online choice without gateway branding", () => {
@@ -219,5 +208,5 @@ test("security: payment evaluation verifies tran_id, amount, currency and status
 test("security: gateway store password is never exposed in client bundles", () => {
   assert.doesNotMatch(checkoutPage, /SSLCOMMERZ_STORE_PASSWORD/);
   assert.doesNotMatch(checkoutHook, /SSLCOMMERZ_STORE_PASSWORD/);
-  assert.doesNotMatch(paymentStep, /SSLCOMMERZ_STORE_PASSWORD/);
+  assert.doesNotMatch(paymentSelector, /SSLCOMMERZ_STORE_PASSWORD/);
 });

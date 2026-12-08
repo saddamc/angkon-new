@@ -14,6 +14,7 @@ import REAL_PRODUCTS from "@/data/real-products.json";
 import REAL_CATEGORIES from "@/data/real-categories.json";
 import { resolveProductCategories } from "@/server/categories/category-sync";
 import { cleanColorName } from "@/lib/storefront/color-swatches";
+import { isFolderStillReferenced, isImageStillReferenced } from "@/server/catalog/image-references";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const localCategory = (id: number) => (REAL_CATEGORIES as any[]).find((rc) => rc.id === id);
@@ -289,20 +290,16 @@ export async function bulkDeleteAdminProducts(ids: number[]) {
     const liveFolder = await getCloudinaryAssetFolder(src);
     if (liveFolder) liveAssetFolders.add(liveFolder);
   }
-  const escapeRegex = (s: string) => s.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
 
   for (const folder of candidateFolders) {
     try {
-      const isFolderUsedElsewhere = await Product.exists({
-        id: { $nin: ids },
-        "images.src": new RegExp(escapeRegex(folder)),
-      });
+      const isFolderUsedElsewhere = await isFolderStillReferenced(folder, { exceptProductIds: ids });
 
       if (!isFolderUsedElsewhere) {
         await deleteProductCloudinaryFolder(folder, { forceConfirmed: true });
         deletedFolders.add(folder);
       } else {
-        console.warn(`Preserving Cloudinary folder "${folder}" as another product references it.`);
+        console.warn(`Preserving Cloudinary folder "${folder}" as another product or category references it.`);
       }
     } catch (fErr) {
       console.warn(`Error cleaning up Cloudinary folder "${folder}":`, fErr);
@@ -313,10 +310,7 @@ export async function bulkDeleteAdminProducts(ids: number[]) {
     const wasFolderDeleted = Array.from(deletedFolders).some((f) => src.includes(f));
     if (!wasFolderDeleted) {
       try {
-        const isUsedElsewhere = await Product.exists({
-          id: { $nin: ids },
-          "images.src": src,
-        });
+        const isUsedElsewhere = await isImageStillReferenced(src, { exceptProductIds: ids });
         if (!isUsedElsewhere) {
           await deleteFromCloudinary(src, { forceConfirmed: true });
         }

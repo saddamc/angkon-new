@@ -48,7 +48,7 @@ test("checkout: presents COD or one generic online choice without gateway brandi
   assert.match(paymentSelector, /Online Payment/);
   assert.match(paymentSelector, /value="cod"/);
   assert.match(paymentSelector, /value="sslcommerz"/);
-  assert.match(paymentSelector, /Pay securely using supported cards, mobile banking and wallets\./);
+  assert.match(paymentSelector, /Pay by card or mobile banking\./);
   assert.doesNotMatch(paymentSelector, /SSLCOMMERZ/);
   assert.doesNotMatch(paymentSelector, /bKash Direct|Nagad Direct|Other Online Banking/);
   assert.match(checkoutPage, /Confirm & Pay/);

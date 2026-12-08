@@ -21,6 +21,10 @@ export interface ICategory extends Document {
   /** Admin presentation settings (icon, theme…) as key/value pairs. */
   meta_data: { key: string; value: string }[];
   image: ICategoryImage | null;
+  /** Application-managed category (e.g. Uncategorized). Protected from rename/move/delete. */
+  isSystem: boolean;
+  /** Stable identifier for system categories, independent of name and slug. */
+  systemKey?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -45,6 +49,8 @@ const CategorySchema = new Schema<ICategory>(
     description: { type: String, default: "" },
     count: { type: Number, default: 0 },
     is_active: { type: Boolean, default: true, index: true },
+    isSystem: { type: Boolean, default: false, index: true },
+    systemKey: { type: String, default: undefined, index: true },
     meta_data: {
       type: [new Schema({ key: { type: String, required: true }, value: { type: String, default: "" } }, { _id: false })],
       default: [],

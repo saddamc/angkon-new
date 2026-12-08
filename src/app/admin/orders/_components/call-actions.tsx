@@ -31,7 +31,7 @@ export function CallActions({ order, state, compact = false }: CallActionsProps)
       {phone && (
         <a
           href={`tel:${phone}`}
-          className={`inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white font-bold text-stone-700 shadow-2xs transition hover:bg-stone-50 ${size}`}
+          className={`inline-flex items-center gap-1 rounded-lg border border-purple-200 bg-white font-bold text-purple-700 shadow-2xs transition hover:bg-purple-50 ${size}`}
           title={`Call ${order.billing?.phone}`}
           aria-label={`Call customer ${order.billing?.phone}`}
         >

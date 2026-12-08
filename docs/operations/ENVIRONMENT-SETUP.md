@@ -13,6 +13,7 @@
 | `SSLCOMMERZ_STORE_ID` | Yes | — | Store ID from SSLCOMMERZ Merchant Portal |
 | `SSLCOMMERZ_STORE_PASSWORD` | Yes | — | Store Password from SSLCOMMERZ Merchant Portal |
 | `SSLCOMMERZ_MODE` | Yes | `sandbox` | `sandbox` for sandbox testing, `live` for live production (or `SSLCOMMERZ_IS_LIVE=true`) |
+| `SSLCOMMERZ_SUPPORTED_CHANNELS` | No | empty | Payment logos shown at checkout, comma-separated: `visa,mastercard,amex,bkash,nagad,rocket,upay`. List only methods your store has enabled; empty shows no logos. |
 | `COURIER_MODE` | No | `mock` | `mock` for local development, `live` for production |
 | `STEADFAST_LIVE_BOOKING_ENABLED`| No | `false`| Must be `true` to enable real Steadfast parcel creation |
 | `STEADFAST_BASE_URL` | No | `https://portal.packzy.com/api/v1` | Base URL for Steadfast API |

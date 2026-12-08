@@ -205,4 +205,13 @@ describe("orders list and admin UI", () => {
     assert.ok(route.includes('outcome: z.enum(["confirmed", "no_answer"])'));
     assert.ok(route.includes("withAdminRoute"), "admin-only");
   });
+
+  test("an order waiting for its call shows Needs call and Call first, not Confirmed and Send to Steadfast", async () => {
+    const row = await read("src/app/admin/orders/_components/order-row.tsx");
+    assert.ok(row.includes("const awaitingCall = Boolean(order.needsCall);"));
+    assert.ok(row.includes(': "Needs call"'), "status pill reads Needs call");
+    assert.ok(row.includes(") : awaitingCall ? ("), "desktop shows Call first instead of the booking button");
+    assert.ok(row.includes("!(awaitingCall && !hasCourier)"), "mobile hides the booking button too");
+    assert.ok(!/Â|â€/.test(row), "no garbled characters");
+  });
 });

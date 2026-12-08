@@ -1,3 +1,4 @@
+import { isUncategorizedCategory } from "@/lib/categories/system";
 import { connectToDatabase } from "@/server/db/mongodb";
 import { Category } from "@/models/Category";
 import { getCatalogVersion } from "@/server/catalog/catalog-version";
@@ -68,7 +69,8 @@ export async function getAllDbCategoriesIncludingInactive(): Promise<WooCategory
  * together with everything beneath it.
  */
 export async function getDbCategories(): Promise<WooCategory[]> {
-  const all = await getAllDbCategoriesIncludingInactive();
+  // The system Uncategorized category is an admin fallback, never a storefront collection.
+  const all = (await getAllDbCategoriesIncludingInactive()).filter((c) => !isUncategorizedCategory(c));
   const flags = all as unknown as { id: number; parent?: number; is_active?: boolean }[];
   const hidden = new Set<number>(flags.filter((c) => c.is_active === false).map((c) => c.id));
   if (hidden.size === 0) return all;

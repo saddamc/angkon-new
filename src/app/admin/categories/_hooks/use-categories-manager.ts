@@ -14,6 +14,7 @@ import {
   subtreeList,
   getStatus,
 } from "../category-tree-utils";
+import type { DeleteCategoryOptions } from "../DeleteConfirmModal";
 
 /* ─── Client Cache for Instant Tab Switching ──────────────────────── */
 let cachedFlatCategories: WCCategory[] | null = null;
@@ -338,37 +339,32 @@ export function useCategoriesManager() {
 
   const handleDelete = (e: React.MouseEvent, cat: WCCategory) => {
     e.stopPropagation();
-    if (cat.slug === "uncategorized") {
-      showToast("The default Uncategorized category cannot be deleted.", false);
+    if (cat.isSystem || cat.slug === "uncategorized") {
+      showToast("The system Uncategorized category cannot be deleted.", false);
       return;
     }
     setDeleteCat(cat);
   };
 
   const confirmDelete = async (
-    options: { mode: "shift" | "delete_products"; targetCategoryId?: number } = {
-      mode: "delete_products",
-    }
+    options: DeleteCategoryOptions = { mode: "uncategorized", cascade: false }
   ) => {
     if (!deleteCat) return;
     setDeleting(deleteCat.id);
     setProcessing({
-      label:
-        options.mode === "shift"
-          ? `Shifting products & deleting “${catName(deleteCat)}”...`
-          : `Deleting “${catName(deleteCat)}”...`,
-      detail: "Updating store & removing unused media",
+      label: `Deleting “${catName(deleteCat)}”...`,
+      detail: "Moving products & updating the store",
       blocking: true,
     });
     try {
       const params = new URLSearchParams({
         id: String(deleteCat.id),
         mode: options.mode,
-        delete_cloudinary: "true",
       });
-      if (options.mode === "shift" && options.targetCategoryId) {
-        params.set("target_category_id", String(options.targetCategoryId));
+      if (options.mode === "reassign" && options.destinationId) {
+        params.set("destination", String(options.destinationId));
       }
+      if (options.cascade) params.set("cascade", "true");
       const res = await authFetch(`/api/admin/categories?${params.toString()}`, {
         method: "DELETE",
       });
@@ -385,13 +381,19 @@ export function useCategoriesManager() {
         return;
       }
       const details: string[] = [];
-      if (data.shiftedProducts) {
-        details.push(`shifted ${data.shiftedProducts} product${data.shiftedProducts === 1 ? "" : "s"}`);
-      } else if (data.deletedProducts) {
-        details.push(`removed ${data.deletedProducts} product${data.deletedProducts === 1 ? "" : "s"}`);
+      const plural = (n: number) => (n === 1 ? "" : "s");
+      if (data.reassignedTo && data.updatedProducts) {
+        details.push(`${data.updatedProducts} product${plural(data.updatedProducts)} updated, moved to “${data.reassignedTo.name}” where needed`);
+      } else if (data.movedToUncategorized) {
+        details.push(`${data.movedToUncategorized} product${plural(data.movedToUncategorized)} moved to Uncategorized`);
+      } else if (data.updatedProducts) {
+        details.push(`${data.updatedProducts} product${plural(data.updatedProducts)} updated`);
       }
-      if (data.cloudinaryAssetsDeleted) {
-        details.push(`${data.cloudinaryAssetsDeleted} image${data.cloudinaryAssetsDeleted === 1 ? "" : "s"} removed`);
+      if (data.imagesMoved) {
+        details.push(`${data.imagesMoved} image${plural(data.imagesMoved)} moved to the new folder`);
+      }
+      if (Array.isArray(data.foldersRemoved) && data.foldersRemoved.length > 0) {
+        details.push(`${data.foldersRemoved.length} empty Cloudinary folder${plural(data.foldersRemoved.length)} removed`);
       }
       const extra = details.length > 0 ? ` (${details.join(", ")})` : "";
       showToast(`“${catName(deleteCat)}” deleted${extra}`);

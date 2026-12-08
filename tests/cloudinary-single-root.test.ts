@@ -128,7 +128,7 @@ describe("Final Single Cloudinary Root Architecture (ANGKON/)", () => {
     // PATCH /api/admin/categories/[id] delegates to updateAdminCategory in category-admin.service.ts.
     const content = fs.readFileSync(path.resolve(process.cwd(), "src/server/categories/services/category-admin.service.ts"), "utf8");
     const updateIdx = content.indexOf("Category.findOneAndUpdate");
-    const deleteIdx = content.indexOf("deleteFromCloudinary(oldCategory.image.src)");
+    const deleteIdx = content.indexOf("deleteFromCloudinary(oldCategory.image.src, { forceConfirmed: true })");
     assert.ok(updateIdx > 0, "Category.findOneAndUpdate must exist");
     assert.ok(deleteIdx > updateIdx, "deleteFromCloudinary must happen AFTER Category.findOneAndUpdate succeeds");
     assert.ok(
@@ -395,31 +395,27 @@ describe("Final Single Cloudinary Root Architecture (ANGKON/)", () => {
     ]);
   });
 
-  test("16. Category delete supports shift & delete_products with Dynamic Folder cleanup", () => {
-    const categoryServiceSrc = fs.readFileSync(
-      path.resolve(process.cwd(), "src/server/categories/services/category.service.ts"),
+  test("16. Category delete keeps products, reassigns safely and cleans only empty banner folders", () => {
+    const deletionSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/server/categories/category-deletion.ts"),
       "utf8"
     );
     assert.ok(
-      categoryServiceSrc.includes('opts.mode === "shift"'),
-      "deleteAdminCategoryHierarchy must support shifting products to a target category"
+      deletionSrc.includes(`mode === "reassign"`) && deletionSrc.includes("getUncategorizedRef"),
+      "deleteCategorySafely must reassign products or fall back to Uncategorized"
+    );
+    assert.ok(!deletionSrc.includes("Product.deleteMany"), "category deletion must never delete products");
+    assert.ok(
+      deletionSrc.includes("getCloudinaryAssetFolder") && deletionSrc.includes("deleteCloudinaryFolderIfEmpty"),
+      "deleteCategorySafely must resolve live asset_folder and clean empty folders safely"
     );
     assert.ok(
-      categoryServiceSrc.includes("syncSingleProductAssetFolders"),
-      "shift mode must relocate shifted product folders via asset_folder"
-    );
-    assert.ok(
-      categoryServiceSrc.includes("getCloudinaryAssetFolder") &&
-        categoryServiceSrc.includes("deleteCloudinaryFolderIfEmpty"),
-      "deleteAdminCategoryHierarchy must resolve live asset_folder and clean empty folders safely"
-    );
-    assert.ok(
-      categoryServiceSrc.includes("forceConfirmed: opts.deleteCloudinary"),
-      "deleteAdminCategoryHierarchy must pass explicit confirmation flag to deleteFromCloudinary"
+      deletionSrc.includes("forceConfirmed: true"),
+      "deleteCategorySafely must pass explicit confirmation flag to deleteFromCloudinary"
     );
   });
 
-  test("17. AdminToast is centered and DeleteConfirmModal offers shift vs permanent delete", () => {
+  test("17. AdminToast is centered and DeleteConfirmModal keeps products", () => {
     const toastSrc = fs.readFileSync(
       path.resolve(process.cwd(), "src/components/admin/AdminToast.tsx"),
       "utf8"
@@ -438,10 +434,11 @@ describe("Final Single Cloudinary Root Architecture (ANGKON/)", () => {
       "utf8"
     );
     assert.ok(
-      deleteModalSrc.includes('mode === "shift"') &&
-        deleteModalSrc.includes('mode === "delete_products"') &&
-        deleteModalSrc.includes("ParentCategoryPicker"),
-      "DeleteConfirmModal must support shifting products or confirming permanent deletion"
+      deleteModalSrc.includes('mode === "uncategorized"') &&
+        deleteModalSrc.includes('mode === "reassign"') &&
+        deleteModalSrc.includes("ParentCategoryPicker") &&
+        !deleteModalSrc.includes("delete_products"),
+      "DeleteConfirmModal must offer Uncategorized or another category, never product deletion"
     );
   });
 

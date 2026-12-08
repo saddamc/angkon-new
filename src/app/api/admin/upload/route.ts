@@ -300,7 +300,9 @@ export async function DELETE(request: NextRequest) {
             }
           }
 
-          const delResult = await deleteFromCloudinary(cleanPublicId);
+          // An admin discarded this upload (removed it, cancelled or replaced it) and
+          // no product or category uses it: a confirmed action, deleted for real.
+          const delResult = await deleteFromCloudinary(cleanPublicId, { forceConfirmed: true });
           results.push({ id: cleanPublicId, result: delResult.result });
         } catch (delErr) {
           console.warn(`Failed to destroy Cloudinary item ${cleanPublicId}:`, delErr);

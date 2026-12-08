@@ -438,17 +438,27 @@ describe("GET / POST / DELETE /api/admin/categories", () => {
     t.mock.method(Category, "findOne", (() => query(null)) as never);
     assert.deepEqual(await json(await listRoute.DELETE(req("?id=99", "DELETE"))), {
       status: 404,
-      data: { error: "Category not found" },
+      data: { error: "Category not found", analysis: null },
     });
   });
 
-  test("DELETE with shift mode and no destination answers 500 with the service's message", async (t) => {
+  test("DELETE never deletes products: sub-categories need cascade, reassign needs a destination", async (t) => {
     signedIn(t);
     t.mock.method(Category, "findOne", (() => query(tree()[1])) as never);
     t.mock.method(Category, "find", (() => query(tree())) as never);
-    assert.deepEqual(await json(await listRoute.DELETE(req("?id=11&mode=shift", "DELETE"))), {
-      status: 500,
-      data: { error: "Please select a valid destination category outside the deleted tree." },
-    });
+    t.mock.method(Product, "find", (() => query([])) as never);
+    const deleteProducts = t.mock.method(Product, "deleteMany", (() => query({ deletedCount: 0 })) as never);
+    const deleteCategories = t.mock.method(Category, "deleteMany", (() => query({ deletedCount: 0 })) as never);
+
+    const noCascade = await json(await listRoute.DELETE(req("?id=11&mode=delete_products", "DELETE")));
+    assert.equal(noCascade.status, 409);
+    assert.match(String((noCascade.data as { error: string }).error), /has 1 sub-category/);
+
+    const noDestination = await json(await listRoute.DELETE(req("?id=11&mode=reassign&cascade=true", "DELETE")));
+    assert.equal(noDestination.status, 400);
+    assert.equal((noDestination.data as { error: string }).error, "Choose a destination category.");
+
+    assert.equal(deleteProducts.mock.callCount(), 0);
+    assert.equal(deleteCategories.mock.callCount(), 0);
   });
 });

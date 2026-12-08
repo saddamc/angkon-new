@@ -6,6 +6,7 @@ import type {
   CheckoutPaymentMethod,
   SupportedOnlineChannel,
 } from "../_types/checkout.types";
+import { PaymentBrandMarks } from "./payment-brand-marks";
 
 type PaymentDeliveryMethodsCardProps = {
   paymentMethod: CheckoutPaymentMethod;
@@ -14,54 +15,6 @@ type PaymentDeliveryMethodsCardProps = {
   /** True until the server has said whether online payment is available. */
   availabilityLoading?: boolean;
   supportedOnlineChannels?: SupportedOnlineChannel[];
-};
-
-const CHANNEL_BADGES: Record<
-  SupportedOnlineChannel,
-  { label: string; bg: string; text: string; border: string }
-> = {
-  visa: {
-    label: "VISA",
-    bg: "bg-[#F4F6FA]",
-    text: "text-[#1A1F71]",
-    border: "border-[#D9E0EC]",
-  },
-  mastercard: {
-    label: "Mastercard",
-    bg: "bg-[#FDF6F2]",
-    text: "text-[#B32818]",
-    border: "border-[#F0D6CC]",
-  },
-  bkash: {
-    label: "bKash",
-    bg: "bg-[#FDF2F7]",
-    text: "text-[#C2185B]",
-    border: "border-[#F3CFE0]",
-  },
-  nagad: {
-    label: "Nagad",
-    bg: "bg-[#FEF6F0]",
-    text: "text-[#D84315]",
-    border: "border-[#F6D8C7]",
-  },
-  rocket: {
-    label: "Rocket",
-    bg: "bg-[#F8F3FC]",
-    text: "text-[#6A1B9A]",
-    border: "border-[#E3D0F0]",
-  },
-  upay: {
-    label: "Upay",
-    bg: "bg-[#F3F8FE]",
-    text: "text-[#1565C0]",
-    border: "border-[#CFE0F5]",
-  },
-  amex: {
-    label: "AMEX",
-    bg: "bg-[#F2F7FB]",
-    text: "text-[#006FCF]",
-    border: "border-[#CCE0F2]",
-  },
 };
 
 type PaymentOptionCardProps = {
@@ -117,11 +70,11 @@ export function PaymentOptionCard({
         className="sr-only"
       />
 
-      <div className="flex items-start gap-3.5">
+      <div className="flex items-center gap-3.5">
         {/* Radio indicator */}
         <span
           aria-hidden="true"
-          className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
             disabled
               ? "border-[#C9B9B2] bg-[#F3ECE7]"
               : checked
@@ -136,7 +89,7 @@ export function PaymentOptionCard({
 
         {/* Option icon */}
         <span
-          className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors ${
             checked && !disabled
               ? "border-[#E3C1C4] bg-white text-[#781426]"
               : "border-[#E9DCD5] bg-[#FAF7F3] text-[#5C4A47]"
@@ -168,24 +121,7 @@ export function PaymentOptionCard({
             {description}
           </p>
 
-          {channels.length > 0 && (
-            <div
-              className="mt-3 flex flex-wrap items-center gap-1.5"
-              aria-label="Supported payment methods"
-            >
-              {channels.map((channel) => {
-                const badgeConfig = CHANNEL_BADGES[channel];
-                return (
-                  <span
-                    key={channel}
-                    className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-bold tracking-tight ${badgeConfig.bg} ${badgeConfig.text} ${badgeConfig.border}`}
-                  >
-                    {badgeConfig.label}
-                  </span>
-                );
-              })}
-            </div>
-          )}
+          <PaymentBrandMarks channels={channels} />
         </div>
       </div>
     </label>
@@ -208,7 +144,7 @@ export function PaymentDeliveryMethodsCard({
   const onlineDescription = availabilityLoading
     ? "Checking whether online payment is available…"
     : onlinePaymentAvailable
-      ? "Pay securely using supported cards, mobile banking and wallets. Your order is confirmed once the payment is verified."
+      ? "Pay by card or mobile banking. Your order is confirmed as soon as the payment is verified."
       : "Not available right now. Please choose Cash on Delivery.";
 
   return (
@@ -229,7 +165,7 @@ export function PaymentDeliveryMethodsCard({
               Payment Method
             </h2>
             <p className="mt-0.5 text-xs text-[#77716E] sm:text-[13px]">
-              Choose a secure and convenient way to pay
+              Choose how you’d like to pay for your order
             </p>
           </div>
         </div>
@@ -252,7 +188,7 @@ export function PaymentDeliveryMethodsCard({
             title="Cash on Delivery (COD)"
             badge="No extra charge"
             badgeTone="green"
-            description="Pay the delivery agent in cash when your order arrives."
+            description="Pay in cash to the delivery agent when your order arrives."
             icon={<Truck className="h-4.5 w-4.5" aria-hidden="true" />}
             onSelect={() => setPaymentMethod("cod")}
           />

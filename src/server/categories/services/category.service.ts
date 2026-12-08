@@ -1,22 +1,16 @@
+import { isProtectedCategory } from "@/lib/categories/system";
 import fs from "fs";
 import path from "path";
 import { Category } from "@/models/Category";
 import { Product } from "@/models/Product";
 import {
-  deleteFromCloudinary,
-  deleteCloudinaryFolderIfEmpty,
-  extractProductFolderFromUrl,
-  getCloudinaryAssetFolder,
   createCloudinaryFolder,
   buildCategoryFolderPath,
   buildCloudinaryFolderPath,
 } from "@/server/integrations/cloudinary";
-import { isCloudinaryUrl } from "@/lib/cloudinary/cloudinary-delivery";
-import { getPublicCloudinaryDeliveryDomain } from "@/lib/public-env";
 import { getAllDbCategoriesIncludingInactive, invalidateCategoriesCache } from "@/server/categories/catalog-cache";
 import { cleanCategoryInput, slugifyCategory } from "../category-input";
 import { publishCatalogChange } from "@/server/catalog/catalog-sync";
-import { removeCategoryRefs, syncSingleProductAssetFolders } from "../category-sync";
 
 export { slugifyCategory };
 
@@ -53,6 +47,7 @@ export async function getAdminCategories() {
         is_active: c.is_active !== false,
         meta_data: Array.isArray(c.meta_data) ? c.meta_data.map((m: any) => ({ key: m.key, value: m.value })) : [],
         image: c.image ? { id: c.image.id, src: c.image.src, alt: c.image.alt } : null,
+        isSystem: isProtectedCategory(c),
       }));
     }
   } catch (dbErr) {
@@ -180,235 +175,4 @@ export async function createAdminCategory(body: any) {
   await publishCatalogChange();
 
   return categoryDoc;
-}
-
-export interface DeleteCategoryHierarchyOptions {
-  mode?: "shift" | "delete_products" | "unlink";
-  targetCategoryId?: number;
-  deleteCloudinary?: boolean;
-}
-
-function buildAncestorSlugs(
-  categoryId: number,
-  byId: Map<number, { id: number; slug: string; name: string; parent?: number }>
-): string[] {
-  const chain: string[] = [];
-  const visited = new Set<number>();
-  let curr: number | undefined = categoryId;
-  while (curr && curr > 0 && !visited.has(curr)) {
-    visited.add(curr);
-    const node = byId.get(curr);
-    if (!node) break;
-    chain.unshift(node.slug || node.name);
-    curr = node.parent && node.parent > 0 ? node.parent : undefined;
-  }
-  return chain;
-}
-
-export async function deleteAdminCategoryHierarchy(
-  id: number,
-  deleteProductsOrOptions: boolean | DeleteCategoryHierarchyOptions = false
-) {
-  const opts: DeleteCategoryHierarchyOptions =
-    typeof deleteProductsOrOptions === "boolean"
-      ? { mode: deleteProductsOrOptions ? "delete_products" : "unlink", deleteCloudinary: true }
-      : {
-          mode: deleteProductsOrOptions.mode || "unlink",
-          targetCategoryId: deleteProductsOrOptions.targetCategoryId,
-          deleteCloudinary: deleteProductsOrOptions.deleteCloudinary !== false,
-        };
-
-  const targetCategory = await Category.findOne({ id }).lean();
-  if (!targetCategory) return null;
-
-  const allCategories = await Category.find({}).lean();
-  const byId = new Map(allCategories.map((c) => [c.id, c]));
-  const categoryIdsToDelete = [id];
-
-  const findSubcategories = (parentId: number) => {
-    const subcats = allCategories.filter((c) => c.parent === parentId);
-    for (const sub of subcats) {
-      categoryIdsToDelete.push(sub.id);
-      findSubcategories(sub.id);
-    }
-  };
-  findSubcategories(id);
-
-  const categoriesToDelete = allCategories.filter((c) => categoryIdsToDelete.includes(c.id));
-  const deletedCatSlugs = categoriesToDelete.map((c) => c.slug).filter(Boolean);
-  const emptyFoldersToClean = new Set<string>();
-
-  for (const cat of categoriesToDelete) {
-    const ancestors = buildAncestorSlugs(cat.id, byId);
-    if (ancestors.length > 0) {
-      emptyFoldersToClean.add(buildCloudinaryFolderPath({ ancestors }));
-      emptyFoldersToClean.add(buildCategoryFolderPath({ ancestors }));
-    }
-  }
-
-  let shiftedProductsCount = 0;
-  let deletedProductsCount = 0;
-  let cloudinaryAssetsDeleted = 0;
-  const cloudinaryFoldersCleaned: string[] = [];
-
-  if (opts.mode === "shift") {
-    const shiftTargetId = Number(opts.targetCategoryId);
-    if (!shiftTargetId || categoryIdsToDelete.includes(shiftTargetId)) {
-      throw new Error("Please select a valid destination category outside the deleted tree.");
-    }
-    const shiftTarget = byId.get(shiftTargetId);
-    if (!shiftTarget) {
-      throw new Error("Destination category not found.");
-    }
-
-    const productsToShift = await Product.find({
-      $or: [
-        { "categories.id": { $in: categoryIdsToDelete } },
-        { "categories.slug": { $in: deletedCatSlugs } },
-      ],
-    });
-
-    for (const prod of productsToShift) {
-      const remaining = (prod.categories || []).filter(
-        (c) => !categoryIdsToDelete.includes(c.id) && !deletedCatSlugs.includes(c.slug)
-      );
-      if (!remaining.some((c) => c.id === shiftTarget.id)) {
-        remaining.push({
-          id: shiftTarget.id,
-          name: shiftTarget.name,
-          slug: shiftTarget.slug,
-          parent: shiftTarget.parent || 0,
-        });
-      }
-      prod.categories = remaining;
-      await prod.save();
-      await syncSingleProductAssetFolders({
-        id: prod.id,
-        slug: prod.slug,
-        categories: prod.categories,
-        images: prod.images,
-      });
-      shiftedProductsCount++;
-    }
-  } else if (opts.mode === "delete_products") {
-    try {
-      const productsToDelete = await Product.find({
-        $or: [
-          { "categories.id": { $in: categoryIdsToDelete } },
-          { "categories.slug": { $in: deletedCatSlugs } },
-        ],
-      });
-
-      const deletedProductIds = productsToDelete.map((p) => p._id);
-      const imageSrcs = new Set<string>();
-
-      for (const prod of productsToDelete) {
-        const productIdentifiers = [
-          prod.slug,
-          prod.sku,
-          prod.name,
-          String(prod.id),
-        ].filter(Boolean) as string[];
-
-        if (Array.isArray(prod.images)) {
-          for (const img of prod.images) {
-            const src = typeof img === "string" ? img : img?.src;
-            if (src && typeof src === "string" && isCloudinaryUrl(src, getPublicCloudinaryDeliveryDomain())) {
-              imageSrcs.add(src);
-              const legacyFolder = extractProductFolderFromUrl(src, productIdentifiers);
-              if (legacyFolder) emptyFoldersToClean.add(legacyFolder);
-            }
-          }
-        }
-      }
-
-      for (const src of imageSrcs) {
-        try {
-          const [usedByOtherProduct, usedByRemainingCat] = await Promise.all([
-            Product.exists({ _id: { $nin: deletedProductIds }, "images.src": src }),
-            Category.exists({ id: { $nin: categoryIdsToDelete }, "image.src": src }),
-          ]);
-          if (!usedByOtherProduct && !usedByRemainingCat) {
-            const liveFolder = await getCloudinaryAssetFolder(src);
-            if (liveFolder) emptyFoldersToClean.add(liveFolder);
-
-            const delRes = await deleteFromCloudinary(src, {
-              forceConfirmed: opts.deleteCloudinary,
-            });
-            if (delRes?.result === "ok" || delRes?.result === "not found") {
-              if (delRes.result === "ok") cloudinaryAssetsDeleted++;
-            }
-          }
-        } catch (prodImgErr) {
-          console.warn("Failed to delete Cloudinary product image:", prodImgErr);
-        }
-      }
-
-      const prodDelRes = await Product.deleteMany({
-        _id: { $in: deletedProductIds },
-      });
-      deletedProductsCount = prodDelRes.deletedCount || 0;
-    } catch (prodErr) {
-      console.warn("Failed to delete products associated with category:", prodErr);
-    }
-  }
-
-  for (const cat of categoriesToDelete) {
-    if (cat.image?.src && isCloudinaryUrl(cat.image.src, getPublicCloudinaryDeliveryDomain())) {
-      try {
-        const [usedByRemainingProduct, usedByRemainingCat] = await Promise.all([
-          Product.exists({ "images.src": cat.image.src }),
-          Category.exists({ id: { $nin: categoryIdsToDelete }, "image.src": cat.image.src }),
-        ]);
-        if (!usedByRemainingProduct && !usedByRemainingCat) {
-          const liveCatFolder = await getCloudinaryAssetFolder(cat.image.src);
-          if (liveCatFolder) emptyFoldersToClean.add(liveCatFolder);
-
-          const delRes = await deleteFromCloudinary(cat.image.src, {
-            forceConfirmed: opts.deleteCloudinary,
-          });
-          if (delRes?.result === "ok") cloudinaryAssetsDeleted++;
-        }
-      } catch (cloudErr) {
-        console.warn(`Failed to delete Cloudinary image for category "${cat.name}":`, cloudErr);
-      }
-    }
-  }
-
-  await Category.deleteMany({ id: { $in: categoryIdsToDelete } });
-  await removeCategoryRefs(categoryIdsToDelete);
-
-  // Clean up vacated product & category folders deepest-first, strictly only when verified empty
-  const sortedFolders = Array.from(emptyFoldersToClean).sort(
-    (a, b) => b.split("/").length - a.split("/").length
-  );
-  const cleanedSet = new Set<string>();
-  for (const folder of sortedFolders) {
-    try {
-      const cleanRes = await deleteCloudinaryFolderIfEmpty(folder, { walkUp: true, minDepth: 3 });
-      for (const deleted of cleanRes.deletedFolders) {
-        if (!cleanedSet.has(deleted)) {
-          cleanedSet.add(deleted);
-          cloudinaryFoldersCleaned.push(deleted);
-        }
-      }
-    } catch (folderErr) {
-      console.warn(`Failed to clean empty Cloudinary folder "${folder}":`, folderErr);
-    }
-  }
-
-  syncRealCategoriesFile((cats) =>
-    cats.filter((c) => !categoryIdsToDelete.includes(Number(c.id)))
-  );
-
-  invalidateCategoriesCache();
-  await publishCatalogChange();
-
-  return {
-    deletedCategoriesCount: categoryIdsToDelete.length,
-    deletedProductsCount,
-    shiftedProductsCount,
-    cloudinaryAssetsDeleted,
-    cloudinaryFoldersCleaned,
-  };
 }

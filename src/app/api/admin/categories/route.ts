@@ -3,8 +3,9 @@ import { withAdminRoute, plainErrorResponse } from "@/server/http";
 import {
   getAdminCategories,
   createAdminCategory,
-  deleteAdminCategoryHierarchy,
+  syncRealCategoriesFile,
 } from "@/server/categories/services/category.service";
+import { deleteCategorySafely } from "@/server/categories/category-deletion";
 
 export const dynamic = "force-dynamic";
 
@@ -50,47 +51,52 @@ const adminPost = withAdminRoute(
 );
 
 const adminDelete = withAdminRoute(
-  async (request) => {
+  async (request, auth) => {
     const { searchParams } = new URL(request.url);
-    const id = Number(searchParams.get("id"));
-    const deleteProducts = searchParams.get("delete_products") === "true";
-    const rawMode = searchParams.get("mode");
-    const mode =
-      rawMode === "shift" || rawMode === "delete_products" || rawMode === "unlink"
-        ? rawMode
-        : deleteProducts
-        ? "delete_products"
-        : "unlink";
-    const targetCategoryId = Number(searchParams.get("target_category_id")) || undefined;
-    const deleteCloudinary = searchParams.get("delete_cloudinary") !== "false";
-
+    const id = searchParams.get("id");
     if (!id) {
       return NextResponse.json({ error: "Missing category id" }, { status: 400 });
     }
 
-    const result = await deleteAdminCategoryHierarchy(id, {
+    // Deleting a category never deletes products or their images. Products that
+    // lose their last real category go to the protected Uncategorized category
+    // (default) or to a category the admin picks. "delete_products" is ignored.
+    const mode = searchParams.get("mode") === "reassign" ? "reassign" : "uncategorized";
+    const destinationId =
+      Number(searchParams.get("destination") ?? searchParams.get("destinationId") ?? 0) || null;
+    const cascade = searchParams.get("cascade") === "true";
+    const ip =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip") ||
+      undefined;
+
+    const result = await deleteCategorySafely({
+      id,
       mode,
-      targetCategoryId,
-      deleteCloudinary,
+      destinationId,
+      cascade,
+      actor: String(auth.user ?? "admin"),
+      ip,
+      userAgent: request.headers.get("user-agent") || "",
     });
-    if (!result) {
-      return NextResponse.json({ error: "Category not found" }, { status: 404 });
+
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: result.error, analysis: result.analysis ?? null },
+        { status: result.status }
+      );
     }
 
-    return NextResponse.json(
-      {
-        message:
-          result.shiftedProductsCount > 0
-            ? "Category deleted and products shifted successfully"
-            : "Category and associated assets processed successfully",
-        deletedCategories: result.deletedCategoriesCount,
-        deletedProducts: result.deletedProductsCount,
-        shiftedProducts: result.shiftedProductsCount,
-        cloudinaryAssetsDeleted: result.cloudinaryAssetsDeleted,
-        cloudinaryFoldersCleaned: result.cloudinaryFoldersCleaned,
-      },
-      { status: 200 }
-    );
+    // Keep the local JSON mirror in sync (development convenience; no-op on read-only hosts).
+    try {
+      syncRealCategoriesFile((cats) =>
+        cats.filter((c) => !result.stats.deletedCategoryIds.includes(Number(c.id)))
+      );
+    } catch (syncError) {
+      console.warn("Failed to sync deleted category to real-categories.json:", syncError);
+    }
+
+    return NextResponse.json({ message: "Category deleted", ...result.stats }, { status: 200 });
   },
   { onError: errorWithMessage("Admin categories DELETE error:", "Failed to delete category") }
 );

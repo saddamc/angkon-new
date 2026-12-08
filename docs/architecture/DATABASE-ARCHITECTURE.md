@@ -12,7 +12,7 @@
 | `shipments` | `src/models/Shipment.ts` | Courier consignments, tracking codes, weight, courier timeline | `idempotencyKey` (unique), `consignmentId`, `trackingCode`, `orderNumber` |
 | `courierlogs` | `src/models/CourierLog.ts` | Audit log of all courier HTTP requests and responses | `provider`, `orderNumber`, `createdAt` |
 | `products` | `src/models/Product.ts` | Catalog items, sizes, colors, inventory stock, shipping weights | `id` (unique), `slug` (unique), `status` |
-| `categories` | `src/models/Category.ts` | Hierarchical taxonomy (parent/child), navigation sort order | `id` (unique), `slug` (unique), `parent` |
+| `categories` | `src/models/Category.ts` | Hierarchical taxonomy (parent/child), navigation sort order. `isSystem`/`systemKey` mark the protected "Uncategorized" category (see `docs/integrations/CLOUDINARY.md` §4) | `id` (unique), `slug` (unique), `parent`, `systemKey` |
 | `users` | `src/models/User.ts` | Admin and customer accounts, authentication credentials | `email` (unique), `role` |
 | `adminauditlogs` | `src/models/AdminAuditLog.ts` | Immutable trail of admin actions (bookings, overrides, refunds) | `targetId`, `action`, `createdAt` |
 | `ratelimitbuckets`| `src/server/rate-limit.ts` | Distributed sliding-window rate limit counters | `key` (unique), `expiresAt` (TTL index) |

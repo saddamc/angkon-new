@@ -14,6 +14,7 @@ import {
 import { isCloudinaryUrl } from "@/lib/cloudinary/cloudinary-delivery";
 import { getPublicCloudinaryDeliveryDomain } from "@/lib/public-env";
 import { publishCatalogChange } from "@/server/catalog/catalog-sync";
+import { isFolderStillReferenced, isImageStillReferenced } from "@/server/catalog/image-references";
 
 import REAL_PRODUCTS from "@/data/real-products.json";
 import REAL_CATEGORIES from "@/data/real-categories.json";
@@ -312,16 +313,22 @@ export async function PUT(
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
-    // 4. The row is safely saved — only now remove assets that are no longer
-    //    referenced by ANY product.
+    // 4. The row is safely saved — only now remove assets that no product and
+    //    no category references any more.
     for (const oldSrc of removedImageSources) {
       try {
-        const isUsedElsewhere = await Product.exists({ "images.src": oldSrc });
+        const isUsedElsewhere = await isImageStillReferenced(oldSrc);
         if (!isUsedElsewhere) {
-          await deleteFromCloudinary(oldSrc);
-          console.log(`Deleted removed product image from Cloudinary: ${oldSrc}`);
+          // The admin removed this image and pressed Update: an explicit, confirmed
+          // action, so it is deleted for real in every environment (tests stay mocked).
+          const res = await deleteFromCloudinary(oldSrc, { forceConfirmed: true });
+          if (res?.result === "ok" || res?.result === "not found") {
+            console.log(`Deleted removed product image from Cloudinary: ${oldSrc}`);
+          } else {
+            console.warn(`Cloudinary did not delete removed image "${oldSrc}": ${res?.result ?? "no result"}`);
+          }
         } else {
-          console.warn(`Preserving removed image "${oldSrc}" as another product references it.`);
+          console.warn(`Preserving removed image "${oldSrc}" as another product or category references it.`);
         }
       } catch (delErr) {
         console.warn(`Error deleting removed image "${oldSrc}":`, delErr);
@@ -445,7 +452,6 @@ export async function DELETE(
     }
 
     const deletedFolders = new Set<string>();
-    const escapeRegex = (s: string) => s.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
 
     // 2. Delete product-level Cloudinary folders ONLY IF no other product references them (e.g. duplicated products)
     const liveAssetFolders = new Set<string>();
@@ -456,16 +462,15 @@ export async function DELETE(
 
     for (const folder of candidateFolders) {
       try {
-        const isFolderUsedElsewhere = await Product.exists({
-          _id: { $ne: product._id },
-          "images.src": new RegExp(escapeRegex(folder)),
+        const isFolderUsedElsewhere = await isFolderStillReferenced(folder, {
+          exceptProductObjectIds: [product._id],
         });
 
         if (!isFolderUsedElsewhere) {
           await deleteProductCloudinaryFolder(folder, { forceConfirmed: true });
           deletedFolders.add(folder);
         } else {
-          console.warn(`Preserving Cloudinary folder "${folder}" as another product references it.`);
+          console.warn(`Preserving Cloudinary folder "${folder}" as another product or category references it.`);
         }
       } catch (fErr) {
         console.warn(`Error cleaning up Cloudinary folder "${folder}":`, fErr);
@@ -477,9 +482,8 @@ export async function DELETE(
       const wasFolderDeleted = Array.from(deletedFolders).some((f) => src.includes(f));
       if (!wasFolderDeleted) {
         try {
-          const isUsedElsewhere = await Product.exists({
-            _id: { $ne: product._id },
-            "images.src": src,
+          const isUsedElsewhere = await isImageStillReferenced(src, {
+            exceptProductObjectIds: [product._id],
           });
           if (!isUsedElsewhere) {
             await deleteFromCloudinary(src, { forceConfirmed: true });

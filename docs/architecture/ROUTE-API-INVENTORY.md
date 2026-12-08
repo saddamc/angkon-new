@@ -69,7 +69,7 @@ All new and active endpoints follow standard pluralized domain paths.
 - `POST /api/admin/orders/:id/shipment`: Courier consignment booking
 - `POST /api/admin/orders/:id/payments/manual`: Manual payment recording
 - `GET, POST, DELETE /api/admin/products`: Product catalog management
-- `GET, PATCH, DELETE /api/admin/categories`: Taxonomy management
+- `GET, PATCH, DELETE /api/admin/categories`: Taxonomy management. `DELETE ?id=&mode=uncategorized|reassign&destination=&cascade=true` never deletes products (see `src/server/categories/category-deletion.ts`)
 - `GET, POST /api/admin/settings/*`: Centralized configuration endpoints
 - `GET /api/admin/couriers/overview`: Courier connection & live status
 - `POST /api/admin/shipments/:id/refresh`: Refresh tracking from courier

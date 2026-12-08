@@ -1,10 +1,16 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, ArrowRightLeft, Loader2, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, Inbox, Loader2, ShieldCheck, Trash2 } from "lucide-react";
 import type { WCCategory } from "./types";
 import { catName, descendantIdSet } from "./category-tree-utils";
 import { ParentCategoryPicker } from "./ParentCategoryPicker";
+
+export type DeleteCategoryOptions = {
+  mode: "uncategorized" | "reassign";
+  destinationId?: number;
+  cascade: boolean;
+};
 
 interface DeleteConfirmModalProps {
   cat: WCCategory;
@@ -12,10 +18,16 @@ interface DeleteConfirmModalProps {
   subCount: number;
   productCount: number;
   onClose: () => void;
-  onConfirm: (options: { mode: "shift" | "delete_products"; targetCategoryId?: number }) => void;
+  onConfirm: (options: DeleteCategoryOptions) => void;
   deleting: boolean;
 }
 
+/**
+ * Deleting a category never deletes products or product images. Products that
+ * still belong to another category simply lose this one; products left with no
+ * category go to the protected "Uncategorized" category, or to a category the
+ * admin picks.
+ */
 export function DeleteConfirmModal({
   cat,
   flat,
@@ -28,31 +40,34 @@ export function DeleteConfirmModal({
   const hasProducts = productCount > 0;
   const hasSubs = subCount > 0;
 
-  const shiftTargets = useMemo(() => {
+  const reassignTargets = useMemo(() => {
     const excluded = descendantIdSet(flat, cat.id);
     excluded.add(cat.id);
-    return flat.filter((c) => !excluded.has(c.id));
+    return flat.filter((c) => !excluded.has(c.id) && !c.isSystem);
   }, [flat, cat.id]);
 
-  const [mode, setMode] = useState<"shift" | "delete_products">(() =>
-    hasProducts && shiftTargets.length > 0 ? "shift" : "delete_products"
-  );
-  const [targetCategoryId, setTargetCategoryId] = useState<number>(0);
-  const [confirmDestructive, setConfirmDestructive] = useState(false);
+  const [mode, setMode] = useState<"uncategorized" | "reassign">("uncategorized");
+  const [destinationId, setDestinationId] = useState<number>(0);
+  const [confirmCascade, setConfirmCascade] = useState(false);
 
   const canConfirm =
     !deleting &&
-    (!hasProducts ||
-      (mode === "shift" ? targetCategoryId > 0 : confirmDestructive));
+    (!hasSubs || confirmCascade) &&
+    (!hasProducts || mode === "uncategorized" || destinationId > 0);
 
   const handleConfirm = () => {
     if (!canConfirm) return;
-    if (hasProducts && mode === "shift") {
-      onConfirm({ mode: "shift", targetCategoryId });
-      return;
-    }
-    onConfirm({ mode: "delete_products" });
+    onConfirm({
+      mode: hasProducts ? mode : "uncategorized",
+      destinationId: hasProducts && mode === "reassign" ? destinationId : undefined,
+      cascade: hasSubs,
+    });
   };
+
+  const optionClass = (active: boolean) =>
+    `rounded-xl border-2 p-4 transition cursor-pointer ${
+      active ? "border-purple-500 bg-purple-50/50" : "border-gray-200 hover:border-gray-300 bg-white"
+    }`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
@@ -64,7 +79,7 @@ export function DeleteConfirmModal({
           <div>
             <h2 className="text-[18px] font-black text-red-700">Delete “{catName(cat)}”?</h2>
             <p className="text-[13px] text-red-600/80 mt-0.5">
-              Choose what happens to products in this category before removing it.
+              Products are never deleted. Choose where they go.
             </p>
           </div>
         </div>
@@ -81,109 +96,66 @@ export function DeleteConfirmModal({
             </li>
           </ul>
 
-          {hasSubs && (
-            <p className="rounded-xl bg-amber-50 border border-amber-200/80 px-4 py-3 text-[13px] text-amber-800">
-              All {subCount} subcategor{subCount === 1 ? "y" : "ies"} under “{catName(cat)}” will also be removed.
-            </p>
-          )}
-
           {hasProducts ? (
-            <div className="space-y-3">
-              {shiftTargets.length > 0 && (
-                <div
-                  onClick={() => !deleting && setMode("shift")}
-                  className={`rounded-xl border-2 p-4 transition cursor-pointer ${
-                    mode === "shift"
-                      ? "border-purple-500 bg-purple-50/50"
-                      : "border-gray-200 hover:border-gray-300 bg-white"
-                  }`}
-                >
+            <div className="space-y-3" role="radiogroup" aria-label="What happens to the products">
+              <div onClick={() => !deleting && setMode("uncategorized")} className={optionClass(mode === "uncategorized")}>
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="delete-category-mode"
+                    checked={mode === "uncategorized"}
+                    onChange={() => setMode("uncategorized")}
+                    disabled={deleting}
+                    className="mt-1 accent-purple-600"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Inbox className="h-4 w-4 text-purple-600 shrink-0" />
+                      <span className="text-[13px] font-bold text-gray-900">Move to “Uncategorized” (recommended)</span>
+                    </div>
+                    <p className="text-[12px] text-gray-500 mt-1">
+                      Products keep their other categories. Products with no other category go to
+                      “Uncategorized”, which shoppers don’t see, so you can sort them later.
+                    </p>
+                  </div>
+                </label>
+              </div>
+
+              {reassignTargets.length > 0 && (
+                <div onClick={() => !deleting && setMode("reassign")} className={optionClass(mode === "reassign")}>
                   <label className="flex items-start gap-3 cursor-pointer">
                     <input
                       type="radio"
                       name="delete-category-mode"
-                      checked={mode === "shift"}
-                      onChange={() => setMode("shift")}
+                      checked={mode === "reassign"}
+                      onChange={() => setMode("reassign")}
                       disabled={deleting}
                       className="mt-1 accent-purple-600"
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <ArrowRightLeft className="h-4 w-4 text-purple-600 shrink-0" />
-                        <span className="text-[13px] font-bold text-gray-900">
-                          Shift {productCount} product{productCount === 1 ? "" : "s"} to another category (Safe)
-                        </span>
+                        <span className="text-[13px] font-bold text-gray-900">Move to another category</span>
                       </div>
                       <p className="text-[12px] text-gray-500 mt-1">
-                        Moves all products into the chosen category before deleting “{catName(cat)}”. Zero product images are deleted.
+                        Products keep their other categories. Products with no other category move to the category you choose.
                       </p>
                     </div>
                   </label>
 
-                  {mode === "shift" && (
+                  {mode === "reassign" && (
                     <div className="mt-3 pl-7" onClick={(e) => e.stopPropagation()}>
-                      <label className="block text-[12px] font-bold text-gray-700 mb-1.5">
-                        Destination category
-                      </label>
+                      <label className="block text-[12px] font-bold text-gray-700 mb-1.5">Destination category</label>
                       <ParentCategoryPicker
-                        value={targetCategoryId}
-                        options={shiftTargets}
+                        value={destinationId}
+                        options={reassignTargets}
                         allCats={flat}
-                        onChange={setTargetCategoryId}
+                        onChange={setDestinationId}
                       />
                     </div>
                   )}
                 </div>
               )}
-
-              <div
-                onClick={() => !deleting && setMode("delete_products")}
-                className={`rounded-xl border-2 p-4 transition cursor-pointer ${
-                  mode === "delete_products"
-                    ? "border-red-500 bg-red-50/60"
-                    : "border-gray-200 hover:border-gray-300 bg-white"
-                }`}
-              >
-                <label className="flex items-start gap-3 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="delete-category-mode"
-                    checked={mode === "delete_products"}
-                    onChange={() => setMode("delete_products")}
-                    disabled={deleting}
-                    className="mt-1 accent-red-600"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Trash2 className="h-4 w-4 text-red-600 shrink-0" />
-                      <span className="text-[13px] font-bold text-red-700">
-                        Permanently delete category &amp; all {productCount} product{productCount === 1 ? "" : "s"}
-                      </span>
-                    </div>
-                    <p className="text-[12px] text-red-600/85 mt-1">
-                      Warning: removes all {productCount} product{productCount === 1 ? "" : "s"} from the store and permanently deletes their unshared images.
-                    </p>
-                  </div>
-                </label>
-
-                {mode === "delete_products" && (
-                  <label
-                    onClick={(e) => e.stopPropagation()}
-                    className="mt-3 ml-7 flex items-start gap-2.5 rounded-lg bg-white border border-red-200 px-3 py-2.5 text-[12px] font-semibold text-red-700 cursor-pointer"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={confirmDestructive}
-                      onChange={(e) => setConfirmDestructive(e.target.checked)}
-                      disabled={deleting}
-                      className="mt-0.5 accent-red-600"
-                    />
-                    <span>
-                      I confirm permanent deletion of {productCount} product{productCount === 1 ? "" : "s"} and their images.
-                    </span>
-                  </label>
-                )}
-              </div>
             </div>
           ) : (
             <p className="text-[13px] text-gray-500">
@@ -191,9 +163,28 @@ export function DeleteConfirmModal({
             </p>
           )}
 
-          <p className="text-[12px] text-gray-500 bg-gray-50 p-2.5 rounded-xl border border-gray-100 flex items-center gap-2">
-            <span>🗑️</span>
-            <span>Attached category banner image will also be removed automatically.</span>
+          {hasSubs && (
+            <label className="flex items-start gap-2.5 rounded-xl bg-amber-50 border border-amber-200/80 px-4 py-3 text-[13px] font-semibold text-amber-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={confirmCascade}
+                onChange={(e) => setConfirmCascade(e.target.checked)}
+                disabled={deleting}
+                className="mt-0.5 accent-amber-600"
+              />
+              <span>
+                Also delete the {subCount} subcategor{subCount === 1 ? "y" : "ies"} under “{catName(cat)}”.
+                Their products are kept too.
+              </span>
+            </label>
+          )}
+
+          <p className="text-[12px] text-gray-500 bg-gray-50 p-2.5 rounded-xl border border-gray-100 flex items-start gap-2">
+            <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-px" />
+            <span>
+              No product or product image is deleted. Product images move to their new category’s Cloudinary
+              folder (links stay the same), and this category’s empty folders and unused banner are removed.
+            </span>
           </p>
         </div>
 
@@ -210,26 +201,10 @@ export function DeleteConfirmModal({
             type="button"
             onClick={handleConfirm}
             disabled={!canConfirm}
-            className={`flex items-center gap-2 px-6 py-2.5 text-[14px] font-bold text-white rounded-xl transition disabled:opacity-50 cursor-pointer ${
-              hasProducts && mode === "shift"
-                ? "bg-purple-600 hover:bg-purple-700"
-                : "bg-red-600 hover:bg-red-700"
-            }`}
+            className="flex items-center gap-2 px-6 py-2.5 text-[14px] font-bold text-white rounded-xl transition disabled:opacity-50 cursor-pointer bg-red-600 hover:bg-red-700"
           >
-            {deleting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : hasProducts && mode === "shift" ? (
-              <ArrowRightLeft className="h-4 w-4" />
-            ) : (
-              <Trash2 className="h-4 w-4" />
-            )}
-            {deleting
-              ? "Processing..."
-              : hasProducts && mode === "shift"
-              ? "Shift products & delete category"
-              : hasProducts
-              ? "Delete category & products"
-              : "Delete category"}
+            {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+            {deleting ? "Deleting..." : "Delete category"}
           </button>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { isProtectedCategory } from "@/lib/categories/system";
 import fs from "fs";
 import path from "path";
 import { Category } from "@/models/Category";
@@ -14,6 +15,7 @@ import {
   syncProductCategoryRefs,
   syncSingleProductAssetFolders,
 } from "../category-sync";
+import { isImageStillReferenced } from "@/server/catalog/image-references";
 
 /**
  * Admin category edits behind /api/admin/categories/[id], /move-products,
@@ -43,6 +45,22 @@ export async function updateAdminCategory(
   }
 
   const input = cleanCategoryInput(body);
+
+  // System categories (Uncategorized) are application-managed: their identity
+  // and position can never be changed from the admin UI.
+  if (isProtectedCategory(oldCategory)) {
+    const touchesIdentity =
+      (input.name !== undefined && input.name !== oldCategory.name) ||
+      (input.slug !== undefined && input.slug !== oldCategory.slug) ||
+      (input.parent !== undefined && Number(input.parent) !== (oldCategory.parent ?? 0)) ||
+      input.is_active === false;
+    if (touchesIdentity) {
+      return serviceReply(
+        { error: "The system Uncategorized category cannot be renamed, moved or deactivated." },
+        { status: 409 }
+      );
+    }
+  }
 
   if (input.image && (!input.image.id || input.image.id === 0)) {
     const parsedId = Number(oldCategory.image?.id);
@@ -89,7 +107,11 @@ export async function updateAdminCategory(
     const newImgSrc = input.image?.src;
     if (!newImgSrc || newImgSrc !== oldCategory.image.src) {
       try {
-        await deleteFromCloudinary(oldCategory.image.src);
+        // A product or another category may share this asset; keep it then.
+        if (!(await isImageStillReferenced(oldCategory.image.src, { exceptCategoryIds: [oldCategory.id] }))) {
+          // The admin replaced or removed the image and saved: a confirmed action.
+          await deleteFromCloudinary(oldCategory.image.src, { forceConfirmed: true });
+        }
       } catch (cloudErr) {
         console.warn("Failed to delete previous category image from Cloudinary:", cloudErr);
       }
@@ -221,9 +243,18 @@ export async function relocateCategory(body: any): Promise<ServiceResult> {
     }
   }
 
-  const existingCat = await Category.findOne({ id: numId }).select("id parent slug").lean();
+  const existingCat = await Category.findOne({ id: numId }).select("id parent slug isSystem systemKey").lean();
   if (!existingCat) {
     return serviceReply({ error: "Category not found" }, { status: 404 });
+  }
+  if (isProtectedCategory(existingCat)) {
+    return serviceReply({ error: "The system Uncategorized category cannot be moved." }, { status: 409 });
+  }
+  if (numParent !== 0) {
+    const newParent = await Category.findOne({ id: numParent }).select("id slug isSystem systemKey").lean();
+    if (isProtectedCategory(newParent)) {
+      return serviceReply({ error: "Categories cannot be placed under the system Uncategorized category." }, { status: 409 });
+    }
   }
 
   const updated = await Category.findOneAndUpdate(

@@ -106,10 +106,24 @@ export function OrderRow({ order, idx: _idx, state }: OrderRowProps) {
   const custName =
     `${order.billing?.first_name || ""} ${order.billing?.last_name || ""}`.trim() ||
     "Guest";
-  const statusColor =
-    STATUS_BADGE[order.status] ?? "bg-gray-50 text-gray-600 border-gray-200";
-  const statusLabel =
-    STATUS_LABEL_MAP[order.status] ?? order.status.replace(/[_-]/g, " ");
+  // An unpaid Cash on Delivery order is saved as "confirmed" (stock is reserved)
+  // but is not really confirmed until staff reach the customer by phone, so the
+  // admin sees "Needs call" until then. Paid online orders show their real status.
+  const awaitingCall = Boolean(order.needsCall);
+  const callNoAnswer = awaitingCall && order.callConfirmation?.status === "no_answer";
+  const statusColor = awaitingCall
+    ? callNoAnswer
+      ? "bg-rose-50 text-rose-700 border-rose-200"
+      : "bg-amber-50 text-amber-800 border-amber-200"
+    : STATUS_BADGE[order.status] ?? "bg-gray-50 text-gray-600 border-gray-200";
+  const statusLabel = awaitingCall
+    ? callNoAnswer
+      ? "No answer"
+      : "Needs call"
+    : STATUS_LABEL_MAP[order.status] ?? order.status.replace(/[_-]/g, " ");
+  const statusTitle = awaitingCall
+    ? "Cash on Delivery: waiting for the confirmation call. Click to change order status."
+    : "Click to change order status";
   const firstItem = order.line_items?.[0];
   const [mounted, setMounted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -255,7 +269,7 @@ export function OrderRow({ order, idx: _idx, state }: OrderRowProps) {
           `Hello ${custName}, this is Angkon regarding your order #${order.number || order.id}.`
         )}`
       : null;
-  const productName = firstItem?.name ?? "â€”";
+  const productName = firstItem?.name ?? "—";
   const productQty = (order.line_items || []).reduce(
     (sum, li) => sum + (li.quantity || 1),
     0
@@ -394,7 +408,7 @@ export function OrderRow({ order, idx: _idx, state }: OrderRowProps) {
                   month: "short",
                   year: "numeric",
                 })
-              : "â€”"}
+              : "—"}
           </p>
         </div>
 
@@ -449,8 +463,8 @@ export function OrderRow({ order, idx: _idx, state }: OrderRowProps) {
               {productName}
             </p>
             <p className="text-[10.5px] text-gray-500">
-              {itemCount > 1 ? `${itemCount} items Â· ` : ""}Qty: {productQty}
-              {firstItem?.size ? ` Â· Size: ${firstItem.size}` : ""}
+              {itemCount > 1 ? `${itemCount} items · ` : ""}Qty: {productQty}
+              {firstItem?.size ? ` · Size: ${firstItem.size}` : ""}
             </p>
           </div>
         </div>
@@ -886,6 +900,14 @@ export function OrderRow({ order, idx: _idx, state }: OrderRowProps) {
                 <AlertCircle className="h-3 w-3 shrink-0" />
                 <span>Payment Failed</span>
               </button>
+            ) : awaitingCall ? (
+              <span
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-dashed border-amber-300 bg-white px-2 py-1 text-[10px] font-bold text-amber-800"
+                title="Confirm the order with the customer by phone before booking the courier."
+              >
+                <Phone className="h-3 w-3 shrink-0" />
+                Call first
+              </span>
             ) : (
               <button
                 type="button"
@@ -932,9 +954,10 @@ export function OrderRow({ order, idx: _idx, state }: OrderRowProps) {
                 setSelectedStatus(null);
                 setStatusModal(order);
               }}
-              className={`inline-flex items-center justify-center whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-bold capitalize transition cursor-pointer hover:shadow-xs hover:ring-1 hover:ring-purple-300 ${statusColor}`}
-              title="Click to change order status"
+              className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-bold capitalize transition cursor-pointer hover:shadow-xs hover:ring-1 hover:ring-purple-300 ${statusColor}`}
+              title={statusTitle}
             >
+              {awaitingCall && <Phone className="h-3 w-3 shrink-0" />}
               {statusLabel}
             </button>
           </div>
@@ -1000,17 +1023,41 @@ export function OrderRow({ order, idx: _idx, state }: OrderRowProps) {
 
       {/* Desktop: confirmation-call strip for unpaid Cash on Delivery orders */}
       {order.needsCall && (
-        <div className="hidden lg:flex items-center justify-between gap-3 border-t border-dashed border-orange-200 bg-orange-50/60 px-4 py-2 pl-[52px]">
-          <p className="text-[11.5px] font-medium text-orange-900">
-            {order.callConfirmation?.status === "no_answer"
-              ? `No answer so far (${order.callConfirmation.attempts} ${order.callConfirmation.attempts === 1 ? "call" : "calls"}). Try again before booking the courier.`
-              : "Cash on Delivery: call the customer to confirm items, size and address before booking the courier."}
-          </p>
+        <div
+          className={`hidden lg:flex items-center justify-between gap-3 border-t px-4 py-2 pl-[52px] ${
+            callNoAnswer ? "border-rose-100 bg-rose-50/50" : "border-amber-100 bg-amber-50/50"
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
+                callNoAnswer ? "bg-rose-100 text-rose-600" : "bg-amber-100 text-amber-700"
+              }`}
+            >
+              <Phone className="h-3 w-3" />
+            </span>
+            <p className={`min-w-0 text-[11.5px] ${callNoAnswer ? "text-rose-900" : "text-amber-900"}`}>
+              {callNoAnswer ? (
+                <>
+                  <span className="font-bold">
+                    No answer ({order.callConfirmation?.attempts ?? 0}{" "}
+                    {(order.callConfirmation?.attempts ?? 0) === 1 ? "call" : "calls"}).
+                  </span>{" "}
+                  Try again before booking the courier.
+                </>
+              ) : (
+                <>
+                  <span className="font-bold">Confirmation call needed.</span>{" "}
+                  Check items, size and address with the customer before booking the courier.
+                </>
+              )}
+            </p>
+          </div>
           <CallActions order={order} state={state} compact />
         </div>
       )}
 
-      {/* Responsive Mobile / Tablet Card (< lg) â€” zero horizontal overflow */}
+      {/* Responsive Mobile / Tablet Card (< lg) — zero horizontal overflow */}
       <div
         className={`lg:hidden p-4 space-y-3 transition ${
           isSelected ? "bg-purple-50/70" : "hover:bg-purple-50/20"
@@ -1043,7 +1090,7 @@ export function OrderRow({ order, idx: _idx, state }: OrderRowProps) {
                       month: "short",
                       year: "numeric",
                     })
-                  : "â€”"}
+                  : "—"}
               </p>
             </div>
           </div>
@@ -1055,9 +1102,10 @@ export function OrderRow({ order, idx: _idx, state }: OrderRowProps) {
                 setSelectedStatus(null);
                 setStatusModal(order);
               }}
-              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold cursor-pointer transition hover:ring-1 hover:ring-purple-300 ${statusColor}`}
-              title="Click to change order status"
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold cursor-pointer transition hover:ring-1 hover:ring-purple-300 ${statusColor}`}
+              title={statusTitle}
             >
+              {awaitingCall && <Phone className="h-3 w-3 shrink-0" />}
               {statusLabel}
             </button>
           </div>
@@ -1103,7 +1151,7 @@ export function OrderRow({ order, idx: _idx, state }: OrderRowProps) {
         {/* Mobile Action Buttons */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            {!isFinal && (
+            {!isFinal && !(awaitingCall && !hasCourier) && (
               <button
                 type="button"
                 disabled={bookingInProgress}

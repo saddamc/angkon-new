@@ -50,7 +50,7 @@ test("both options stay visible as native radios in a labelled fieldset", () => 
 
 test("nothing promises instant confirmation or payment before verification", () => {
   assert.ok(!card.includes("Instant Confirmation"));
-  assert.ok(card.includes("Your order is confirmed once the payment is verified."));
+  assert.ok(card.includes("Your order is confirmed as soon as the payment is verified."));
   assert.ok(summary.includes("Your order is confirmed only after we verify the payment."));
 });
 
@@ -73,4 +73,22 @@ test("Cash on Delivery is listed first, Online Payment second", () => {
   const cod = card.indexOf('value="cod"');
   const online = card.indexOf('value="sslcommerz"');
   assert.ok(cod > 0 && online > cod);
+});
+
+test("payment logos: only server-listed methods, as labelled brand tiles", () => {
+  const marks = read("src/app/checkout/_components/payment-brand-marks.tsx");
+  assert.ok(card.includes("<PaymentBrandMarks channels={channels} />"));
+  assert.ok(card.includes("onlinePaymentAvailable ? supportedOnlineChannels : []"), "hidden when online payment is off");
+  assert.ok(marks.includes("if (cards.length + wallets.length === 0) return null;"));
+  for (const name of ["Visa", "Mastercard", "American Express", "bKash", "Nagad", "Rocket", "Upay"]) {
+    assert.ok(marks.includes(`"${name}"`), name);
+  }
+  assert.ok(marks.includes('aria-label="Accepted cards"'));
+  assert.ok(marks.includes('aria-label="Accepted mobile banking"'));
+  assert.ok(marks.includes('<span className="sr-only">{NAMES[channel]}</span>'));
+});
+
+test("payment logos setting is documented in both env templates", () => {
+  assert.match(read(".env.example"), /^SSLCOMMERZ_SUPPORTED_CHANNELS=/m);
+  assert.match(read("deploy/production.env.example"), /^SSLCOMMERZ_SUPPORTED_CHANNELS=/m);
 });

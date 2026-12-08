@@ -13,6 +13,8 @@ export interface WCCategory {
   meta_data?: { id?: number; key: string; value: unknown }[];
   image?: { id?: number; src: string; alt?: string } | null;
   is_linked?: boolean;
+  /** System-managed (Uncategorized): cannot be renamed, moved or deleted. */
+  isSystem?: boolean;
 }
 
 export interface CategoryTree extends WCCategory {

@@ -58,7 +58,22 @@ test("the login screen lives outside the /admin namespace", () => {
   const source = read("src/app/login/page.tsx");
   assert.ok(source.includes('"use client"'), "the login form is interactive");
   assert.ok(source.includes('fetch("/api/admin/login"'), "it posts to the login endpoint");
-  assert.ok(source.includes('router.replace("/admin/dashboard")'));
+});
+
+test("leaving /login for the dashboard is a full page load", () => {
+  // A session that ends in an open tab leaves "/admin/... redirects to /login" in
+  // the Next.js client router cache. A client navigation after signing in again
+  // keeps it, so the admin keeps landing on /login. Behaviour is covered by
+  // e2e/admin-session-recovery.spec.ts.
+  const source = read("src/app/login/page.tsx");
+
+  assert.ok(!/router\.(push|replace)\(/.test(source), "no client navigation into the admin");
+  assert.ok(source.includes('window.location.replace("/admin/dashboard")'));
+  assert.equal(
+    source.match(/^\s+openDashboard\(\);/gm)?.length,
+    2,
+    "both the session check and the sign-in form must reload"
+  );
 });
 
 test("the login screen renders without storefront chrome", () => {

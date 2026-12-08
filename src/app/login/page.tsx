@@ -1,12 +1,21 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Eye, EyeOff, KeyRound, Mail, ArrowLeft } from "lucide-react";
 
+/**
+ * Enters the admin with a full page load, never a client-side route change.
+ *
+ * If a session ended while an admin page was open, the client router has cached
+ * "this admin page redirects to /login" from its link prefetches. A client
+ * navigation keeps that cache, so the admin would keep landing here.
+ */
+function openDashboard() {
+  window.location.replace("/admin/dashboard");
+}
+
 export default function AdminLoginPage() {
-  const router = useRouter();
   const [view, setView] = useState<"login" | "forgot">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -24,11 +33,11 @@ export default function AdminLoginPage() {
     fetch("/api/admin/login")
       .then((res) => {
         if (res.ok) {
-          router.replace("/admin/dashboard");
+          openDashboard();
         }
       })
       .catch(() => {});
-  }, [router]);
+  }, []);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,7 +55,7 @@ export default function AdminLoginPage() {
         setError(data.error || "Invalid credentials");
         return;
       }
-      router.replace("/admin/dashboard");
+      openDashboard();
     } catch {
       setError("Network error. Please try again.");
     } finally {

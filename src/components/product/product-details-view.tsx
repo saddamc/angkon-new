@@ -478,14 +478,14 @@ export function ProductDetailsView({
                       className={`relative aspect-[4/5] w-full overflow-hidden bg-[#42070e] transition-all cursor-pointer ${
                         activeImage === i
                           ? "border-2 border-[#E1B76F] opacity-100 ring-2 ring-[#E1B76F]/30 shadow-xs"
-                          : "border border-stone-800/60 opacity-70 hover:opacity-100 hover:border-[#E1B76F]/50"
+                          : "border border-stone-800/60 hover:border-[#E1B76F]/50"
                       }`}
                     >
                       <Image
                         src={thumbSrc}
                         alt={img.alt || `${product.name} Thumbnail ${i + 1}`}
                         fill
-                        sizes="120px"
+                        sizes="(min-width: 1024px) 200px, 25vw"
                         className="object-cover"
                         loading={i < 4 ? "eager" : "lazy"}
                         onError={() => markImageFailed(img.src)}

@@ -15,6 +15,31 @@ export function hashSha256(value?: string): string | undefined {
 }
 
 /**
+ * Meta normalization for names: lowercase, punctuation removed (letters and combining
+ * marks of any script, digits and single spaces kept, so Bengali vowel signs
+ * survive). "O'Brien" -> "obrien".
+ */
+export function normalizeNameForMeta(value?: string): string | undefined {
+  if (!value) return undefined;
+  const clean = value
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return clean || undefined;
+}
+
+/**
+ * Meta normalization for city and postal code: lowercase with no spaces or
+ * punctuation. "Dhaka City" -> "dhakacity".
+ */
+export function normalizeCompactForMeta(value?: string): string | undefined {
+  if (!value) return undefined;
+  const clean = value.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+  return clean || undefined;
+}
+
+/**
  * Normalizes phone numbers according to E.164 / Meta recommendation.
  * Automatically handles Bangladesh mobile numbers (e.g. 0171... -> 880171...).
  */
@@ -59,22 +84,25 @@ export function buildMetaUserData(userData?: MetaCapiUserData): Record<string, u
     lastName = nameParts.slice(1).join(" ");
   }
 
-  const hashedFn = hashSha256(firstName);
+  const hashedFn = hashSha256(normalizeNameForMeta(firstName));
   if (hashedFn) result.fn = [hashedFn];
 
-  const hashedLn = hashSha256(lastName);
+  const hashedLn = hashSha256(normalizeNameForMeta(lastName));
   if (hashedLn) result.ln = [hashedLn];
 
   const city = userData.city || userData.district;
-  const hashedCity = hashSha256(city);
+  const hashedCity = hashSha256(normalizeCompactForMeta(city));
   if (hashedCity) result.ct = [hashedCity];
 
   const country = userData.country || "bd";
   const hashedCountry = hashSha256(country);
   if (hashedCountry) result.country = [hashedCountry];
 
-  const hashedZp = hashSha256(userData.postalCode);
+  const hashedZp = hashSha256(normalizeCompactForMeta(userData.postalCode));
   if (hashedZp) result.zp = [hashedZp];
+
+  const hashedExternalId = hashSha256(userData.externalId);
+  if (hashedExternalId) result.external_id = [hashedExternalId];
 
   // IP, User-Agent, and Cookies MUST remain plaintext (never hashed)
   const validIp = sanitizeClientIp(userData.clientIp);

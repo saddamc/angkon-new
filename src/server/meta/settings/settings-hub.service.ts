@@ -85,8 +85,15 @@ export async function getAggregatedMetaSettings(tenantId: string) {
   const registeredFeedUrl =
     catalogConfigDoc && typeof catalogConfigDoc.feedUrl === "string" ? catalogConfigDoc.feedUrl.trim() : "";
 
-  const activeDomain = domains.find((d) => d.isPrimary) || domains[0];
+  // Show the real canonical domain first, so a leftover primary record for
+  // another domain cannot hide its status.
+  const activeDomain =
+    domains.find((d) => d.domain === CANONICAL_ROOT_DOMAIN) ||
+    domains.find((d) => d.isPrimary) ||
+    domains[0];
   const isDomainVerified = Boolean(
+    // The saved token was found in the domain's public DNS, which is what Meta checks.
+    activeDomain?.dnsStatus === "DETECTED" ||
     activeDomain?.metaOwnershipVerified ||
     activeDomain?.lifecycleState === "VERIFIED" ||
     activeDomain?.metaOwnershipStatus === "VERIFIED"

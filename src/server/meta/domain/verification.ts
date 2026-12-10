@@ -286,6 +286,18 @@ export async function checkDomainHealth(params: {
   }
 
   const domainDoc = foundDomain;
+
+  // The saved token in Meta settings is the source of truth. The domain record
+  // keeps its own copy, which went stale when the token was replaced in the
+  // admin, so the live test kept looking for the old value.
+  if (normalized === CANONICAL_ROOT_DOMAIN) {
+    const savedToken = (await getPixelSettings(safeTenant)).domainVerificationToken?.trim();
+    if (savedToken && domainDoc.verificationToken !== savedToken) {
+      domainDoc.verificationToken = savedToken;
+      await domainDoc.save();
+    }
+  }
+
   const token = domainDoc.verificationToken;
   const previousState = domainDoc.lifecycleState;
 

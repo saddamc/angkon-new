@@ -563,6 +563,7 @@ export async function processCustomerOrder({
               clientUserAgent: request.headers.get("user-agent") || undefined,
               fbp,
               fbc,
+              externalId: newOrder.userId ? String(newOrder.userId) : undefined,
             },
             customData: {
               value: newOrder.total,

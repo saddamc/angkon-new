@@ -6,8 +6,33 @@ import { sendMetaCapiEvent, extractClientIp } from "@/server/meta/capi/meta-capi
 import { clientIp, hashIp, rateLimitProgressive, createRateLimitResponse } from "@/server/security/rate-limit";
 import { getServerConfig } from "@/server/env/config";
 import { getAppEnvironment } from "@/server/env/app-environment";
+import { resolveSessionUserId } from "@/server/auth/auth";
+import { User } from "@/models/User";
+import type { MetaCapiUserData } from "@/server/meta/capi/types";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Identity of a signed-in customer for Meta matching (hashed later by the
+ * event builder). Guests get nothing. Never throws: tracking must not fail
+ * because the session lookup did.
+ */
+async function resolveSignedInIdentity(
+  request: NextRequest
+): Promise<Pick<MetaCapiUserData, "externalId" | "email" | "phone">> {
+  try {
+    const userId = await resolveSessionUserId(request);
+    if (!userId) return {};
+    const user = await User.findById(userId).select("email phone").lean<{ email?: string; phone?: string }>();
+    return {
+      externalId: userId,
+      email: user?.email || undefined,
+      phone: user?.phone || undefined,
+    };
+  } catch {
+    return {};
+  }
+}
 
 const ALLOWED_STANDARD_EVENTS = new Set([
   "PageView",
@@ -221,6 +246,7 @@ export async function POST(request: NextRequest) {
         // Purchase is handled authoritatively by /api/orders upon verified order creation.
         const clientIp = extractClientIp(request);
         const clientUserAgent = request.headers.get("user-agent") || undefined;
+        const identity = await resolveSignedInIdentity(request);
 
         try {
           await sendMetaCapiEvent(
@@ -236,6 +262,7 @@ export async function POST(request: NextRequest) {
                 clientUserAgent,
                 fbp,
                 fbc,
+                ...identity,
               },
               testEventCode,
               tenantId: DEFAULT_TENANT_ID,

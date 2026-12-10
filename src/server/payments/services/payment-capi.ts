@@ -51,6 +51,7 @@ export async function sendVerifiedPurchaseCapi(
         clientUserAgent: claimed.visitorContext?.clientUserAgent,
         fbp: claimed.visitorContext?.fbp,
         fbc: claimed.visitorContext?.fbc,
+        externalId: claimed.userId ? String(claimed.userId) : undefined,
       },
       customData: {
         value: claimed.total,

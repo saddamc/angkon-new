@@ -15,6 +15,8 @@ export interface MetaCapiUserData {
   clientUserAgent?: string;
   fbp?: string;
   fbc?: string;
+  /** Stable customer identifier (user id). Hashed before sending. */
+  externalId?: string;
 }
 
 export interface MetaCapiCustomData {

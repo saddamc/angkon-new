@@ -6,9 +6,10 @@ import type { PropsWithChildren } from "react";
 export function PageTransition({ children }: PropsWithChildren) {
   return (
     <motion.div
-      // Never start at opacity 0: server-rendered content must be visible before hydration
-      // (SEO, LCP, no-JS) — only a small slide-in is animated.
-      initial={{ opacity: 1, y: 12 }}
+      // Never start at opacity 0 and never offset downward: server-rendered content must be
+      // visible, in place, before hydration (SEO, LCP, no-JS). A y offset here pushed the hero
+      // 12px below the navbar on load, showing a gap that closed a moment later.
+      initial={{ opacity: 1, y: 0 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: "easeOut" }}
       className="relative"

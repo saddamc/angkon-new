@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { ArrowRight, ShoppingBag } from "lucide-react";
 import { CheckoutHeader } from "./checkout-header";
+import { CartStockNotice } from "@/components/cart/cart-stock-notice";
 
 export function EmptyBagView() {
   return (
     <div className="min-h-screen bg-[#FAF7F3] text-[#271719]">
       <CheckoutHeader />
       <main className="mx-auto flex max-w-lg flex-col items-center justify-center px-4 py-20 text-center">
+        <CartStockNotice className="mb-6 w-full text-left" />
         <div className="rounded-2xl border border-[#E9DCD5] bg-white px-8 py-12 shadow-[0_2px_16px_-4px_rgba(39,23,25,0.06)]">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[#EAD0CD] bg-[#F9EBEA] text-[#781426]">
             <ShoppingBag className="h-7 w-7" aria-hidden="true" />

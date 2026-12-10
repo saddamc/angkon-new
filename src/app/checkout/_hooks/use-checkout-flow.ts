@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useCartStore } from "@/store/cart-store";
 import { useShippingQuote } from "@/hooks/use-shipping-quote";
+import { refreshCartStock, useCartStockSync } from "@/hooks/use-cart-stock-sync";
 import { requestEmailCode, type VerifiedUser } from "@/components/checkout/email-verify-dialog";
 import type { AuthModalUser } from "@/components/checkout/auth-modal";
 import { trackInitiateCheckout, trackPurchase, getOrCreateFbc, getFbp } from "@/lib/fpixel";
@@ -90,6 +91,9 @@ export function useCheckoutFlow() {
   const clearCart = useCartStore((state) => state.clearCart);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const removeItem = useCartStore((state) => state.removeItem);
+
+  // Keep the bag in step with live stock while checking out.
+  useCartStockSync();
 
   // Order submission in-flight flag
   const [placing, setPlacing] = useState(false);
@@ -416,6 +420,15 @@ export function useCheckoutFlow() {
       return;
     }
 
+    // Last look at live stock before sending the order. If something sold out or
+    // the quantity had to be lowered, the bag is already fixed: stop here and let
+    // the shopper review it instead of sending an order that would be refused.
+    const stockNotices = await refreshCartStock();
+    if (stockNotices && stockNotices.length > 0) {
+      setSubmitError("Your bag changed because stock is limited. Please review it, then place your order again.");
+      return;
+    }
+
     setPlacing(true);
 
     try {
@@ -529,6 +542,16 @@ export function useCheckoutFlow() {
           setSubmitError("Please log in or create an account to place this order.");
           setAuthModalView("login");
           setAuthModalOpen(true);
+          return;
+        }
+        if (result?.code === "OUT_OF_STOCK" || result?.code === "INSUFFICIENT_STOCK") {
+          // Someone else bought it between our check and the order. No order was
+          // created, so a fresh attempt must not reuse this key. Fix the bag and explain.
+          idempotencyKeyRef.current = null;
+          await refreshCartStock();
+          setSubmitError(
+            `${result?.error || "Some items are no longer available."} We updated your bag, so please review it and try again.`
+          );
           return;
         }
         if (result?.code === "PAYMENT_INIT_FAILED" || result?.orderNumber) {

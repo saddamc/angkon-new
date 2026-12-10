@@ -19,6 +19,7 @@ import { CheckoutNavigation } from "./_components/checkout-navigation";
 import { StarTechOrderSummary } from "./_components/startech-order-summary";
 import { AuthModal } from "@/components/checkout/auth-modal";
 import { EmailVerifyDialog } from "@/components/checkout/email-verify-dialog";
+import { CartStockNotice } from "@/components/cart/cart-stock-notice";
 import type { CheckoutFormValues } from "./_types/checkout.types";
 
 function formatBdt(amount: number): string {
@@ -186,6 +187,8 @@ export default function CheckoutPage() {
                     </span>
                   </label>
                 </div>
+
+                <CartStockNotice />
 
                 {/* Submission Error Alert */}
                 {flow.submitError && (

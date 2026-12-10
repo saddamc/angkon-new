@@ -5,6 +5,7 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import type { CartItem } from "@/types/product";
 import { resolveStoredItemImages } from "@/lib/storefront/live-product-images";
 import { DEFAULT_MAX_QTY } from "@/lib/storefront/stock";
+import { reconcileCartWithStock, type CartStockEntry } from "@/lib/storefront/cart-stock";
 
 interface CartState {
   items: CartItem[];
@@ -16,6 +17,11 @@ interface CartState {
   removeItem: (productId: number, size?: string, color?: string) => void;
   updateQuantity: (productId: number, size: string | undefined, quantity: number, color?: string) => void;
   syncItemImages: (imageMap: Map<string, string>) => void;
+  /** Messages from the last live-stock check (sold out, quantity lowered). Not saved. */
+  stockNotices: string[];
+  /** Applies live stock to the cart. Returns the messages for what changed. */
+  applyStockSnapshot: (snapshot: CartStockEntry[]) => string[];
+  dismissStockNotices: () => void;
   clearCart: () => void;
   itemCount: () => number;
   subtotal: () => number;
@@ -26,6 +32,7 @@ export const useCartStore = create<CartState>()(
     (set, get) => ({
       items: [],
       isOpen: false,
+      stockNotices: [],
       openCart: () => set({ isOpen: true }),
       closeCart: () => set({ isOpen: false }),
       addItem: (item) => {
@@ -96,6 +103,13 @@ export const useCartStore = create<CartState>()(
         const { items, changed } = resolveStoredItemImages(current, imageMap);
         if (changed) set({ items });
       },
+      applyStockSnapshot: (snapshot) => {
+        const result = reconcileCartWithStock(get().items, snapshot);
+        if (result.changed) set({ items: result.items });
+        if (result.notices.length > 0) set({ stockNotices: result.notices });
+        return result.notices;
+      },
+      dismissStockNotices: () => set({ stockNotices: [] }),
       clearCart: () => set({ items: [] }),
       itemCount: () => get().items.reduce((sum, item) => sum + item.quantity, 0),
       subtotal: () => get().items.reduce((sum, item) => sum + item.price * item.quantity, 0),

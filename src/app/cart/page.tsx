@@ -9,6 +9,8 @@ import { useCartStore } from "@/store/cart-store";
 import { formatPrice } from "@/lib/storefront/price";
 import { getColorDisplayName } from "@/lib/storefront/color-swatches";
 import { useShippingQuote } from "@/hooks/use-shipping-quote";
+import { useCartStockSync } from "@/hooks/use-cart-stock-sync";
+import { CartStockNotice } from "@/components/cart/cart-stock-notice";
 
 interface AppliedPromo {
   code: string;
@@ -21,6 +23,9 @@ export default function CartPage() {
   const removeItem = useCartStore((state) => state.removeItem);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const subtotal = useCartStore((state) => state.subtotal());
+
+  // Live stock check: drops sold-out items and lowers quantities to what is left.
+  useCartStockSync();
 
   // Promo code state
   const [enablePromo, setEnablePromo] = useState(true);
@@ -141,6 +146,7 @@ export default function CartPage() {
         <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#42070e] border border-[#E1B76F]/20 text-white">
           <ShoppingBag className="h-8 w-8" />
         </div>
+        <CartStockNotice className="mb-6 w-full text-left" />
         <h1 className="font-heading text-3xl font-black uppercase text-white">Your Bag is Empty</h1>
         <p className="mt-2 text-sm text-white/90">Discover our collection and return to checkout when you are ready.</p>
         <Link
@@ -158,6 +164,7 @@ export default function CartPage() {
       <div className="container mx-auto max-w-[1300px] px-4">
         <h1 className="font-heading text-3xl sm:text-4xl font-black text-white uppercase">Shopping Bag</h1>
         <p className="mt-1 text-sm text-white/90">Review your selected items before proceeding to checkout.</p>
+        <CartStockNotice className="mt-5" />
 
         <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
           {/* Cart items list */}

@@ -8,6 +8,8 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Minus, Plus, ShoppingBag, Trash2, X, ArrowRight, Truck } from "lucide-react";
 import { useCartStore } from "@/store/cart-store";
+import { useCartStockSync } from "@/hooks/use-cart-stock-sync";
+import { CartStockNotice } from "@/components/cart/cart-stock-notice";
 import { formatPrice } from "@/lib/storefront/price";
 import { getColorDisplayName } from "@/lib/storefront/color-swatches";
 import { useShippingQuote } from "@/hooks/use-shipping-quote";
@@ -25,6 +27,9 @@ export function CartDrawer({ open, onClose }: Props) {
   const syncItemImages = useCartStore((s) => s.syncItemImages);
   const itemCount = useCartStore((s) => s.itemCount());
   const subtotal = useCartStore((s) => s.subtotal());
+
+  // Live stock check each time the drawer is open.
+  useCartStockSync(open);
 
   const mounted = useMounted();
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
@@ -114,6 +119,8 @@ export function CartDrawer({ open, onClose }: Props) {
                 <X className="h-5 w-5" />
               </button>
             </div>
+
+            <CartStockNotice className="mx-6 mt-3 flex-shrink-0" />
 
             {/* ── 2. Free Shipping Bar ── */}
             {items.length > 0 && freeDeliveryThreshold > 0 && (

@@ -13,6 +13,8 @@ export interface QuantitySelectorProps {
   size?: "sm" | "default" | "lg";
   className?: string;
   ariaLabel?: string;
+  /** Shown in red under the selector when the customer tries to go above max. */
+  limitMessage?: string;
 }
 
 export function QuantitySelector({
@@ -25,24 +27,40 @@ export function QuantitySelector({
   size = "default",
   className = "",
   ariaLabel = "Quantity",
+  limitMessage,
 }: QuantitySelectorProps) {
   const [localInput, setLocalInput] = useState<string | null>(null);
+  const [showLimit, setShowLimit] = useState(false);
 
   useEffect(() => {
     setLocalInput(null);
   }, [value]);
 
+  useEffect(() => {
+    if (!showLimit) return;
+    const timer = setTimeout(() => setShowLimit(false), 3000);
+    return () => clearTimeout(timer);
+  }, [showLimit]);
+
   const isMin = value <= min;
   const isMax = value >= max;
+  const warn = () => {
+    if (limitMessage) setShowLimit(true);
+  };
 
   const handleDecrease = () => {
     if (disabled || isMin) return;
     setLocalInput(null);
+    setShowLimit(false);
     onChange(Math.max(min, value - step));
   };
 
   const handleIncrease = () => {
-    if (disabled || isMax) return;
+    if (disabled) return;
+    if (isMax) {
+      warn();
+      return;
+    }
     setLocalInput(null);
     onChange(Math.min(max, value + step));
   };
@@ -51,6 +69,7 @@ export function QuantitySelector({
     const rawVal = e.target.value;
     setLocalInput(rawVal);
     const parsed = parseInt(rawVal, 10);
+    if (!isNaN(parsed) && parsed > max) warn();
     if (!isNaN(parsed) && parsed >= min && parsed <= max) {
       onChange(parsed);
     }
@@ -63,6 +82,7 @@ export function QuantitySelector({
       onChange(min);
     } else {
       const parsed = parseInt(trimmed, 10);
+      if (parsed > max) warn();
       onChange(Math.min(max, Math.max(min, parsed)));
     }
     setLocalInput(null);
@@ -103,10 +123,13 @@ export function QuantitySelector({
   const displayVal = localInput !== null ? localInput : String(value);
 
   return (
+    <div className="relative inline-block">
     <div
-      className={`inline-flex items-center rounded-lg border border-[#E1B76F]/35 bg-[#2d0302] shadow-xs select-none transition-all duration-150 focus-within:border-[#E1B76F] focus-within:ring-1 focus-within:ring-[#E1B76F]/30 ${
-        sizeConfig.container
-      } ${disabled ? "opacity-50 pointer-events-none" : ""} ${className}`}
+      className={`inline-flex items-center rounded-lg border bg-[#2d0302] shadow-xs select-none transition-all duration-150 ${
+        showLimit
+          ? "border-red-400 ring-1 ring-red-400/50"
+          : "border-[#E1B76F]/35 focus-within:border-[#E1B76F] focus-within:ring-1 focus-within:ring-[#E1B76F]/30"
+      } ${sizeConfig.container} ${disabled ? "opacity-50 pointer-events-none" : ""} ${className}`}
     >
       <button
         type="button"
@@ -140,13 +163,25 @@ export function QuantitySelector({
       <button
         type="button"
         onClick={handleIncrease}
-        disabled={disabled || isMax}
+        disabled={disabled}
+        aria-disabled={isMax}
         aria-label="Increase quantity"
-        title="Increase quantity"
-        className={`flex h-full items-center justify-center border-l border-[#E1B76F]/20 text-white/80 transition-all hover:bg-[#530911] hover:text-[#E1B76F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-white/40 ${sizeConfig.btn}`}
+        title={isMax && limitMessage ? limitMessage : "Increase quantity"}
+        className={`flex h-full items-center justify-center border-l border-[#E1B76F]/20 text-white/80 transition-all hover:bg-[#530911] hover:text-[#E1B76F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-30 ${
+          isMax ? "opacity-40 cursor-not-allowed" : ""
+        } ${sizeConfig.btn}`}
       >
         <Plus className={sizeConfig.icon} />
       </button>
+    </div>
+    {showLimit && limitMessage && (
+      <p
+        role="alert"
+        className="absolute left-0 top-full z-20 mt-1.5 whitespace-nowrap rounded-md bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-lg"
+      >
+        {limitMessage}
+      </p>
+    )}
     </div>
   );
 }

@@ -201,6 +201,8 @@ export default function CartPage() {
                       value={item.quantity}
                       onChange={(quantity) => updateQuantity(item.productId, item.size, quantity, item.color)}
                       size="sm"
+                      max={item.maxQuantity ?? 99}
+                      limitMessage={`Only ${item.maxQuantity ?? 99} available in stock`}
                       ariaLabel={`Quantity for ${item.name}`}
                     />
                     <p className="font-bold text-base text-white">{formatPrice(item.price * item.quantity)}</p>

@@ -24,6 +24,8 @@ import { getProductSizeChart, isMultiSectionSizeChart } from "@/lib/storefront/s
 import { useCartStore } from "@/store/cart-store";
 import type { WooProduct } from "@/types/product";
 import { getDisplayPrice } from "@/lib/storefront/price";
+import { getStockInfo } from "@/lib/storefront/stock";
+import { StockBadge } from "@/components/product/stock-badge";
 import { fixPlainTextTablesAndLists } from "@/lib/storefront/rich-text";
 import { saveRecentlyViewed } from "@/lib/storefront/recently-viewed";
 import { trackViewContent, trackAddToCart, generateEventId } from "@/lib/fpixel";
@@ -76,6 +78,7 @@ export function ProductDetailsView({
   const [optionError, setOptionError] = useState(false);
   const [colorError, setColorError] = useState(false);
   const [quantity, setQuantity] = useState(1);
+  const [stockWarning, setStockWarning] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>("Description");
   const [showStickyBar, setShowStickyBar] = useState(false);
@@ -118,6 +121,7 @@ export function ProductDetailsView({
     [product.price, product.regular_price, product.sale_price],
   );
   const currentPrice = pricing.current;
+  const stockInfo = getStockInfo(product);
   const isNew = useMemo(() => {
     if (product.tags?.some((t) => /new/i.test(t.name) || /new/i.test(t.slug))) return true;
     if (!product.createdAt) return false;
@@ -275,7 +279,7 @@ export function ProductDetailsView({
 
     const cartEventId = generateEventId("cart");
     const resolvedProductSize = size || (product.sizes && product.sizes.length > 0 ? product.sizes[0] : "");
-    addItem({
+    const addedQty = addItem({
       productId: product.id,
       slug: product.slug,
       name: product.name,
@@ -284,10 +288,20 @@ export function ProductDetailsView({
       size: resolvedProductSize,
       color: color || availableColors[0] || "",
       quantity,
+      maxQuantity: stockInfo.maxQty,
       shippingClassId: product.shipping_class_id ?? 0,
       deliveryInside: insideFee,
       deliveryOutside: outsideFee,
     });
+    if (addedQty === 0) {
+      setStockWarning(`You already have all ${stockInfo.maxQty} available in your cart.`);
+      return;
+    }
+    if (addedQty < quantity) {
+      setStockWarning(`Only ${stockInfo.maxQty} available in stock. We added ${addedQty} to your cart.`);
+    } else {
+      setStockWarning(null);
+    }
     trackAddToCart({
       content_name: product.name,
       content_ids: [String(product.id)],
@@ -295,11 +309,11 @@ export function ProductDetailsView({
       contents: [
         {
           id: String(product.id),
-          quantity,
+          quantity: addedQty,
           item_price: pricing.current,
         },
       ],
-      value: pricing.current * quantity,
+      value: pricing.current * addedQty,
       currency: "BDT",
       event_id: cartEventId,
     });
@@ -415,6 +429,13 @@ export function ProductDetailsView({
                 </>
               )}
 
+              {/* Out of stock label on the image */}
+              {!stockInfo.inStock && (
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-red-600 border-t border-red-300/60 py-2.5 text-center text-sm font-black uppercase tracking-widest text-white">
+                  Out of Stock
+                </div>
+              )}
+
               {/* Badges (NEW & Sale) */}
               <div className="absolute left-3 top-3 z-10 pointer-events-none flex items-center gap-1.5 flex-wrap">
                 {isNew && (
@@ -512,6 +533,11 @@ export function ProductDetailsView({
                   </span>
                 </>
               )}
+            </div>
+
+            {/* Stock status */}
+            <div className="mb-5">
+              <StockBadge stock={stockInfo} />
             </div>
 
             {/* Shipping Delivery Reassurance Pill */}
@@ -725,9 +751,13 @@ export function ProductDetailsView({
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-3.5">
               <QuantitySelector
                 value={quantity}
-                onChange={setQuantity}
+                onChange={(q) => {
+                  setQuantity(q);
+                  setStockWarning(null);
+                }}
                 min={1}
-                max={99}
+                max={stockInfo.maxQty}
+                limitMessage={`Only ${stockInfo.maxQty} available in stock`}
                 disabled={product.stock_status !== "instock"}
                 size="default"
                 ariaLabel={`Quantity for ${product.name}`}
@@ -752,6 +782,15 @@ export function ProductDetailsView({
                 )}
               </button>
             </div>
+
+            {stockWarning && (
+              <p
+                role="alert"
+                className="mt-3 rounded-lg border border-red-400/60 bg-red-600/20 px-3 py-2 text-[13px] font-semibold text-red-200"
+              >
+                {stockWarning}
+              </p>
+            )}
 
             <div className="my-5 border-t border-[#E1B76F]/20" />
 

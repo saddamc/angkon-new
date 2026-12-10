@@ -214,6 +214,17 @@ export function Footer() {
                 </div>
               </div>
 
+              {/* Registered Address (Trade License) */}
+              <div className="flex items-start gap-3">
+                <MapPin className="h-4 w-4 text-white shrink-0 mt-0.5" />
+                <div>
+                  <span className="text-[11px] text-white/70 block uppercase">Registered Address</span>
+                  <p className="leading-snug text-white/90">
+                    H-82 (4th Floor), Bir Uttam Ziaur Rahman Road, Banani, Dhaka
+                  </p>
+                </div>
+              </div>
+
               {/* Phone & WhatsApp */}
               <div className="flex items-center gap-3">
                 <Phone className="h-4 w-4 text-white shrink-0" />
@@ -279,6 +290,9 @@ export function Footer() {
           <p className="text-center md:text-left">
             Copyright © {new Date().getFullYear()}{" "}
             <strong className="text-white">ANGKON</strong>. All Rights Reserved.
+            <span className="block md:inline md:ml-3 text-white/70">
+              Trade License No: TRAD/DNCC/005470/2026
+            </span>
           </p>
 
           {/* Secure Payment & Delivery Badges */}

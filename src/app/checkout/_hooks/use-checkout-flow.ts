@@ -81,7 +81,7 @@ export function useCheckoutFlow() {
 
   // Step state for clean two-step checkout wizard (1: Shipping & Delivery, 2: Payment & Confirm)
   const [checkoutStep, setCheckoutStep] = useState<1 | 2>(1);
-  const [policyAccepted, setPolicyAccepted] = useState(true);
+  const [policyAccepted, setPolicyAccepted] = useState(false);
 
 
   // Cart store
@@ -485,7 +485,7 @@ export function useCheckoutFlow() {
           email: data.email,
           orderNotes: data.orderNotes || "",
           paymentMethod: activePaymentMethod,
-          policyAccepted: true,
+          policyAccepted,
           policyVersion: "2026.1",
           promoCode: appliedPromo?.code || "",
           discount: discountAmount,

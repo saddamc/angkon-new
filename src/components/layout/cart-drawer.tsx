@@ -222,13 +222,23 @@ export function CartDrawer({ open, onClose }: Props) {
                           </span>
                           <button
                             onClick={() => updateQuantity(item.productId, item.size, item.quantity + 1, item.color)}
-                            disabled={item.quantity >= 99}
+                            disabled={item.quantity >= (item.maxQuantity ?? 99)}
+                            title={
+                              item.quantity >= (item.maxQuantity ?? 99)
+                                ? `Only ${item.maxQuantity ?? 99} available in stock`
+                                : "Increase quantity"
+                            }
                             className="p-1 text-white hover:text-[#f3cb87] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                             aria-label="Increase quantity"
                           >
                             <Plus className="h-3 w-3" />
                           </button>
                         </div>
+                        {item.maxQuantity !== undefined && item.quantity >= item.maxQuantity && (
+                          <span className="text-[11px] font-semibold text-red-300">
+                            Only {item.maxQuantity} in stock
+                          </span>
+                        )}
 
                         <span className="text-[14px] font-bold text-[#E1B76F]">
                           {formatPrice(item.price * item.quantity)}

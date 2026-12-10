@@ -8,6 +8,8 @@ import type { WooProduct } from "@/types/product";
 import { formatPrice, getDisplayPrice } from "@/lib/storefront/price";
 import { useCartStore } from "@/store/cart-store";
 import { decodeEntities } from "@/lib/storefront/html";
+import { getStockInfo } from "@/lib/storefront/stock";
+import { StockBadge } from "@/components/product/stock-badge";
 import { trackAddToCart, generateEventId } from "@/lib/fpixel";
 import { resolveColorStyle, getColorDisplayName } from "@/lib/storefront/color-swatches";
 import { QuantitySelector } from "@/components/product/quantity-selector";
@@ -24,6 +26,7 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
   const [selectedColor, setSelectedColor] = useState<string>(product.colors?.[0] || "");
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  const [stockWarning, setStockWarning] = useState<string | null>(null);
 
   const addItem = useCartStore((s) => s.addItem);
 
@@ -60,7 +63,8 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
   if (!isOpen) return null;
 
   const pricing = getDisplayPrice(product.regular_price || product.price, product.sale_price);
-  const inStock = product.stock_status === "instock";
+  const stockInfo = getStockInfo(product);
+  const inStock = stockInfo.inStock;
   const discountPct = pricing.hasSale ? Math.round((1 - pricing.current / pricing.regular) * 100) : 0;
   const rawPrimary = product.images[selectedImage]?.src || product.images[0]?.src;
   const primaryImage = resolveSrc(rawPrimary);
@@ -71,7 +75,7 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
   const handleAddToCart = () => {
     if (!inStock) return;
     const cartEventId = generateEventId("cart");
-    addItem({
+    const addedQty = addItem({
       productId: product.id,
       slug: product.slug,
       name: product.name,
@@ -80,10 +84,20 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
       size: selectedSize || product.sizes?.[0] || "",
       color: selectedColor || availableColors[0] || "",
       quantity,
+      maxQuantity: stockInfo.maxQty,
       shippingClassId: product.shipping_class_id ?? 0,
       deliveryInside: insideFee,
       deliveryOutside: outsideFee,
     });
+    if (addedQty === 0) {
+      setStockWarning(`You already have all ${stockInfo.maxQty} available in your cart.`);
+      return;
+    }
+    if (addedQty < quantity) {
+      setStockWarning(`Only ${stockInfo.maxQty} available in stock. We added ${addedQty} to your cart.`);
+    } else {
+      setStockWarning(null);
+    }
     trackAddToCart({
       content_name: product.name,
       content_ids: [String(product.id)],
@@ -91,11 +105,11 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
       contents: [
         {
           id: String(product.id),
-          quantity,
+          quantity: addedQty,
           item_price: pricing.current,
         },
       ],
-      value: pricing.current * quantity,
+      value: pricing.current * addedQty,
       currency: "BDT",
       event_id: cartEventId,
     });
@@ -140,6 +154,11 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
               <span className="absolute left-3 top-3 rounded-full bg-[#530911] border border-[#E1B76F]/50 px-2.5 py-1 text-[11px] font-black uppercase text-white">
                 -{discountPct}%
               </span>
+            )}
+            {!inStock && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-red-600 border-t border-red-300/60 py-2 text-center text-xs font-black uppercase tracking-widest text-white">
+                Out of Stock
+              </div>
             )}
           </div>
 
@@ -193,12 +212,9 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
             </div>
 
             {/* Stock indicator */}
-            <div className="mt-2 text-xs">
-              {inStock ? (
-                <span className="text-white font-semibold">● In Stock — Ready to dispatch</span>
-              ) : (
-                <span className="text-red-400 font-semibold">● Sold Out</span>
-              )}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <StockBadge stock={stockInfo} />
+              {inStock && <span className="text-xs text-white/80">Ready to dispatch</span>}
             </div>
 
             {/* Color selection */}
@@ -271,12 +287,26 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
               </span>
               <QuantitySelector
                 value={quantity}
-                onChange={setQuantity}
+                onChange={(q) => {
+                  setQuantity(q);
+                  setStockWarning(null);
+                }}
+                min={1}
+                max={stockInfo.maxQty}
+                limitMessage={`Only ${stockInfo.maxQty} available in stock`}
                 disabled={!inStock}
                 size="sm"
                 ariaLabel={`Quantity for ${product.name}`}
               />
             </div>
+            {stockWarning && (
+              <p
+                role="alert"
+                className="mt-3 rounded-lg border border-red-400/60 bg-red-600/20 px-3 py-2 text-[12px] font-semibold text-red-200"
+              >
+                {stockWarning}
+              </p>
+            )}
           </div>
 
           <div className="mt-8 space-y-3">

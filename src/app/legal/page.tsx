@@ -34,7 +34,7 @@ export default function LegalPage() {
               Dhaka North City Corporation Commercial Registry
             </p>
             <div className="bg-[#530911] p-2.5 rounded-lg border border-[#6e101c] text-[12px] font-mono text-white">
-              TRAD/DNCC/033187/2024
+              TRAD/DNCC/005470/2026
             </div>
           </div>
 
@@ -71,6 +71,13 @@ export default function LegalPage() {
             Corporate Office & Showroom Registry
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-[14px] text-white/70">
+            <div>
+              <strong className="block text-white uppercase mb-1">Registered Address (Trade License)</strong>
+              <p className="text-white font-serif">
+                ANGKON<br />
+                H-82 (4th Floor), Bir Uttam Ziaur Rahman Road, Banani, Dhaka
+              </p>
+            </div>
             <div>
               <strong className="block text-white uppercase mb-1">Flagship Showroom</strong>
               <p className="text-white font-serif">

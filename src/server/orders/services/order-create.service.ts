@@ -263,6 +263,25 @@ export async function processCustomerOrder({
     }
 
     const qty = Math.max(1, Math.min(99, parseInt(String(rawItem.quantity || "1"), 10) || 1));
+
+    // Stock is per product: total across all its lines (sizes/colors) must fit the tracked stock.
+    const trackedStock = matched.stock_quantity;
+    if (typeof trackedStock === "number" && trackedStock >= 0) {
+      const requestedForProduct =
+        itemsData
+          .filter((line) => line.productId === matched.id)
+          .reduce((sum, line) => sum + line.quantity, 0) + qty;
+      if (requestedForProduct > trackedStock) {
+        return NextResponse.json(
+          {
+            error: `Only ${trackedStock} of "${matched.name}" available in stock. Please reduce the quantity.`,
+            code: "INSUFFICIENT_STOCK",
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     const rawPriceStr = String(matched.price || matched.sale_price || matched.regular_price || "0").trim();
     const unitPrice = parseFloat(rawPriceStr);
     if (isNaN(unitPrice) || unitPrice <= 0) {

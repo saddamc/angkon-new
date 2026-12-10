@@ -215,7 +215,13 @@ export function OrderSummary({
                             item.color,
                           )
                         }
-                        className="flex h-6 w-6 items-center justify-center text-[#4B0B18] transition hover:bg-[#F9EBEA] cursor-pointer"
+                        disabled={item.quantity >= (item.maxQuantity ?? 99)}
+                        title={
+                          item.quantity >= (item.maxQuantity ?? 99)
+                            ? `Only ${item.maxQuantity ?? 99} available in stock`
+                            : undefined
+                        }
+                        className="flex h-6 w-6 items-center justify-center text-[#4B0B18] transition hover:bg-[#F9EBEA] disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
                       >
                         <Plus className="h-3 w-3" aria-hidden="true" />
                       </button>

@@ -9,6 +9,7 @@ import { getDisplayPrice } from "@/lib/storefront/price";
 import { useCartStore } from "@/store/cart-store";
 import { QuickViewModal } from "@/components/product/quick-view-modal";
 import { decodeEntities } from "@/lib/storefront/html";
+import { getStockInfo } from "@/lib/storefront/stock";
 import { trackAddToCart, generateEventId } from "@/lib/fpixel";
 import { resolveColorStyle, getColorDisplayName } from "@/lib/storefront/color-swatches";
 
@@ -20,6 +21,7 @@ interface ProductCardProps {
 export function ProductCard({ product, eager = false }: ProductCardProps) {
   const addItem = useCartStore((s) => s.addItem);
   const [added, setAdded] = useState(false);
+  const [limitHit, setLimitHit] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [quickViewOpen, setQuickViewOpen] = useState(false);
 
@@ -42,7 +44,8 @@ export function ProductCard({ product, eager = false }: ProductCardProps) {
     ? primaryImage
     : rawHover;
 
-  const inStock = product.stock_status === "instock";
+  const stockInfo = getStockInfo(product);
+  const inStock = stockInfo.inStock;
   const discountPct = pricing.hasSale ? Math.round((1 - pricing.current / pricing.regular) * 100) : 0;
   const isNew = useMemo(() => {
     if (product.tags?.some((t) => /new/i.test(t.name) || /new/i.test(t.slug))) return true;
@@ -69,7 +72,7 @@ export function ProductCard({ product, eager = false }: ProductCardProps) {
     }
 
     const cartEventId = generateEventId("cart");
-    addItem({
+    const addedQty = addItem({
       productId: product.id,
       slug: product.slug,
       name: product.name,
@@ -78,11 +81,17 @@ export function ProductCard({ product, eager = false }: ProductCardProps) {
       size: product.sizes?.[0] || "",
       color: product.colors?.[0] || "",
       quantity: 1,
+      maxQuantity: stockInfo.maxQty,
       shippingClassId: product.shipping_class_id ?? 0,
       deliveryInside: insideFee,
       deliveryOutside: outsideFee,
     });
-    
+    if (addedQty === 0) {
+      setLimitHit(true);
+      setTimeout(() => setLimitHit(false), 2500);
+      return;
+    }
+
     trackAddToCart({
       content_name: product.name,
       content_ids: [String(product.id)],
@@ -124,12 +133,14 @@ export function ProductCard({ product, eager = false }: ProductCardProps) {
                 Sale!
               </span>
             )}
-            {!inStock && (
-              <span className="rounded bg-[#530911]/90 border border-[#E1B76F]/30 px-2 py-0.5 text-[9px] font-bold uppercase text-white shadow-md">
-                Sold Out
-              </span>
-            )}
           </div>
+
+          {/* Out of stock: clear label on the image itself */}
+          {!inStock && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-red-600 border-t border-red-300/60 py-1.5 text-center text-[11px] font-black uppercase tracking-widest text-white">
+              Out of Stock
+            </div>
+          )}
 
           {/* Product Image with Hover Flip */}
           <Link
@@ -211,6 +222,13 @@ export function ProductCard({ product, eager = false }: ProductCardProps) {
                 </span>
               )}
             </div>
+
+            {/* Stock: out-of-stock is shown on the image; only a cart-limit warning appears here */}
+            {limitHit && (
+              <p role="alert" className="mb-2 text-[11px] font-semibold text-red-300">
+                Only {stockInfo.maxQty} available — already in your cart
+              </p>
+            )}
 
             {/* Action Button: Luxury Maroon & Gold Pill Button */}
             <button

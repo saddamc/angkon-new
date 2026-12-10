@@ -101,6 +101,25 @@ export default function AboutPage() {
           </div>
         </div>
 
+        {/* ── Business Information ── */}
+        <div className="rounded-2xl border-2 border-[#E1B76F]/30 bg-[#42070e] p-6 sm:p-8 shadow-2xl">
+          <h3 className="font-heading text-xl font-bold uppercase text-white tracking-wide mb-4">
+            Business Information
+          </h3>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-[14px]">
+            <div>
+              <dt className="text-[11px] uppercase tracking-wider text-white/70">Trade License No.</dt>
+              <dd className="mt-1 font-bold text-[#E1B76F]">TRAD/DNCC/005470/2026</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] uppercase tracking-wider text-white/70">Registered Address</dt>
+              <dd className="mt-1 text-white">
+                H-82 (4th Floor), Bir Uttam Ziaur Rahman Road, Banani, Dhaka
+              </dd>
+            </div>
+          </dl>
+        </div>
+
         {/* ── 3. WORLD-CLASS FLAGSHIP SHOWROOM & LIVE GOOGLE MAP SHOWCASE ── */}
         <div className="space-y-6 pt-4">
           <div className="text-center max-w-2xl mx-auto">

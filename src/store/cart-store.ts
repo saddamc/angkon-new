@@ -4,13 +4,15 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { CartItem } from "@/types/product";
 import { resolveStoredItemImages } from "@/lib/storefront/live-product-images";
+import { DEFAULT_MAX_QTY } from "@/lib/storefront/stock";
 
 interface CartState {
   items: CartItem[];
   isOpen: boolean;
   openCart: () => void;
   closeCart: () => void;
-  addItem: (item: CartItem) => void;
+  /** Returns how many units were actually added (0 when the stock limit is already reached). */
+  addItem: (item: CartItem) => number;
   removeItem: (productId: number, size?: string, color?: string) => void;
   updateQuantity: (productId: number, size: string | undefined, quantity: number, color?: string) => void;
   syncItemImages: (imageMap: Map<string, string>) => void;
@@ -27,31 +29,38 @@ export const useCartStore = create<CartState>()(
       openCart: () => set({ isOpen: true }),
       closeCart: () => set({ isOpen: false }),
       addItem: (item) => {
-        const MAX_QTY = 99;
+        const limit = item.maxQuantity ?? DEFAULT_MAX_QTY;
         const itemColor = (item.color || "").trim().toLowerCase();
         const itemSize = (item.size || "").trim();
-        const existing = get().items.find(
-          (cartItem) =>
-            cartItem.productId === item.productId &&
-            (cartItem.size || "").trim() === itemSize &&
-            (cartItem.color || "").trim().toLowerCase() === itemColor,
-        );
+        const sameLine = (cartItem: CartItem) =>
+          cartItem.productId === item.productId &&
+          (cartItem.size || "").trim() === itemSize &&
+          (cartItem.color || "").trim().toLowerCase() === itemColor;
+
+        const items = get().items;
+        const existing = items.find(sameLine);
+        // Stock is per product, so other sizes/colors of the same product share it.
+        const inOtherLines = items
+          .filter((cartItem) => cartItem.productId === item.productId && !sameLine(cartItem))
+          .reduce((sum, cartItem) => sum + cartItem.quantity, 0);
+        const room = Math.max(0, limit - inOtherLines);
+        const before = existing ? existing.quantity : 0;
+        const after = Math.min(room, before + Math.max(1, item.quantity));
+        const added = Math.max(0, after - before);
+
+        if (added === 0) return 0;
 
         if (existing) {
           set((state) => ({
             items: state.items.map((cartItem) =>
-              cartItem.productId === item.productId &&
-              (cartItem.size || "").trim() === itemSize &&
-              (cartItem.color || "").trim().toLowerCase() === itemColor
-                ? { ...cartItem, ...item, quantity: Math.min(MAX_QTY, cartItem.quantity + item.quantity) }
-                : cartItem,
+              sameLine(cartItem) ? { ...cartItem, ...item, quantity: after } : cartItem,
             ),
             isOpen: true,
           }));
-          return;
+        } else {
+          set((state) => ({ items: [...state.items, { ...item, quantity: after }], isOpen: true }));
         }
-
-        set((state) => ({ items: [...state.items, { ...item, quantity: Math.min(MAX_QTY, Math.max(1, item.quantity)) }], isOpen: true }));
+        return added;
       },
       removeItem: (productId, size, color) => {
         const targetColor = color !== undefined ? color.trim().toLowerCase() : undefined;
@@ -66,7 +75,6 @@ export const useCartStore = create<CartState>()(
         }));
       },
       updateQuantity: (productId, size, quantity, color) => {
-        const safeQuantity = Math.min(99, Math.max(1, quantity));
         const targetColor = color !== undefined ? color.trim().toLowerCase() : undefined;
         const targetSize = size !== undefined ? size.trim() : undefined;
         set((state) => ({
@@ -74,9 +82,12 @@ export const useCartStore = create<CartState>()(
             const matchesId = item.productId === productId;
             const matchesSize = targetSize === undefined || (item.size || "").trim() === targetSize;
             const matchesColor = targetColor === undefined || (item.color || "").trim().toLowerCase() === targetColor;
-            return matchesId && matchesSize && matchesColor
-              ? { ...item, quantity: safeQuantity }
-              : item;
+            if (!(matchesId && matchesSize && matchesColor)) return item;
+            const inOtherLines = state.items
+              .filter((other) => other !== item && other.productId === productId)
+              .reduce((sum, other) => sum + other.quantity, 0);
+            const room = Math.max(1, (item.maxQuantity ?? DEFAULT_MAX_QTY) - inOtherLines);
+            return { ...item, quantity: Math.min(room, Math.max(1, quantity)) };
           }),
         }));
       },

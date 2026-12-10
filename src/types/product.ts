@@ -79,6 +79,8 @@ export interface CartItem {
   size: string;
   color?: string;
   quantity: number;
+  /** Units in stock when added to cart (absent = no tracked limit). Used to cap quantity. */
+  maxQuantity?: number;
   /** WC shipping_class_id stored at add-to-cart time — avoids WP calls at checkout */
   shippingClassId: number;
   /** Per-product explicit delivery fees from meta_data */

@@ -74,6 +74,16 @@ export default function ContactPage() {
                 </div>
               </div>
 
+              <div className="mb-5 rounded-xl bg-[#280504] border border-[#E1B76F]/20 p-4 text-[13px]">
+                <span className="block text-[11px] uppercase tracking-wider text-white/70">
+                  Registered Address (Trade License)
+                </span>
+                <p className="mt-1 font-serif text-white">
+                  H-82 (4th Floor), Bir Uttam Ziaur Rahman Road, Banani, Dhaka
+                </p>
+                <p className="mt-1 text-xs text-white/70">Trade License No: TRAD/DNCC/005470/2026</p>
+              </div>
+
               <div className="space-y-3.5 border-t border-[#E1B76F]/20 pt-5 text-[14px]">
                 <div className="flex items-center gap-3">
                   <Clock className="h-5 w-5 text-[#E1B76F] shrink-0" />

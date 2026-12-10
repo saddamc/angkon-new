@@ -20,13 +20,17 @@ test("checkout order-summary minus never removes the last item", () => {
   );
 });
 
-test("cart store clamps quantity between 1 and 99", () => {
+test("cart store clamps quantity between 1 and the stock limit (default 99)", () => {
   assert.ok(
-    cartStore.includes("Math.min(99, Math.max(1, quantity))"),
-    "updateQuantity must clamp to [1, 99]"
+    cartStore.includes("Math.min(room, Math.max(1, quantity))"),
+    "updateQuantity must clamp to [1, stock limit]"
   );
   assert.ok(
-    cartStore.includes("Math.min(MAX_QTY, cartItem.quantity + item.quantity)"),
-    "addItem must cap cumulative quantity at 99"
+    cartStore.includes("Math.min(room, before + Math.max(1, item.quantity))"),
+    "addItem must cap cumulative quantity at the stock limit"
+  );
+  assert.ok(
+    cartStore.includes("item.maxQuantity ?? DEFAULT_MAX_QTY"),
+    "the limit must default to 99 when stock is not tracked"
   );
 });

@@ -8,6 +8,17 @@ import { ProductCard } from "@/components/product/product-card";
 import { FloatingCartButton } from "@/components/home/floating-cart-button";
 import { getCategoryImage } from "@/lib/storefront/category-images";
 import REAL_CATEGORIES from "@/data/real-categories.json";
+import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal";
+import { SplitLines } from "@/components/motion/split-text";
+import { Marquee } from "@/components/motion/marquee";
+
+const TICKER_ITEMS = [
+  "ANGKON — House of Modern Heritage",
+  "Premium 3-Piece Embroidered Suits",
+  "Luxury Festive & Ethnic Wear",
+  "Cash on Delivery · All 64 Districts",
+  "Secure Payments via SSLCOMMERZ",
+];
 
 // 5-minute Incremental Static Regeneration (sub-50ms instant initial page loads)
 export const revalidate = 300;
@@ -123,7 +134,7 @@ export default async function HomePage() {
         </h1>
         <Link
           href="/products"
-          className="group block w-full overflow-hidden bg-[#42070e]"
+          className="ag-grain group block w-full overflow-hidden bg-[#42070e]"
         >
           <Image
             src="/banners/HERO1.webp"
@@ -134,16 +145,35 @@ export default async function HomePage() {
             loading="eager"
             quality={95}
             sizes="100vw"
-            className="w-full h-auto block transition-transform duration-700 group-hover:scale-[1.008] [image-rendering:-webkit-optimize-contrast]"
+            className="ag-kenburns w-full h-auto block [image-rendering:-webkit-optimize-contrast]"
           />
         </Link>
+      </section>
+
+      {/* ── Brand ticker (infinite marquee, pauses on hover) ── */}
+      <section
+        aria-label="ANGKON brand highlights"
+        className="w-full border-y border-[#E1B76F]/25 bg-[#42070e] py-2.5 sm:py-3"
+      >
+        <Marquee duration={38}>
+          {TICKER_ITEMS.map((item) => (
+            <span
+              key={item}
+              className="mx-6 sm:mx-10 inline-flex items-center gap-6 sm:gap-10 whitespace-nowrap font-heading text-[11px] sm:text-xs font-semibold uppercase tracking-[0.28em] text-[#E1B76F]"
+            >
+              {item}
+              <span aria-hidden="true" className="text-[#E1B76F]/50">✦</span>
+            </span>
+          ))}
+        </Marquee>
       </section>
 
       {/* ── 2. Pairs of 2-Column Banner Cards (Full Width Grid Edge to Edge - Dynamic from Admin Panel) ── */}
       <section className="w-full px-2 sm:px-3 md:px-4 py-3 sm:py-4 space-y-2 sm:space-y-3">
         {bannerPairs.map((pair, pIdx) => (
-          <div
+          <Reveal
             key={pIdx}
+            delay={pIdx === 0 ? 0 : 0.05}
             className={`grid gap-2 sm:gap-3 ${
               pair.length === 1 ? "grid-cols-1" : "grid-cols-1 md:grid-cols-2"
             }`}
@@ -175,31 +205,49 @@ export default async function HomePage() {
                 </Link>
               );
             })}
-          </div>
+          </Reveal>
         ))}
       </section>
 
       {/* ── 3. Luxury Cash On Delivery Band (Full Width Edge to Edge) ── */}
-      <section className="w-full bg-[#3d070c] border-y border-[#E1B76F]/30 py-4 sm:py-6 text-center text-white my-2 sm:my-3 shadow-inner">
+      <section className="ag-grain w-full bg-[#3d070c] border-y border-[#E1B76F]/30 py-5 sm:py-7 text-center text-white my-2 sm:my-3 shadow-inner">
         <div className="w-full px-4 text-center">
-          <h2 className="font-heading italic text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-white tracking-tight">
-            Cash on Delivery in all 64 Districts
-          </h2>
+          <span
+            aria-hidden="true"
+            className="ag-rule mx-auto mb-3 block h-px w-24 bg-[#E1B76F]/70"
+            style={{ transformOrigin: "center" }}
+          />
+          <SplitLines
+            as="h2"
+            trigger="inView"
+            lines={["Cash on Delivery", "in all 64 Districts"]}
+            className="font-heading italic text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-white tracking-tight"
+          />
+          <span
+            aria-hidden="true"
+            className="ag-rule mx-auto mt-3 block h-px w-24 bg-[#E1B76F]/70"
+            style={{ transformOrigin: "center" }}
+          />
         </div>
       </section>
 
       {/* ── 4. Products: 8-Column WooCommerce Loop Grid (Full Width Edge to Edge) ── */}
       <section className="w-full px-2 sm:px-3 md:px-4 lg:px-6 py-6 sm:py-8">
-        <div className="grid grid-cols-2 gap-x-3 sm:gap-x-4 md:gap-x-5 gap-y-8 sm:gap-y-10 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-8">
+        <Stagger
+          gap={0.06}
+          className="grid grid-cols-2 gap-x-3 sm:gap-x-4 md:gap-x-5 gap-y-8 sm:gap-y-10 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-8"
+        >
           {products.slice(0, 16).map((product, index) => (
-            <ProductCard key={product.id} product={product} eager={index < 8} />
+            <StaggerItem key={product.id}>
+              <ProductCard product={product} eager={index < 8} />
+            </StaggerItem>
           ))}
-        </div>
+        </Stagger>
       </section>
 
       {/* ── 5. SSLCOMMERZ Payment Partner Strip ── */}
       <section className="w-full bg-[#3d070c] border-t border-[#E1B76F]/20 py-6 sm:py-8 md:py-10">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6">
+        <Reveal className="w-full max-w-[1440px] mx-auto px-4 sm:px-6">
           <div className="p-3 sm:p-4 rounded-xl bg-white/5 border border-[#E1B76F]/15">
             <Image
               src="/banners/sslcommerz.png"
@@ -210,7 +258,7 @@ export default async function HomePage() {
               className="w-full h-auto object-contain mx-auto brightness-95"
             />
           </div>
-        </div>
+        </Reveal>
       </section>
     </div>
   );

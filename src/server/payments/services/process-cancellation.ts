@@ -117,6 +117,7 @@ export class ProcessCancellationService {
       status: orderFailureStatus,
       reason: cancelReason,
       actor: "sslcommerz_cancel_callback",
+      holdForGrace: true,
     });
 
     await PaymentEventRepository.recordEvent({

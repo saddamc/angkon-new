@@ -161,6 +161,7 @@ export const serverEnvSchema = z.object({
   SSLCOMMERZ_SUPPORTED_CHANNELS: optionalTrimmedString,
   SSLCOMMERZ_TIMEOUT_MS: optionalPositiveInt(15000, 120_000),
   PAYMENT_SESSION_TTL_MINUTES: optionalPositiveInt(240, 10_080),
+  PAYMENT_ORDER_GRACE_MINUTES: optionalPositiveInt(60, 10_080),
 
   // 5. Couriers & Logistics
   COURIER_MODE: optionalLowerEnum(["mock", "live"]),

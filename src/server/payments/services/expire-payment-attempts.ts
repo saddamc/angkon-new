@@ -1,6 +1,5 @@
 import { PaymentAttempt } from "@/models/PaymentAttempt";
 import { PaymentAttemptRepository } from "../repositories/payment-attempt.repository";
-import { OrderPaymentRepository } from "../repositories/order-payment.repository";
 import { PaymentEventRepository } from "../repositories/payment-event.repository";
 import { PAYMENT_CONSTANTS } from "../constants";
 import { connectToDatabase } from "@/server/db/mongodb";
@@ -34,13 +33,9 @@ export class ExpirePaymentAttemptsService {
       if (transition.success) {
         expiredCount++;
 
-        await OrderPaymentRepository.markOrderPaymentFailed({
-          orderNumber: attempt.orderNumber,
-          status: "failed",
-          reason: "Payment attempt expired",
-          actor: "expiration_job",
-        });
-
+        // The order is RETAINED (still pending_payment) during the grace period.
+        // CancelUnpaidOrdersService decides later whether to cancel it; a late
+        // successful gateway callback can still settle it before then.
         await PaymentEventRepository.recordEvent({
           attemptId: attempt._id,
           orderId: attempt.orderId,
@@ -51,6 +46,7 @@ export class ExpirePaymentAttemptsService {
           metadata: {
             initiatedAt: attempt.initiatedAt,
             expiredAt: new Date(),
+            orderRetainedForGrace: true,
           },
         });
       }

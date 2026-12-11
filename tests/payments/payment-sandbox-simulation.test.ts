@@ -91,9 +91,9 @@ test("sandbox simulation 9: Multiple payment attempts for one order", () => {
   const attempt2 = generateTranId(orderNum, 2);
   const attempt3 = generateTranId(orderNum, 3);
 
-  assert.equal(attempt1, "ANG-TEST-MULTI");
-  assert.equal(attempt2, "ANG-TEST-MULTI-A2");
-  assert.equal(attempt3, "ANG-TEST-MULTI-A3");
+  assert.equal(attempt1, "ANG-TEST-MULTI-P1");
+  assert.equal(attempt2, "ANG-TEST-MULTI-P2");
+  assert.equal(attempt3, "ANG-TEST-MULTI-P3");
 
   assert.equal(extractOrderNumberFromTranId(attempt1), orderNum);
   assert.equal(extractOrderNumberFromTranId(attempt2), orderNum);

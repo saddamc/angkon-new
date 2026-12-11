@@ -15,7 +15,7 @@ Main financial tracking record for every payment attempt. Shares the `"payments"
 | `orderNumber` | String | Indexed | Order reference (e.g. `ANG-261120-1001`) |
 | `userId` | ObjectId | Sparse | Reference to authenticated customer |
 | `attemptNumber`| Number | Compound | Sequential attempt counter (1, 2, 3...) |
-| `tranId` | String | Unique | Unique transaction ID (`ANG-1001`, `ANG-1001-A2`) |
+| `tranId` | String | Unique | Unique transaction ID sent to SSLCOMMERZ as `tran_id`: `<orderNumber>-P<attempt>` (`ANG-261211-0002-P1`, `-P2`...). Older payments used the plain order number and `-A2`, `-A3`; they still work |
 | `expectedAmount`| Number | — | Recalculated total from order at initiation |
 | `amount` | Number | — | Legacy alias for `expectedAmount` |
 | `currency` | String | — | Default `BDT` |

@@ -159,18 +159,29 @@ test("2 & 10. Verified online SSLCOMMERZ PDF & email: PAID IN FULL + real tran_i
     },
   });
 
+  // Customer copy: Order No + Bank Txn ID only (matches the customer's bKash / card SMS).
   const rendered = renderEmailContentFromSnapshot("paid_invoice_customer", snapshot);
   assert.ok(rendered.pdfInput);
-  assert.ok(rendered.html.includes("261126231128wJLwOQYJ1lsx3dU"));
   assert.ok(rendered.html.includes("261126231128USBtCkVzHI1gkZW"));
+  assert.ok(!rendered.html.includes("261126231128wJLwOQYJ1lsx3dU"), "customer never sees Validation ID");
+  assert.ok(!rendered.html.includes("Payment Ref (Trx ID)"));
 
   const pdf = await generateOrderInvoicePdf(rendered.pdfInput!);
   const text = extractPdfAsciiText(pdf);
   assert.ok(text.includes("PAID IN FULL - VERIFIED"));
   assert.ok(text.includes("ANG-261126-0009"));
-  assert.ok(text.includes("261126231128wJLwOQYJ1lsx3dU"));
   assert.ok(text.includes("261126231128USBtCkVzHI1gkZW"));
+  assert.ok(!text.includes("261126231128wJLwOQYJ1lsx3dU"));
   assert.ok(text.includes("BDT 0.00"));
+
+  // Admin copy: every SSLCOMMERZ ID for support and reconciliation.
+  const admin = renderEmailContentFromSnapshot("paid_invoice_admin", snapshot);
+  assert.ok(admin.html.includes("261126231128wJLwOQYJ1lsx3dU"));
+  assert.ok(admin.html.includes("261126231128USBtCkVzHI1gkZW"));
+  assert.ok(admin.html.includes("Payment Ref (Trx ID)"));
+  const adminText = extractPdfAsciiText(await generateOrderInvoicePdf(admin.pdfInput!));
+  assert.ok(adminText.includes("261126231128wJLwOQYJ1lsx3dU"));
+  assert.ok(adminText.includes("261126231128USBtCkVzHI1gkZW"));
 });
 
 test("3 & 9. FinalizePaymentService: pending/failed/review never send paid invoice; email failure never rolls back verified payment", async () => {

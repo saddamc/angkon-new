@@ -7,6 +7,7 @@ import { getCourierLabel } from "@/lib/courier/tracking";
 import { getPaymentMethodLabel } from "@/lib/payment-methods";
 import type { AccountOrderSummary } from "@/types/account";
 import { formatAccountDate, formatBDT } from "./account-ui";
+import { paymentReferenceLines } from "@/lib/payment-reference-display";
 
 export function AccountInvoiceModal({
   order,
@@ -162,24 +163,12 @@ export function AccountInvoiceModal({
                   </span>
                 )}
               </p>
-              {order.verifiedPayment?.tranId && (
-                <p className="text-xs text-stone-300 mt-1">
-                  <span className="text-stone-400">Payment Ref (tran_id):</span>{" "}
-                  <span className="font-mono text-white">{order.verifiedPayment.tranId}</span>
+              {paymentReferenceLines(order.verifiedPayment, "customer").map((ref) => (
+                <p key={ref.label} className="text-xs text-stone-300 mt-1">
+                  <span className="text-stone-400">{ref.label}:</span>{" "}
+                  <span className="font-mono text-white break-all">{ref.value}</span>
                 </p>
-              )}
-              {order.verifiedPayment?.valId && (
-                <p className="text-xs text-stone-300 mt-1">
-                  <span className="text-stone-400">Confirmation ID (val_id):</span>{" "}
-                  <span className="font-mono text-white">{order.verifiedPayment.valId}</span>
-                </p>
-              )}
-              {order.verifiedPayment?.bankTranId && (
-                <p className="text-xs text-stone-300 mt-1">
-                  <span className="text-stone-400">Bank TXN ID:</span>{" "}
-                  <span className="font-mono text-white">{order.verifiedPayment.bankTranId}</span>
-                </p>
-              )}
+              ))}
               {order.courier && (
                 <p className="text-xs text-stone-300 mt-1">
                   <span className="text-stone-400">Assigned Courier:</span> {getCourierLabel(order.courier)}

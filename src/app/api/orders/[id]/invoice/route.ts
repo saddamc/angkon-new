@@ -97,6 +97,7 @@ export async function GET(request: NextRequest, context: InvoiceRouteContext) {
   const refundedAmount = refunds.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
 
   const pdfBuffer = await generateOrderInvoicePdf({
+    audience: isAdmin ? "admin" : "customer",
     orderNumber: order.orderNumber,
     createdAt: order.createdAt,
     orderStatus: order.orderStatus,

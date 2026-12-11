@@ -73,7 +73,9 @@ export const manualPaymentBodySchema = z.looseObject({
   refundMethod: field, // string, refund only
   externalReference: field, // string, refund only; this or reference is required
   refundDate: field, // date string, refund only; invalid dates become now
-  reason: field, // string, refund only
+  reason: field, // string: refund reason, or the override reason below
+  // true + reference + reason: mark an unpaid ONLINE order fully paid by hand (audited)
+  overrideUnpaidOnline: flag("overrideUnpaidOnline"),
   evidenceNote: field, // string, refund only
   adminNote: field, // string, refund only
   idempotencyKey: field, // string, refund only

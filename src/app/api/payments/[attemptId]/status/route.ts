@@ -6,6 +6,7 @@ import { PaymentError } from "@/server/payments/domain/payment-errors";
 import { checkDualRateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
 import { getPaymentStatusInfo } from "@/server/payments/utils/payment-status-labels";
 import { isValidObjectId } from "@/server/payments/utils/object-id";
+import { CancelUnpaidOrdersService } from "@/server/payments/services/cancel-unpaid-orders";
 
 export async function GET(
   req: NextRequest,
@@ -30,6 +31,10 @@ export async function GET(
   if (!attempt) {
     return NextResponse.json({ ok: false, error: "Payment attempt not found." }, { status: 404 });
   }
+
+  // Opportunistic, throttled grace enforcement so unpaid orders cancel close to
+  // their grace window even between scheduled cron runs. Never blocks the response.
+  void CancelUnpaidOrdersService.maybeRunOpportunistic().catch(() => {});
 
   // Access is granted by the signed status token handed to the browser at
   // checkout, or by the owning customer's session.

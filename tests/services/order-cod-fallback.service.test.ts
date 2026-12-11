@@ -118,9 +118,15 @@ describe("applyCodFallback", () => {
     assert.equal(entry.action, "order.payment.cod_fallback");
     assert.equal(entry.tenantId, "angkon-main");
     assert.equal(entry.targetId, "AGK-3001");
-    assert.deepEqual(entry.before, { paymentMethod: "sslcommerz", expectedCodAmount: 0, codSettlementStatus: "none" });
+    assert.deepEqual(entry.before, {
+      paymentMethod: "sslcommerz",
+      paymentStatus: "partially_paid",
+      expectedCodAmount: 0,
+      codSettlementStatus: "none",
+    });
     assert.deepEqual(entry.after, {
       paymentMethod: "cod",
+      paymentStatus: "partially_paid", // a part-paid order keeps its status
       expectedCodAmount: 3000,
       codSettlementStatus: "expected",
       reason: "Card failed twice",

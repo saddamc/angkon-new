@@ -8,13 +8,13 @@ import { PaymentStateMachine } from "../../src/server/payments/domain/payment-st
 
 test("payment initiation: generates correct tranId for attempts", () => {
   const tranId1 = generateTranId("ANG-261120-1001", 1);
-  assert.equal(tranId1, "ANG-261120-1001");
+  assert.equal(tranId1, "ANG-261120-1001-P1");
 
   const tranId2 = generateTranId("ANG-261120-1001", 2);
-  assert.equal(tranId2, "ANG-261120-1001-A2");
+  assert.equal(tranId2, "ANG-261120-1001-P2");
 
   const tranId3 = generateTranId("ANG-261120-1001", 3);
-  assert.equal(tranId3, "ANG-261120-1001-A3");
+  assert.equal(tranId3, "ANG-261120-1001-P3");
 });
 
 test("payment initiation: validates amount within 0.01 tolerance", () => {

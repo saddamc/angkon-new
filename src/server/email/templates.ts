@@ -1,4 +1,5 @@
 import { isOnlinePaymentMethod } from "@/lib/payment-methods";
+import { BUSINESS_IDENTITY } from "./business-identity";
 
 export interface EmailOrderItem {
   productId: number;
@@ -61,9 +62,15 @@ export function getCustomerOrderEmailHtml(order: EmailOrderData): string {
     (order.customer.district || "").trim().toLowerCase() === "dhaka" ||
     (order.customer.district || "").trim().toLowerCase() === "dhaka city";
   const deliveryTime = isInsideDhaka ? "24–48 Hours" : "3–5 Business Days";
-  const paymentTitle = isOnlinePaymentMethod(order.paymentMethod)
-    ? "Online Payment"
-    : "Cash on Delivery (COD)";
+  const isOnline = isOnlinePaymentMethod(order.paymentMethod);
+  const paymentTitle = isOnline ? "Online Payment" : "Cash on Delivery (COD)";
+  // An online order is not confirmed until the gateway payment is verified; the
+  // paid invoice email confirms it. Never promise dispatch before that.
+  const statusBadge = isOnline ? "ORDER RECEIVED · PAYMENT PENDING" : "ORDER CONFIRMED";
+  const introText = isOnline
+    ? `We have received your order <strong>#${escapeHtml(order.orderNumber)}</strong>. It will be confirmed as soon as your online payment is verified, and we will email your payment receipt and invoice.`
+    : `We have received your order <strong>#${escapeHtml(order.orderNumber)}</strong>. Our team is carefully preparing your collection items for dispatch.`;
+  const deliveryLabel = isOnline ? "Estimated Delivery (after payment):" : "Estimated Delivery:";
 
   const itemsHtml = order.items
     .map(
@@ -82,7 +89,7 @@ export function getCustomerOrderEmailHtml(order: EmailOrderData): string {
         </div>
         ${
           item.size
-            ? `<span style="display: inline-block; font-size: 11px; background: #f7ede2; color: #530911; font-weight: 600; padding: 2px 8px; border-radius: 4px; border: 1px solid #e6ccb2;">Size: ${escapeHtml(item.size)}</span>`
+            ? `<span style="display: inline-block; font-size: 12px; background: #f7ede2; color: #530911; font-weight: 600; padding: 2px 8px; border-radius: 4px; border: 1px solid #e6ccb2;">Size: ${escapeHtml(item.size)}</span>`
             : ""
         }
       </td>
@@ -103,7 +110,7 @@ export function getCustomerOrderEmailHtml(order: EmailOrderData): string {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Order Confirmation - ANGKON</title>
+  <title>${isOnline ? "Order Received" : "Order Confirmation"} - ANGKON</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #f7f3ee; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #2d2a26;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f7f3ee; padding: 30px 10px;">
@@ -129,14 +136,14 @@ export function getCustomerOrderEmailHtml(order: EmailOrderData): string {
             <td style="padding: 32px 28px 20px; text-align: center;">
               <div style="display: inline-block; background-color: #fcf6eb; border: 1px solid #E1B76F; border-radius: 20px; padding: 6px 18px; margin-bottom: 16px;">
                 <span style="color: #530911; font-size: 13px; font-weight: 600; letter-spacing: 1px;">
-                  ORDER CONFIRMED
+                  ${statusBadge}
                 </span>
               </div>
               <h2 style="margin: 0 0 10px; font-family: Georgia, serif; font-size: 24px; color: #230407; font-weight: 600;">
                 Thank You, ${escapeHtml(order.customer.fullName)}!
               </h2>
               <p style="margin: 0 auto; max-width: 480px; font-size: 14px; line-height: 1.6; color: #5a544d;">
-                We have received your order <strong>#${escapeHtml(order.orderNumber)}</strong>. Our team is carefully preparing your collection items for dispatch.
+                ${introText}
               </p>
             </td>
           </tr>
@@ -154,7 +161,7 @@ export function getCustomerOrderEmailHtml(order: EmailOrderData): string {
                   <td style="padding: 6px 0; font-size: 13px; font-weight: 600; color: #230407; text-align: right;">${paymentTitle}</td>
                 </tr>
                 <tr>
-                  <td style="padding: 6px 0; font-size: 13px; color: #736b63;">Estimated Delivery:</td>
+                  <td style="padding: 6px 0; font-size: 13px; color: #736b63;">${deliveryLabel}</td>
                   <td style="padding: 6px 0; font-size: 13px; font-weight: 600; color: #230407; text-align: right;">${deliveryTime}</td>
                 </tr>
               </table>
@@ -169,7 +176,7 @@ export function getCustomerOrderEmailHtml(order: EmailOrderData): string {
               </h3>
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse: collapse;">
                 <thead>
-                  <tr style="background-color: #f8f4ee; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #736b63;">
+                  <tr style="background-color: #f8f4ee; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #736b63;">
                     <th style="padding: 8px 12px; text-align: left;" colspan="2">Product</th>
                     <th style="padding: 8px 12px; text-align: center;">Qty</th>
                     <th style="padding: 8px 12px; text-align: right;">Price</th>
@@ -221,7 +228,7 @@ export function getCustomerOrderEmailHtml(order: EmailOrderData): string {
               <p style="margin: 0 0 4px; font-size: 13px; color: #5a544d;">Address: ${escapeHtml(order.customer.address)}, ${escapeHtml(order.customer.district)} ${order.customer.postalCode ? `(${escapeHtml(order.customer.postalCode)})` : ""}</p>
               ${
                 order.notes
-                  ? `<p style="margin: 8px 0 0; font-size: 12px; color: #887e74; font-style: italic;">Customer Note: "${escapeHtml(order.notes)}"</p>`
+                  ? `<p style="margin: 8px 0 0; font-size: 13px; color: #6f665d; font-style: italic;">Customer Note: "${escapeHtml(order.notes)}"</p>`
                   : ""
               }
             </td>
@@ -233,8 +240,8 @@ export function getCustomerOrderEmailHtml(order: EmailOrderData): string {
               <p style="margin: 0 0 10px; font-size: 13px; color: #666;">
                 Need help or have questions regarding your order?
               </p>
-              <a href="https://wa.me/8801338668899" target="_blank" style="display: inline-block; background-color: #530911; color: #E1B76F; text-decoration: none; font-size: 13px; font-weight: 600; padding: 11px 24px; border-radius: 6px; letter-spacing: 0.5px; border: 1px solid #E1B76F;">
-                💬 Contact WhatsApp Support (+880 1338-668899)
+              <a href="${BUSINESS_IDENTITY.whatsappUrl}" target="_blank" style="display: inline-block; background-color: #530911; color: #E1B76F; text-decoration: none; font-size: 13px; font-weight: 600; padding: 11px 24px; border-radius: 6px; letter-spacing: 0.5px; border: 1px solid #E1B76F;">
+                💬 Contact WhatsApp Support (${BUSINESS_IDENTITY.phone})
               </a>
             </td>
           </tr>
@@ -245,10 +252,16 @@ export function getCustomerOrderEmailHtml(order: EmailOrderData): string {
               <p style="margin: 0 0 8px; font-family: Georgia, serif; font-size: 16px; letter-spacing: 3px; text-transform: uppercase; color: #E1B76F; font-weight: 700;">
                 ANGKON
               </p>
-              <p style="margin: 0 0 14px; font-size: 12px; color: #f5eedb; opacity: 0.9; line-height: 1.5;">
-                H-93, (Ground floor), Road: 2, Block-A, Niketan, Gulshan, Dhaka-1212
+              <p style="margin: 0 0 4px; font-size: 13px; color: #f5eedb; line-height: 1.5;">
+                Showroom: ${BUSINESS_IDENTITY.showroomAddress}
               </p>
-              <div style="font-size: 12px;">
+              <p style="margin: 0 0 4px; font-size: 13px; color: #f5eedb; line-height: 1.5;">
+                Registered Office: ${BUSINESS_IDENTITY.registeredAddress}
+              </p>
+              <p style="margin: 0 0 14px; font-size: 13px; color: #f5eedb; line-height: 1.5;">
+                Trade License No: ${BUSINESS_IDENTITY.tradeLicenseNo}
+              </p>
+              <div style="font-size: 13px;">
                 <a href="https://www.facebook.com/angkon.oficiall" target="_blank" style="color: #E1B76F; text-decoration: none; margin: 0 10px; font-weight: 600;">Facebook</a> •
                 <a href="https://www.instagram.com/angkon.officialll" target="_blank" style="color: #E1B76F; text-decoration: none; margin: 0 10px; font-weight: 600;">Instagram</a> •
                 <a href="https://www.tiktok.com/@angkon.official" target="_blank" style="color: #E1B76F; text-decoration: none; margin: 0 10px; font-weight: 600;">TikTok</a>
@@ -265,7 +278,17 @@ export function getCustomerOrderEmailHtml(order: EmailOrderData): string {
   `.trim();
 }
 
-export function getAdminOrderEmailHtml(order: EmailOrderData): string {
+export function getAdminOrderEmailHtml(
+  order: EmailOrderData,
+  options: { adminOrderUrl?: string | null } = {}
+): string {
+  const isOnline = isOnlinePaymentMethod(order.paymentMethod);
+  const adminOrderUrl = safeImageSrc(options.adminOrderUrl);
+  const summaryRow = (label: string, value: string, strong = false) => `
+          <tr>
+            <td style="padding: ${strong ? "8px 0 0" : "3px 0"}; font-size: ${strong ? "16px" : "14px"}; ${strong ? "font-weight: 800; color: #530911; border-top: 1px solid #ddd;" : "color: #444;"}">${label}</td>
+            <td style="padding: ${strong ? "8px 0 0" : "3px 0"}; font-size: ${strong ? "16px" : "14px"}; text-align: right; font-weight: ${strong ? "800" : "700"}; ${strong ? "color: #530911; border-top: 1px solid #ddd;" : "color: #222;"}">${value}</td>
+          </tr>`;
   const itemsRows = order.items
     .map(
       (item) => `
@@ -297,15 +320,21 @@ export function getAdminOrderEmailHtml(order: EmailOrderData): string {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>New Order Alert - ANGKON Admin</title>
 </head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f6f8; padding: 24px; color: #222;">
+<body style="margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f6f8; padding: 16px 10px; color: #222;">
   <div style="max-width: 600px; margin: 0 auto; background: #fff; border-radius: 8px; border: 1px solid #e1e4e8; overflow: hidden;">
     
     <div style="background: #530911; color: #E1B76F; padding: 20px 24px;">
-      <h2 style="margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 1px;">🚨 NEW ORDER RECEIVED: #${escapeHtml(order.orderNumber)}</h2>
-      <p style="margin: 4px 0 0; font-size: 13px; color: #fff; opacity: 0.9;">Total: ${formatPrice(order.total)} | Mode: ${escapeHtml(order.paymentMethod.toUpperCase())}</p>
+      <h2 style="margin: 0; font-size: 19px; font-weight: 700; letter-spacing: 0.5px; line-height: 1.35;">🚨 NEW ORDER RECEIVED: #${escapeHtml(order.orderNumber)}</h2>
+      <p style="margin: 4px 0 0; font-size: 14px; color: #fff;">Total: ${formatPrice(order.total)} | Mode: ${escapeHtml(order.paymentMethod.toUpperCase())}</p>
     </div>
+    ${
+      isOnline
+        ? `<div style="background: #fff7e6; border-bottom: 1px solid #f3d9a4; padding: 12px 24px; font-size: 14px; color: #8a5300; font-weight: 600;">⏳ Online payment not verified yet. Do not pack or book a courier until the "Payment Received" email arrives.</div>`
+        : ""
+    }
 
     <div style="padding: 24px;">
       
@@ -325,7 +354,7 @@ export function getAdminOrderEmailHtml(order: EmailOrderData): string {
       </div>
 
       <!-- Packing Items List -->
-      <h4 style="margin: 0 0 10px; color: #111; font-size: 14px; text-transform: uppercase;">Items to Pack (${order.items.length})</h4>
+      <h4 style="margin: 0 0 10px; color: #111; font-size: 14px; text-transform: uppercase;">${isOnline ? "Ordered Items" : "Items to Pack"} (${order.items.length})</h4>
       <table width="100%" cellspacing="0" cellpadding="0" style="border-collapse: collapse; margin-bottom: 20px; font-size: 13px;">
         <thead>
           <tr style="background: #f0f2f5; color: #555;">
@@ -341,20 +370,17 @@ export function getAdminOrderEmailHtml(order: EmailOrderData): string {
       </table>
 
       <!-- Summary -->
-      <div style="border-top: 2px solid #eee; padding-top: 12px; font-size: 14px;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-          <span>Subtotal:</span>
-          <strong>${formatPrice(order.subtotal)}</strong>
-        </div>
-        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-          <span>Shipping Fee:</span>
-          <strong>${order.shippingFee === 0 ? "Free" : formatPrice(order.shippingFee)}</strong>
-        </div>
-        <div style="display: flex; justify-content: space-between; font-size: 16px; color: #530911; font-weight: 800; border-top: 1px solid #ddd; padding-top: 6px;">
-          <span>Total To Collect:</span>
-          <span>${formatPrice(order.total)}</span>
-        </div>
-      </div>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top: 2px solid #eee; padding-top: 10px;">
+        ${summaryRow("Subtotal:", formatPrice(order.subtotal))}
+        ${summaryRow("Shipping Fee:", order.shippingFee === 0 ? "Free" : formatPrice(order.shippingFee))}
+        ${order.discount && order.discount > 0 ? summaryRow(`Discount${order.promoCode ? ` (${escapeHtml(order.promoCode)})` : ""}:`, `-${formatPrice(order.discount)}`) : ""}
+        ${summaryRow(isOnline ? "Total (online, awaiting payment):" : "Total To Collect:", formatPrice(order.total), true)}
+      </table>
+      ${
+        adminOrderUrl
+          ? `<div style="text-align: center; margin-top: 22px;"><a href="${adminOrderUrl}" target="_blank" style="display: inline-block; background: #530911; color: #E1B76F; text-decoration: none; font-size: 14px; font-weight: 700; padding: 12px 26px; border-radius: 8px; border: 1px solid #E1B76F;">Open Order in Admin</a></div>`
+          : ""
+      }
 
     </div>
 
@@ -362,6 +388,111 @@ export function getAdminOrderEmailHtml(order: EmailOrderData): string {
       ANGKON Automated Order Management System
     </div>
 
+  </div>
+</body>
+</html>
+  `.trim();
+}
+
+/** Plain-English text for each payment-review reason (admin alert). */
+export const PAYMENT_REVIEW_REASONS: Record<string, { label: string; detail: string; action: string }> = {
+  paid_on_closed_order: {
+    label: "Money received on a closed order",
+    detail:
+      "SSLCOMMERZ verified this payment, but the order was already cancelled or closed (for example after the grace period).",
+    action:
+      "Check that the items are still in stock. Then either reopen and confirm the order, or refund the customer.",
+  },
+  paid_on_terminal_attempt: {
+    label: "Money received on a closed payment attempt",
+    detail:
+      "SSLCOMMERZ verified this payment, but this payment attempt had already been marked failed, cancelled or expired.",
+    action: "Check the order and the attempt in Admin → Payments, then confirm the order or refund the customer.",
+  },
+  reconciliation_escalated: {
+    label: "Payment status could not be confirmed",
+    detail: "Automatic checks with SSLCOMMERZ did not give a final answer after several tries.",
+    action: "Look up the Trx ID in the SSLCOMMERZ merchant panel and settle the payment by hand.",
+  },
+};
+
+export interface PaymentReviewEmailData {
+  order: EmailOrderData & { orderStatus?: string | null; paymentStatus?: string | null };
+  reason: string;
+  payment?: {
+    tranId?: string | null;
+    valId?: string | null;
+    bankTranId?: string | null;
+    amount?: number | null;
+  } | null;
+  adminOrderUrl?: string | null;
+}
+
+export function getPaymentReviewSubject(orderNumber: string, reason: string): string {
+  const label = PAYMENT_REVIEW_REASONS[reason]?.label || "Manual review required";
+  return `[Action required] Payment review #${orderNumber} - ${label}`;
+}
+
+/** Admin-only alert: a payment needs a human decision. Never says "not paid" when money arrived. */
+export function getPaymentReviewAdminEmailHtml(data: PaymentReviewEmailData): string {
+  const info = PAYMENT_REVIEW_REASONS[data.reason] || {
+    label: "Manual review required",
+    detail: escapeHtml(data.reason),
+    action: "Open the order in Admin and check the payment.",
+  };
+  const adminOrderUrl = safeImageSrc(data.adminOrderUrl);
+  const row = (label: string, value: unknown, mono = false) =>
+    value === null || value === undefined || value === ""
+      ? ""
+      : `<tr>
+          <td style="padding: 5px 0; font-size: 14px; color: #555; vertical-align: top; width: 40%;">${label}</td>
+          <td style="padding: 5px 0; font-size: 14px; color: #222; font-weight: 700; text-align: right; word-break: break-all;${mono ? " font-family: monospace;" : ""}">${escapeHtml(value)}</td>
+        </tr>`;
+
+  return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment Review - ANGKON Admin</title>
+</head>
+<body style="margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f6f8; padding: 16px 10px; color: #222;">
+  <div style="max-width: 600px; margin: 0 auto; background: #fff; border-radius: 8px; border: 1px solid #e1e4e8; overflow: hidden;">
+    <div style="background: #7f1d1d; color: #fff; padding: 20px 24px;">
+      <p style="margin: 0 0 4px; font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #fecaca;">Action required</p>
+      <h2 style="margin: 0; font-size: 19px; line-height: 1.35;">${escapeHtml(info.label)}</h2>
+      <p style="margin: 6px 0 0; font-size: 14px;">Order #${escapeHtml(data.order.orderNumber)}</p>
+    </div>
+    <div style="padding: 20px 24px;">
+      <p style="margin: 0 0 10px; font-size: 14px; line-height: 1.55;">${escapeHtml(info.detail)}</p>
+      <p style="margin: 0 0 18px; padding: 12px 14px; background: #fff7e6; border: 1px solid #f3d9a4; border-radius: 6px; font-size: 14px; line-height: 1.5; color: #7a4a00;"><strong>What to do:</strong> ${escapeHtml(info.action)}</p>
+
+      <h4 style="margin: 0 0 6px; color: #530911; font-size: 14px; text-transform: uppercase;">Payment</h4>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom: 16px;">
+        ${row("Amount", typeof data.payment?.amount === "number" ? formatPrice(data.payment.amount) : null)}
+        ${row("Payment Ref (Trx ID)", data.payment?.tranId, true)}
+        ${row("Validation ID", data.payment?.valId, true)}
+        ${row("Bank TXN ID", data.payment?.bankTranId, true)}
+      </table>
+
+      <h4 style="margin: 0 0 6px; color: #530911; font-size: 14px; text-transform: uppercase;">Order</h4>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+        ${row("Order total", formatPrice(data.order.total))}
+        ${row("Order status", data.order.orderStatus)}
+        ${row("Payment status", data.order.paymentStatus)}
+        ${row("Customer", data.order.customer.fullName)}
+        ${row("Phone", data.order.customer.phone)}
+      </table>
+      ${
+        adminOrderUrl
+          ? `<div style="text-align: center; margin-top: 22px;"><a href="${adminOrderUrl}" target="_blank" style="display: inline-block; background: #530911; color: #E1B76F; text-decoration: none; font-size: 14px; font-weight: 700; padding: 12px 26px; border-radius: 8px; border: 1px solid #E1B76F;">Open Order in Admin</a></div>`
+          : ""
+      }
+    </div>
+    <div style="background: #f8f9fa; border-top: 1px solid #e1e4e8; padding: 14px; text-align: center; font-size: 12px; color: #777;">
+      ANGKON Automated Order Management System
+    </div>
   </div>
 </body>
 </html>

@@ -4,7 +4,8 @@ import { OrderPaymentRepository } from "../repositories/order-payment.repository
 import { querySslcommerzTransactionByTranId } from "../providers/sslcommerz/query-transaction";
 import { normalizeSslcommerzResponse } from "../providers/sslcommerz/normalize-response";
 import { VerifyPaymentService } from "./verify-payment";
-import { FinalizePaymentService } from "./finalize-payment";
+import { FinalizePaymentService, reviewSnapshot } from "./finalize-payment";
+import { dispatchPaymentReviewAdminAlert } from "@/server/email/email-outbox.service";
 import { PAYMENT_CONSTANTS } from "../constants";
 import { PaymentAttempt, type IPaymentAttempt } from "@/models/PaymentAttempt";
 import { isSuccessfulStatus } from "../domain/payment-state-machine";
@@ -60,6 +61,14 @@ export class ReconcilePaymentService {
         metadata: { currentAttempts, reason: "Max reconciliation attempts exceeded" },
       });
 
+      const escalatedOrder = await OrderPaymentRepository.findByOrderNumber(attempt.orderNumber);
+      if (escalatedOrder) {
+        void dispatchPaymentReviewAdminAlert(
+          reviewSnapshot(escalatedOrder, attempt, "reconciliation_escalated"),
+          "reconciliation_escalated",
+        ).catch(() => {});
+      }
+
       return {
         ok: false,
         status: attempt.status,
@@ -103,6 +112,7 @@ export class ReconcilePaymentService {
             status: "failed",
             reason: "Payment session expired",
             actor: "payment_reconciler",
+            holdForGrace: true,
           });
 
           await PaymentEventRepository.recordEvent({
@@ -193,6 +203,7 @@ export class ReconcilePaymentService {
           status: "failed",
           reason: "Payment failed at gateway (confirmed via reconciliation)",
           actor: "payment_reconciler",
+          holdForGrace: true,
         });
 
         await PaymentEventRepository.recordEvent({
@@ -221,6 +232,7 @@ export class ReconcilePaymentService {
           status: "cancelled",
           reason: "Payment cancelled at gateway (confirmed via reconciliation)",
           actor: "payment_reconciler",
+          holdForGrace: true,
         });
 
         await PaymentEventRepository.recordEvent({

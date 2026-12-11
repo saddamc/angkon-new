@@ -6,7 +6,56 @@ import { PaymentEventRepository } from "../repositories/payment-event.repository
 import { OrderPaymentRepository } from "../repositories/order-payment.repository";
 import { isSuccessfulStatus, normalizePaymentStatus } from "../domain/payment-state-machine";
 import { sendVerifiedPurchaseCapi } from "./payment-capi";
-import { dispatchVerifiedPaidInvoiceEmails } from "@/server/email/email-outbox.service";
+import { dispatchVerifiedPaidInvoiceEmails, dispatchPaymentReviewAdminAlert, type OrderEmailSnapshot } from "@/server/email/email-outbox.service";
+
+/** Snapshot for admin-only payment-review alerts. Tolerates partial order docs. */
+export function reviewSnapshot(order: IOrder, attempt: IPaymentAttempt, reason: string): OrderEmailSnapshot {
+  const customer = order.customer || ({} as IOrder["customer"]);
+  return {
+    orderId: String(order._id),
+    userId: order.userId ? String(order.userId) : null,
+    orderNumber: order.orderNumber,
+    paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus || null,
+    orderStatus: order.orderStatus || null,
+    subtotal: order.subtotal ?? 0,
+    shippingFee: order.shippingFee ?? 0,
+    discount: order.discount ?? 0,
+    promoCode: order.promoCode || "",
+    total: order.total ?? 0,
+    notes: order.notes,
+    createdAt: order.createdAt ? new Date(order.createdAt).toISOString() : null,
+    customer: {
+      fullName: customer.fullName || "Customer",
+      email: customer.email,
+      phone: customer.phone || "",
+      address: customer.address || "",
+      city: customer.city,
+      district: customer.district || "",
+      postalCode: customer.postalCode,
+    },
+    items: (order.items || []).map((it) => ({
+      productId: it.productId,
+      slug: it.slug,
+      name: it.name,
+      price: it.price,
+      quantity: it.quantity,
+      size: it.size,
+      color: it.color,
+      image: it.image,
+    })),
+    payment: {
+      attemptId: String(attempt._id),
+      tranId: attempt.tranId,
+      valId: attempt.validationId || null,
+      bankTranId: attempt.bankTransactionId || null,
+      amount: attempt.gatewayAmount || attempt.expectedAmount || order.total,
+      currency: attempt.currency || "BDT",
+      paidAt: attempt.paidAt ? new Date(attempt.paidAt).toISOString() : null,
+    },
+    reviewReason: reason,
+  };
+}
 
 export class FinalizePaymentService {
   public static async finalize(input: FinalizePaymentInput): Promise<FinalizePaymentResult> {
@@ -139,6 +188,13 @@ export class FinalizePaymentService {
           metadata: { reason: "paid_on_terminal_attempt", attemptStatus: currentStatus, valId: normalized.valId, amount: normalized.amount },
           correlationId: input.correlationId,
         });
+        const terminalOrder = await OrderPaymentRepository.findByOrderNumber(attempt.orderNumber);
+        if (terminalOrder) {
+          void dispatchPaymentReviewAdminAlert(
+            reviewSnapshot(terminalOrder, attempt, "paid_on_terminal_attempt"),
+            "paid_on_terminal_attempt",
+          ).catch(() => {});
+        }
         return {
           ok: false,
           alreadySettled: false,
@@ -180,6 +236,12 @@ export class FinalizePaymentService {
           metadata: { reason: "paid_on_closed_order", orderStatus: orderSettlement.order?.orderStatus, valId: normalized.valId, amount: normalized.amount },
           correlationId: input.correlationId,
         });
+        if (orderSettlement.order) {
+          void dispatchPaymentReviewAdminAlert(
+            reviewSnapshot(orderSettlement.order, attempt, "paid_on_closed_order"),
+            "paid_on_closed_order",
+          ).catch(() => {});
+        }
         return {
           ok: false,
           alreadySettled: false,
@@ -263,6 +325,7 @@ export class FinalizePaymentService {
         status: "failed",
         reason: details || reason,
         actor: input.source,
+        holdForGrace: true,
       });
 
       await PaymentEventRepository.recordEvent({
@@ -281,7 +344,7 @@ export class FinalizePaymentService {
         ok: true,
         alreadySettled: false,
         attemptStatus: "failed",
-        orderStatus: "failed",
+        orderStatus: "pending", // held open for the grace period
         orderPaymentStatus: "failed",
         orderNumber: attempt.orderNumber,
         requiresManualReview: false,
@@ -305,6 +368,7 @@ export class FinalizePaymentService {
         status: "cancelled",
         reason: "Customer cancelled at gateway",
         actor: input.source,
+        holdForGrace: true,
       });
 
       await PaymentEventRepository.recordEvent({
@@ -322,7 +386,7 @@ export class FinalizePaymentService {
         ok: true,
         alreadySettled: false,
         attemptStatus: "cancelled",
-        orderStatus: "cancelled",
+        orderStatus: "pending", // held open for the grace period
         orderPaymentStatus: "failed",
         orderNumber: attempt.orderNumber,
         requiresManualReview: false,
@@ -481,6 +545,12 @@ export class FinalizePaymentService {
         metadata: { reason: "paid_on_closed_order", orderStatus: settlement.order?.orderStatus, repair: true },
         correlationId,
       });
+      if (settlement.order) {
+        void dispatchPaymentReviewAdminAlert(
+          reviewSnapshot(settlement.order, attempt, "paid_on_closed_order"),
+          "paid_on_closed_order",
+        ).catch(() => {});
+      }
       return { repaired: false, requiresManualReview: true, order: settlement.order };
     }
 

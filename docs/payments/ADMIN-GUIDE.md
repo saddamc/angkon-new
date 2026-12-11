@@ -63,3 +63,34 @@ When an attempt has status `review_required` (Risk Level 1):
 2. Confirm the bank card brand and issuing bank.
 3. If legitimate, update the order status in `/admin/orders/[orderId]` from `on-hold` to `processing`.
 4. If suspected fraud, initiate a refund or mark the order `cancelled`.
+
+## 5. Order Emails
+
+Sent by `src/server/email/email-outbox.service.ts`. Legal details (trade license, registered office, showroom) come from `src/server/email/business-identity.ts`.
+
+| When | Customer | Admin |
+|---|---|---|
+| COD order placed | "Order Confirmation" + PDF invoice | "[New Order Alert]" + PDF, "Total To Collect" |
+| Online order placed (not paid yet) | "Order Received - Awaiting Payment", no invoice, no dispatch promise | "[New Order Alert] ... - Awaiting Online Payment", warns not to pack or book a courier |
+| Online payment verified | "Payment Receipt & Invoice" + PDF | "[Payment Received & Invoice Issued]" + PDF |
+
+The admin alert has an "Open Order in Admin" button (`<site URL>/admin/orders/<orderNumber>`). The paid invoice email stacks into one column on phones. Covered by `tests/order-email-content.test.ts`.
+
+## 6. Unpaid Online Orders (Grace Period)
+
+- When an online payment fails, is cancelled or expires, the order stays **pending** and keeps its stock. Its payment status shows `failed` or `cancelled`. The customer can retry on the same order.
+- After `PAYMENT_ORDER_GRACE_MINUTES` (default 60) with no new attempt, `CancelUnpaidOrdersService` cancels the order once and releases the stock. It runs with the payment jobs and, throttled, from the payment status page.
+- The job scans open unpaid online orders (up to 500 per run), never COD or paid orders, and skips an order whose newest attempt is still live or closed less than the grace period ago.
+- If SSLCOMMERZ later verifies money for an order that was already closed, the order is not settled automatically. Admin gets a "[Action required] Payment review" email and the Payments menu shows a red count badge.
+
+## 7. Marking an Unpaid Online Order Paid by Hand
+
+"Record Offline Payment" for the full balance of an unpaid online order shows a red override box. Tick it, enter the Reference / TXN ID and a reason. The server rejects the request without all three (`OVERRIDE_REQUIRED`) and saves the override in the audit log. COD and part payments need no override.
+
+## 8. Order Number and Payment IDs on Invoices
+
+- **Order No** (`ANG-YYMMDD-NNNN`, e.g. `ANG-261207-0005`): the date plus that day's order count. It is the number customers and staff use.
+- **Customer** invoice email, PDF and My Account show only the **Bank Txn ID**, the ID in the customer's bKash / card SMS. If the gateway sent none, they show the Payment Ref (Trx ID) instead.
+- **Admin** copies and admin PDF downloads show every ID: **Payment Ref (Trx ID)** (`ORDER-P1`, the ID SSLCOMMERZ support asks for), **Validation ID** and **Bank Txn ID**.
+- Orders paid before the `-P1` format (for example `ANG-261207-0005`) have Trx ID = order number. That is expected.
+- The rule lives in `src/lib/payment-reference-display.ts`.

@@ -109,6 +109,25 @@ export async function recordManualOrderPayment(
     Math.round((prevFinancials.advancePaidAmount + amount) * 100) / 100
   );
   const nextPaymentStatus = nextPaidAmount >= order.total ? "paid" : "partially_paid";
+
+  // Secure, audited override: manually marking an UNPAID ONLINE order as paid
+  // bypasses gateway verification, so it demands an explicit override flag plus
+  // a transaction reference and a reason. COD / offline advances are unaffected.
+  const isOnlineOrder = String(order.paymentMethod || "").toLowerCase() !== "cod";
+  const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 240) : "";
+  if (isOnlineOrder && nextPaymentStatus === "paid" && order.paymentStatus !== "paid") {
+    const explicitOverride = body.overrideUnpaidOnline === true || body.override === true;
+    if (!explicitOverride || !reference || !reason) {
+      return reply(
+        {
+          error:
+            "To mark an unpaid online order as fully paid, tick the override box and enter the transaction reference and a reason.",
+          code: "OVERRIDE_REQUIRED",
+        },
+        { status: 400 },
+      );
+    }
+  }
   const nextFinancials = computeOrderFinancials({
     ...order.toObject(),
     paidAmount: nextPaidAmount,
@@ -173,6 +192,9 @@ export async function recordManualOrderPayment(
       expectedCodAmount: nextFinancials.codAmountToCollect,
       method: methodTag,
       reference,
+      ...(isOnlineOrder && nextPaymentStatus === "paid"
+        ? { overrideUnpaidOnline: true, reason }
+        : {}),
     },
     ip: auth.ip,
     userAgent: auth.userAgent,

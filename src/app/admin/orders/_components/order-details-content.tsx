@@ -253,6 +253,8 @@ export interface OrderDetailsContentProps {
     refundDate?: string;
     reason?: string;
     adminNote?: string;
+    /** Required with reference + reason to mark an unpaid ONLINE order fully paid by hand. */
+    overrideUnpaidOnline?: boolean;
   }) => Promise<boolean>;
   onInitiateGatewayRefund?: (
     attemptId: string,
@@ -590,6 +592,14 @@ export function OrderDetailsContent({
   const [payMethod, setPayMethod] = useState("bkash");
   const [payRef, setPayRef] = useState("");
   const [payNote, setPayNote] = useState("");
+  const [payOverride, setPayOverride] = useState(false);
+  const [payReason, setPayReason] = useState("");
+  // Same rule as the server: fully paying an unpaid ONLINE order by hand needs an audited override.
+  const needsOnlineOverride =
+    String(order.paymentMethod || "").toLowerCase() !== "cod" &&
+    order.paymentStatus !== "paid" &&
+    fin.outstandingAmount > 0 &&
+    Number(payAmount) >= fin.outstandingAmount;
 
   const runTransition = async (status: string, reason?: string) => {
     setActionBusy(true);
@@ -1700,10 +1710,41 @@ export function OrderDetailsContent({
                 className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-[12px]"
               />
             </div>
+            {needsOnlineOverride && (
+              <div className="space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-2.5">
+                <p className="text-[12px] font-semibold text-rose-800">
+                  This is an online order that SSLCOMMERZ has not confirmed. Marking it fully
+                  paid by hand skips the gateway check and is saved in the audit log.
+                </p>
+                <label className="flex cursor-pointer items-start gap-2 text-[12px] text-rose-900">
+                  <input
+                    type="checkbox"
+                    checked={payOverride}
+                    onChange={(e) => setPayOverride(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-rose-600"
+                  />
+                  <span>I checked this payment myself (bank, bKash or SSLCOMMERZ panel).</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={payReason}
+                  onChange={(e) => setPayReason(e.target.value)}
+                  placeholder="Reason (required), e.g. Verified in SSLCOMMERZ panel, IPN missed"
+                  className="w-full resize-none rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-[12px]"
+                />
+                {!payRef.trim() && (
+                  <p className="text-[12px] text-rose-700">Reference / TXN ID is required.</p>
+                )}
+              </div>
+            )}
             <div className="flex gap-2">
               <button
                 type="button"
-                disabled={!Number(payAmount) || Number(payAmount) <= 0}
+                disabled={
+                  !Number(payAmount) ||
+                  Number(payAmount) <= 0 ||
+                  (needsOnlineOverride && (!payOverride || !payReason.trim() || !payRef.trim()))
+                }
                 onClick={async () => {
                   const ok = await onRecordPayment({
                     action: "advance",
@@ -1711,12 +1752,17 @@ export function OrderDetailsContent({
                     method: payMethod,
                     reference: payRef,
                     note: payNote,
+                    ...(needsOnlineOverride
+                      ? { overrideUnpaidOnline: true, reason: payReason.trim() }
+                      : {}),
                   });
                   if (ok) {
                     setPayFormOpen(null);
                     setPayAmount("");
                     setPayRef("");
                     setPayNote("");
+                    setPayOverride(false);
+                    setPayReason("");
                   }
                 }}
                 className="rounded-lg bg-purple-600 px-3 py-1.5 text-[11.5px] font-bold text-white disabled:opacity-50 cursor-pointer"

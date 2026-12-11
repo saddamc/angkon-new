@@ -133,6 +133,7 @@ export interface ServerConfig {
     liveStorePassword: string;
     timeoutMs: number;
     sessionTtlMinutes: number;
+    orderGraceMinutes: number;
     supportedChannels: string[];
   };
   courier: {
@@ -420,6 +421,7 @@ export function getServerConfig(rawEnv: RawEnv = process.env): ServerConfig {
       liveStorePassword: trimmed(rawEnv.SSLCOMMERZ_LIVE_STORE_PASSWORD),
       timeoutMs: parseBoundedInt(rawEnv.SSLCOMMERZ_TIMEOUT_MS, 15000, 1000, 120_000),
       sessionTtlMinutes: parseBoundedInt(rawEnv.PAYMENT_SESSION_TTL_MINUTES, 240, 5, 10_080),
+      orderGraceMinutes: parseBoundedInt(rawEnv.PAYMENT_ORDER_GRACE_MINUTES, 60, 5, 10_080),
       supportedChannels: trimmed(rawEnv.SSLCOMMERZ_SUPPORTED_CHANNELS)
         .split(",")
         .map((c) => c.trim())

@@ -66,11 +66,18 @@ export async function applyCodFallback(
 
   const beforeSnapshot = {
     paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus,
     expectedCodAmount: order.expectedCodAmount,
     codSettlementStatus: order.codSettlementStatus,
   };
 
   order.paymentMethod = "cod";
+  // An order held open after a failed / cancelled online payment still carries
+  // that gateway status; as COD it is simply unpaid until the courier collects.
+  if (["pending", "failed", "cancelled"].includes(String(order.paymentStatus))) {
+    order.paymentStatus = "unpaid";
+    order.failedAt = null;
+  }
   order.expectedCodAmount = outstandingCod;
   order.codSettlementStatus = outstandingCod > 0 ? "expected" : "none";
 
@@ -103,6 +110,7 @@ export async function applyCodFallback(
     before: beforeSnapshot,
     after: {
       paymentMethod: "cod",
+      paymentStatus: order.paymentStatus,
       expectedCodAmount: outstandingCod,
       codSettlementStatus: order.codSettlementStatus,
       reason,

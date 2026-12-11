@@ -5,6 +5,7 @@ import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/hooks/use-auth";
+import { PaymentReviewBadge } from "@/components/admin/payment-review-badge";
 import {
   LayoutDashboard,
   Package,
@@ -567,6 +568,7 @@ export default function AdminLayout({
                       {showOrderBadge && !showSidebarContent && (
                         <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-rose-500" />
                       )}
+                      {isPayments && showSidebarContent && <PaymentReviewBadge />}
                       {/* Tooltip when collapsed on desktop */}
                       {!showSidebarContent && (
                         <div className="absolute left-full ml-3 hidden group-hover:flex items-center z-[100] pointer-events-none">

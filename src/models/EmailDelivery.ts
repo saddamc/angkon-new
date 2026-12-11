@@ -6,7 +6,8 @@ export type EmailNotificationType =
   | "online_order_received_customer"
   | "online_order_received_admin"
   | "paid_invoice_customer"
-  | "paid_invoice_admin";
+  | "paid_invoice_admin"
+  | "payment_review_admin";
 
 export type EmailDeliveryStatus =
   | "queued"

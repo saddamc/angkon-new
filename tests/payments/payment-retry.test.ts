@@ -6,14 +6,16 @@ import { PaymentStateMachine } from "../../src/server/payments/domain/payment-st
 
 test("payment retry: generates incremented attempt suffixes", () => {
   const orderNum = "ANG-261120-8888";
-  assert.equal(generateTranId(orderNum, 1), "ANG-261120-8888");
-  assert.equal(generateTranId(orderNum, 2), "ANG-261120-8888-A2");
-  assert.equal(generateTranId(orderNum, 3), "ANG-261120-8888-A3");
-  assert.equal(generateTranId(orderNum, 4), "ANG-261120-8888-A4");
+  assert.equal(generateTranId(orderNum, 1), "ANG-261120-8888-P1");
+  assert.equal(generateTranId(orderNum, 2), "ANG-261120-8888-P2");
+  assert.equal(generateTranId(orderNum, 3), "ANG-261120-8888-P3");
+  assert.equal(generateTranId(orderNum, 4), "ANG-261120-8888-P4");
 });
 
 test("payment retry: extracts base order number accurately from any retry tranId", () => {
   assert.equal(extractOrderNumberFromTranId("ANG-261120-8888"), "ANG-261120-8888");
+  assert.equal(extractOrderNumberFromTranId("ANG-261120-8888-P1"), "ANG-261120-8888");
+  assert.equal(extractOrderNumberFromTranId("ANG-261120-8888-P12"), "ANG-261120-8888");
   assert.equal(extractOrderNumberFromTranId("ANG-261120-8888-A2"), "ANG-261120-8888");
   assert.equal(extractOrderNumberFromTranId("ANG-261120-8888-A5"), "ANG-261120-8888");
   assert.equal(extractOrderNumberFromTranId("  ANG-261120-8888-A3  "), "ANG-261120-8888");

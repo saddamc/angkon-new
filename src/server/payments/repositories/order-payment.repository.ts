@@ -113,10 +113,17 @@ export class OrderPaymentRepository {
    * No-op for orders that are neither failed nor holding released stock.
    */
   public static async reopenForPaymentRetry(
-    order: Pick<IOrder, "_id" | "items" | "orderStatus" | "stockReleasedAt">
+    order: Pick<IOrder, "_id" | "items" | "orderStatus" | "stockReleasedAt"> & {
+      paymentStatus?: IOrder["paymentStatus"];
+    }
   ): Promise<{ ok: true } | { ok: false; itemName?: string }> {
     const stockWasReleased = Boolean(order.stockReleasedAt);
-    if (order.orderStatus !== "failed" && !stockWasReleased) return { ok: true };
+    // An order held open during the grace period still has its stock; only its
+    // payment status needs resetting before the new attempt.
+    const heldForGrace =
+      order.orderStatus !== "failed" &&
+      (order.paymentStatus === "failed" || order.paymentStatus === "cancelled");
+    if (order.orderStatus !== "failed" && !stockWasReleased && !heldForGrace) return { ok: true };
 
     await connectToDatabase();
 
@@ -166,15 +173,47 @@ export class OrderPaymentRepository {
 
   /**
    * Marks an order failed or cancelled, and restores inventory safely.
+   *
+   * With `holdForGrace`, only the payment status is recorded: the order stays open
+   * (pending) and keeps its stock so the customer can retry. CancelUnpaidOrdersService
+   * closes it after PAYMENT_ORDER_GRACE_MINUTES if it is still unpaid.
    */
   public static async markOrderPaymentFailed(args: {
     orderNumber: string;
     status: "failed" | "cancelled";
     reason?: string;
     actor?: string;
+    holdForGrace?: boolean;
   }): Promise<void> {
     await connectToDatabase();
     const now = new Date();
+
+    if (args.holdForGrace) {
+      await Order.updateOne(
+        {
+          orderNumber: args.orderNumber,
+          paymentStatus: { $ne: "paid" },
+          orderStatus: { $in: ["pending", "on-hold"] },
+        },
+        {
+          $set: {
+            paymentStatus: args.status,
+            failedAt: args.status === "failed" ? now : null,
+          },
+          $push: {
+            statusHistory: {
+              status: "pending",
+              previousStatus: "pending",
+              actor: args.actor || "sslcommerz",
+              note: `${args.reason || `Payment ${args.status}`}. Order kept open for retry during the grace period.`,
+              source: "payment_gateway",
+              at: now,
+            },
+          },
+        }
+      );
+      return;
+    }
     const nextOrderStatus = args.status === "cancelled" ? "cancelled" : "failed";
 
     await Order.updateOne(

@@ -17,6 +17,11 @@ export const PAYMENT_CONSTANTS = {
   // Configurable through PAYMENT_SESSION_TTL_MINUTES (default 240 minutes).
   SESSION_EXPIRATION_HOURS: getServerConfig().sslcommerz.sessionTtlMinutes / 60,
 
+  // Grace period after an attempt closes (failed/cancelled/expired) before an
+  // still-unpaid online order is auto-cancelled. Configurable through
+  // PAYMENT_ORDER_GRACE_MINUTES (default 60 minutes).
+  ORDER_GRACE_MINUTES: getServerConfig().sslcommerz.orderGraceMinutes,
+
   // Tolerance in BDT for currency floating-point comparisons
   AMOUNT_TOLERANCE_BDT: 0.01,
 

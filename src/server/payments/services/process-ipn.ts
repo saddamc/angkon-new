@@ -204,6 +204,7 @@ export class ProcessIpnService {
           status: orderFailureStatus,
           reason: failureReason,
           actor: "sslcommerz_ipn",
+          holdForGrace: true,
         });
 
         await PaymentEventRepository.recordEvent({

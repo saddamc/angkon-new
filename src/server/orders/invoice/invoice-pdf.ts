@@ -1,4 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { paymentReferenceLines, type InvoiceAudience } from "@/lib/payment-reference-display";
+import { BUSINESS_IDENTITY } from "@/server/email/business-identity";
 
 export interface InvoicePdfItem {
   name: string;
@@ -49,6 +51,8 @@ export interface InvoicePdfInput {
   };
   items: InvoicePdfItem[];
   payment?: InvoicePdfPaymentRef | null;
+  /** Who receives this PDF: customers see only Bank Txn ID (see paymentReferenceLines). Default customer. */
+  audience?: InvoiceAudience;
 }
 
 const A4_WIDTH = 595.28;
@@ -232,7 +236,7 @@ export async function generateOrderInvoicePdf(input: InvoicePdfInput): Promise<B
     font: fontBold,
     color: COLOR_WHITE,
   });
-  page.drawText("H-93, Ground Floor, Road: 2, Block-A, Niketan, Gulshan, Dhaka-1212 | +880 1338-668899", {
+  page.drawText(toPdfSafeText(`Showroom: ${BUSINESS_IDENTITY.showroomAddress} | ${BUSINESS_IDENTITY.phone}`), {
     x: MARGIN_X,
     y: A4_HEIGHT - 64,
     size: 7.5,
@@ -346,14 +350,8 @@ export async function generateOrderInvoicePdf(input: InvoicePdfInput): Promise<B
   ];
 
   // Include verified SSLCOMMERZ references ONLY when real values exist (never fabricated)
-  if (input.payment?.tranId) {
-    rightLines.push({ text: `Merchant TXN ID: ${toPdfSafeText(input.payment.tranId)}`, mono: true });
-  }
-  if (input.payment?.valId) {
-    rightLines.push({ text: `Validation ID: ${toPdfSafeText(input.payment.valId)}`, mono: true });
-  }
-  if (input.payment?.bankTranId) {
-    rightLines.push({ text: `Bank TXN ID: ${toPdfSafeText(input.payment.bankTranId)}`, mono: true });
+  for (const ref of paymentReferenceLines(input.payment, input.audience ?? "customer")) {
+    rightLines.push({ text: `${ref.label}: ${toPdfSafeText(ref.value)}`, mono: true });
   }
   if (input.payment?.cardType || input.payment?.cardIssuer) {
     const channel = [input.payment.cardType, input.payment.cardIssuer].filter(Boolean).join(" / ");
@@ -662,14 +660,26 @@ export async function generateOrderInvoicePdf(input: InvoicePdfInput): Promise<B
 
   // ── 6. Footer ──
   page.drawLine({
-    start: { x: MARGIN_X, y: 42 },
-    end: { x: A4_WIDTH - MARGIN_X, y: 42 },
+    start: { x: MARGIN_X, y: 50 },
+    end: { x: A4_WIDTH - MARGIN_X, y: 50 },
     thickness: 0.75,
     color: COLOR_GOLD,
   });
+  page.drawText(
+    toPdfSafeText(
+      `Registered Office: ${BUSINESS_IDENTITY.registeredAddress} | Trade License No: ${BUSINESS_IDENTITY.tradeLicenseNo}`
+    ),
+    {
+      x: MARGIN_X,
+      y: 36,
+      size: 7.5,
+      font: fontRegular,
+      color: COLOR_DARK,
+    }
+  );
   page.drawText("Official Computer-Generated Invoice * ANGKON * https://angkon.net", {
     x: MARGIN_X,
-    y: 28,
+    y: 24,
     size: 7.5,
     font: fontRegular,
     color: COLOR_MUTED,

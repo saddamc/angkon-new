@@ -120,6 +120,7 @@ export class ProcessFailureService {
       status: orderFailureStatus,
       reason: failureReason,
       actor: "sslcommerz_fail_callback",
+      holdForGrace: true,
     });
 
     await PaymentEventRepository.recordEvent({

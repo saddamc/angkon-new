@@ -8,14 +8,27 @@ import {
 } from "@/models/EmailDelivery";
 import { Order } from "@/models/Order";
 import { sendEmail, getOrderNotificationEmails, type SendEmailResult, type EmailAttachment } from "@/server/integrations/resend";
-import { getCustomerOrderEmailHtml, getAdminOrderEmailHtml, type EmailOrderData } from "@/server/email/templates";
+import {
+  getCustomerOrderEmailHtml,
+  getAdminOrderEmailHtml,
+  getPaymentReviewAdminEmailHtml,
+  getPaymentReviewSubject,
+  type EmailOrderData,
+} from "@/server/email/templates";
 import { getPaymentInvoiceEmailHtml, type PaymentInvoiceEmailData } from "@/server/email/invoice-email";
 import { generateOrderInvoicePdf, type InvoicePdfInput } from "@/server/orders/invoice/invoice-pdf";
 import type { ResendWebhookPayload } from "@/server/email/resend-webhook";
+import { resolveSiteUrlFromEnv } from "@/server/env/config";
+import type { InvoiceAudience } from "@/lib/payment-reference-display";
 
 const STALE_CLAIM_MS = 5 * 60 * 1000; // 5 minutes
 const DEFAULT_MAX_ATTEMPTS = 6;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Link to the order in the admin panel, for the admin alert email. */
+function adminOrderUrlFor(orderNumber: string): string {
+  return `${resolveSiteUrlFromEnv()}/admin/orders/${encodeURIComponent(orderNumber)}`;
+}
 
 export interface OrderEmailSnapshot {
   orderId?: string | null;
@@ -34,6 +47,8 @@ export interface OrderEmailSnapshot {
   notes?: string;
   createdAt?: string | null;
   paidAt?: string | null;
+  /** Admin-only alert context (payment_review_admin). */
+  reviewReason?: string | null;
   customer: {
     fullName: string;
     email?: string;
@@ -78,7 +93,15 @@ export function calculateEmailRetryBackoffMs(attemptCount: number): number {
   return Math.min(baseMs + jitterMs, 60 * 60 * 1000); // Bounded at 60 minutes
 }
 
-function toInvoicePdfInput(snapshot: OrderEmailSnapshot): InvoicePdfInput {
+/** Admin copies show every payment ID; customer copies show only Bank Txn ID. */
+function audienceOf(notificationType: EmailNotificationType): InvoiceAudience {
+  return notificationType.endsWith("_admin") ? "admin" : "customer";
+}
+
+function toInvoicePdfInput(
+  snapshot: OrderEmailSnapshot,
+  audience: InvoiceAudience
+): InvoicePdfInput {
   return {
     orderNumber: snapshot.orderNumber,
     createdAt: snapshot.createdAt || null,
@@ -108,6 +131,7 @@ function toInvoicePdfInput(snapshot: OrderEmailSnapshot): InvoicePdfInput {
           paidAt: snapshot.payment.paidAt || snapshot.paidAt || null,
         }
       : null,
+    audience,
   };
 }
 
@@ -133,12 +157,12 @@ export function renderEmailContentFromSnapshot(
     case "cod_order_confirmation_customer":
       return {
         html: getCustomerOrderEmailHtml(emailOrderData),
-        pdfInput: toInvoicePdfInput(snapshot),
+        pdfInput: toInvoicePdfInput(snapshot, audienceOf(notificationType)),
       };
     case "cod_order_confirmation_admin":
       return {
-        html: getAdminOrderEmailHtml(emailOrderData),
-        pdfInput: toInvoicePdfInput(snapshot),
+        html: getAdminOrderEmailHtml(emailOrderData, { adminOrderUrl: adminOrderUrlFor(snapshot.orderNumber) }),
+        pdfInput: toInvoicePdfInput(snapshot, audienceOf(notificationType)),
       };
     case "online_order_received_customer":
       return {
@@ -147,7 +171,28 @@ export function renderEmailContentFromSnapshot(
       };
     case "online_order_received_admin":
       return {
-        html: getAdminOrderEmailHtml(emailOrderData),
+        html: getAdminOrderEmailHtml(emailOrderData, { adminOrderUrl: adminOrderUrlFor(snapshot.orderNumber) }),
+        pdfInput: null,
+      };
+    case "payment_review_admin":
+      return {
+        html: getPaymentReviewAdminEmailHtml({
+          order: {
+            ...emailOrderData,
+            orderStatus: snapshot.orderStatus ?? null,
+            paymentStatus: snapshot.paymentStatus ?? null,
+          },
+          reason: snapshot.reviewReason || "manual_review",
+          payment: snapshot.payment
+            ? {
+                tranId: snapshot.payment.tranId,
+                valId: snapshot.payment.valId,
+                bankTranId: snapshot.payment.bankTranId,
+                amount: snapshot.payment.amount,
+              }
+            : null,
+          adminOrderUrl: adminOrderUrlFor(snapshot.orderNumber),
+        }),
         pdfInput: null,
       };
     case "paid_invoice_customer":
@@ -178,8 +223,8 @@ export function renderEmailContentFromSnapshot(
         },
       };
       return {
-        html: getPaymentInvoiceEmailHtml(invoiceData),
-        pdfInput: toInvoicePdfInput(snapshot),
+        html: getPaymentInvoiceEmailHtml({ ...invoiceData, audience: audienceOf(notificationType) }),
+        pdfInput: toInvoicePdfInput(snapshot, audienceOf(notificationType)),
       };
     }
   }
@@ -675,7 +720,9 @@ export async function dispatchOrderCreatedEmails(
         deduplicationKey: `${isCod ? "cod_confirm" : "online_received"}_customer:${snapshot.orderNumber}`,
         notificationType: isCod ? "cod_order_confirmation_customer" : "online_order_received_customer",
         recipient: customerEmail,
-        subject: `Your ANGKON Order Confirmation #${snapshot.orderNumber}`,
+        subject: isCod
+          ? `Your ANGKON Order Confirmation #${snapshot.orderNumber}`
+          : `Order Received #${snapshot.orderNumber} - Awaiting Payment | ANGKON`,
         hasPdfAttachment: isCod,
         attachmentFilename: isCod ? `ANGKON-Invoice-${snapshot.orderNumber}.pdf` : null,
         snapshot,
@@ -691,7 +738,7 @@ export async function dispatchOrderCreatedEmails(
         deduplicationKey: `${isCod ? "cod_confirm" : "online_received"}_admin:${snapshot.orderNumber}`,
         notificationType: isCod ? "cod_order_confirmation_admin" : "online_order_received_admin",
         recipient: adminRecipients.join(","),
-        subject: `[New Order Alert] #${snapshot.orderNumber} - ${snapshot.customer.fullName} (৳${snapshot.total})`,
+        subject: `[New Order Alert] #${snapshot.orderNumber} - ${snapshot.customer.fullName} (৳${snapshot.total})${isCod ? "" : " - Awaiting Online Payment"}`,
         hasPdfAttachment: isCod,
         attachmentFilename: isCod ? `ANGKON-Invoice-${snapshot.orderNumber}.pdf` : null,
         snapshot,
@@ -742,4 +789,31 @@ export async function dispatchVerifiedPaidInvoiceEmails(
       deps
     );
   }
+}
+
+/**
+ * Admin-only alert for payments that need a human decision: verified money on a
+ * closed/cancelled order or attempt, or reconciliation escalation. Deduplicated
+ * per attempt+reason so repeated callbacks never spam the inbox.
+ */
+export async function dispatchPaymentReviewAdminAlert(
+  snapshot: OrderEmailSnapshot,
+  reason: string,
+  deps: EmailOutboxDeps = {}
+): Promise<void> {
+  const adminRecipients = getOrderNotificationEmails();
+  if (adminRecipients.length === 0) return;
+
+  const attemptScope = snapshot.payment?.attemptId || snapshot.payment?.tranId || snapshot.orderNumber;
+  await enqueueAndAttemptEmailDelivery(
+    {
+      deduplicationKey: `payment_review_admin:${attemptScope}:${reason}`,
+      notificationType: "payment_review_admin",
+      recipient: adminRecipients.join(","),
+      subject: getPaymentReviewSubject(snapshot.orderNumber, reason),
+      hasPdfAttachment: false,
+      snapshot: { ...snapshot, reviewReason: reason },
+    },
+    deps
+  );
 }

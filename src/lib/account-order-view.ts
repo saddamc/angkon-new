@@ -59,9 +59,11 @@ export function buildCustomerOrderPresentation(
   const isOnline = Boolean(order.isOnlinePayment);
   const hasTracking = Boolean(order.trackingCode || order.consignmentId);
 
+  // A cancelled or failed PAYMENT on an order that is still open (grace period)
+  // can be retried; only a cancelled ORDER ends it.
   const canPayNow =
     isOnline &&
-    !["paid", "refunded", "partially_refunded", "refund_pending", "cancelled"].includes(pStatus) &&
+    !["paid", "refunded", "partially_refunded", "refund_pending"].includes(pStatus) &&
     !["cancelled", "returned", "refunded", "delivered", "completed"].includes(oStatus);
 
   let paymentCaption = "Cash on Delivery";
@@ -76,7 +78,12 @@ export function buildCustomerOrderPresentation(
   } else if (pStatus === "partially_paid") {
     paymentCaption = `Advance ${fmtMoney(paid)} paid • ${fmtMoney(due)} due`;
   } else if (isOnline) {
-    paymentCaption = pStatus === "failed" ? "Payment unsuccessful" : "Payment pending";
+    paymentCaption =
+      pStatus === "failed"
+        ? "Payment unsuccessful"
+        : pStatus === "cancelled"
+          ? "Payment cancelled"
+          : "Payment pending";
   } else if (due > 0 && oStatus !== "cancelled") {
     paymentCaption = `Cash on Delivery • ${fmtMoney(due)} due`;
   }
@@ -123,7 +130,10 @@ export function buildCustomerOrderPresentation(
     };
   }
 
-  if (canPayNow && (oStatus === "pending" || pStatus === "pending" || pStatus === "failed")) {
+  if (
+    canPayNow &&
+    (oStatus === "pending" || pStatus === "pending" || pStatus === "failed" || pStatus === "cancelled")
+  ) {
     return {
       statusPill: { label: "Awaiting Payment", tone: "amber" },
       paymentCaption,

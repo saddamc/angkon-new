@@ -53,7 +53,7 @@ test("motion: homepage wires reveals without sacrificing the LCP hero", () => {
   const page = read("src/app/page.tsx");
   assert.ok(page.includes("ag-kenburns"), "hero drifts cinematically");
   assert.ok(page.includes("ag-grain"), "grain atmosphere on dark surfaces");
-  assert.ok(page.includes("<Marquee"), "brand ticker present");
+  assert.ok(!page.includes("<Marquee"), "home page has no scrolling brand ticker");
   assert.ok(page.includes("<Stagger"), "product grid staggers in");
   assert.ok(page.includes('trigger="inView"'), "COD heading reveals on scroll");
   assert.ok(page.includes("priority"), "hero image stays priority for LCP");

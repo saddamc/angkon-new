@@ -10,15 +10,6 @@ import { getCategoryImage } from "@/lib/storefront/category-images";
 import REAL_CATEGORIES from "@/data/real-categories.json";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal";
 import { SplitLines } from "@/components/motion/split-text";
-import { Marquee } from "@/components/motion/marquee";
-
-const TICKER_ITEMS = [
-  "ANGKON — House of Modern Heritage",
-  "Premium 3-Piece Embroidered Suits",
-  "Luxury Festive & Ethnic Wear",
-  "Cash on Delivery · All 64 Districts",
-  "Secure Payments via SSLCOMMERZ",
-];
 
 // 5-minute Incremental Static Regeneration (sub-50ms instant initial page loads)
 export const revalidate = 300;
@@ -148,24 +139,6 @@ export default async function HomePage() {
             className="ag-kenburns w-full h-auto block [image-rendering:-webkit-optimize-contrast]"
           />
         </Link>
-      </section>
-
-      {/* ── Brand ticker (infinite marquee, pauses on hover) ── */}
-      <section
-        aria-label="ANGKON brand highlights"
-        className="w-full border-y border-[#E1B76F]/25 bg-[#42070e] py-2.5 sm:py-3"
-      >
-        <Marquee duration={38}>
-          {TICKER_ITEMS.map((item) => (
-            <span
-              key={item}
-              className="mx-6 sm:mx-10 inline-flex items-center gap-6 sm:gap-10 whitespace-nowrap font-heading text-[11px] sm:text-xs font-semibold uppercase tracking-[0.28em] text-[#E1B76F]"
-            >
-              {item}
-              <span aria-hidden="true" className="text-[#E1B76F]/50">✦</span>
-            </span>
-          ))}
-        </Marquee>
       </section>
 
       {/* ── 2. Pairs of 2-Column Banner Cards (Full Width Grid Edge to Edge - Dynamic from Admin Panel) ── */}

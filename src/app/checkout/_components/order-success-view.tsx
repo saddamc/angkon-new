@@ -24,7 +24,7 @@ interface OrderSuccessViewProps {
 }
 
 function formatBdt(amount: number): string {
-  return `${Math.round(amount).toLocaleString("en-BD")}৳`;
+  return `৳${Math.round(amount).toLocaleString("en-BD")}`;
 }
 
 export function OrderSuccessView({
@@ -115,9 +115,9 @@ export function OrderSuccessView({
           )}
 
           {confirmedTotal !== null && (
-            <div className="flex items-center justify-between rounded-xl bg-[#4B0B18] px-4 py-3 text-white">
-              <span className="font-serif text-base font-bold">Total Amount:</span>
-              <span className="font-serif text-xl font-bold text-[#E7BB65]">
+            <div className="flex items-center justify-between rounded-xl border border-[#EFE2D5] bg-[#FAF4EE] px-4 py-3.5">
+              <span className="font-heading text-base font-bold text-[#271719]">Total Amount</span>
+              <span className="font-sans text-xl font-extrabold tabular-nums text-[#781426]">
                 {formatBdt(confirmedTotal)}
               </span>
             </div>

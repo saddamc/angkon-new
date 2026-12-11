@@ -54,8 +54,8 @@ test("nothing promises instant confirmation or payment before verification", () 
   assert.ok(summary.includes("Your order is confirmed only after we verify the payment."));
 });
 
-test("no payment fee is shown as a badge on the COD card, not as a summary row", () => {
-  assert.ok(card.includes('badge="No extra charge"'));
+test("no payment fee is shown on the COD card or as a summary row", () => {
+  assert.ok(!card.includes('badge="No extra charge"'), "COD card carries no badge");
   assert.ok(!summary.includes("Cash on Delivery charge:"));
   assert.ok(!summary.includes("Online payment charge:"));
   assert.ok(page.includes("paymentMethod={flow.checkoutStep === 2 ? activePaymentMethod : undefined}"));

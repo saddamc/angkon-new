@@ -37,3 +37,8 @@ Run `npm run typecheck`, `npm run lint`, then `npm run test:all`. That is the wh
 
 ### Docs
 Operational docs are in `docs/` (see `docs/README.md`). Update them when behaviour changes, and do not describe features the code no longer has.
+
+### Git workflow — standing user preference
+- **Never `git commit` or `git push`** (or amend/rebase/reset --hard/tag/force-push) unless the user explicitly asks for that exact action in the current request.
+- Leave all changes uncommitted in the working tree; the user commits and pushes.
+- Read-only git (`status`, `diff`, `log`, `show`) is fine.

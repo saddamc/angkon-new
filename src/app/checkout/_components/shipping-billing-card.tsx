@@ -19,10 +19,10 @@ interface ShippingBillingCardProps {
 }
 
 const INPUT_BASE =
-  "h-11 w-full rounded-xl border bg-[#FCFBF9] px-3.5 text-sm text-[#271719] outline-none transition placeholder:text-[#77716E]/65 focus:border-[#781426] focus:bg-white focus:ring-2 focus:ring-[#781426]/15";
+  "h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] font-medium text-[#271719] outline-none transition placeholder:font-normal placeholder:text-[#9A8D88] focus:border-[#781426] focus:bg-white focus:ring-[3px] focus:ring-[#781426]/12";
 
-const INPUT_VALID = "border-[#E9DCD5]";
-const INPUT_ERROR = "border-red-600 bg-red-50/40 focus:border-red-600 focus:ring-red-600/15";
+const INPUT_VALID = "border-[#DFCFC7] hover:border-[#C5AFA5]";
+const INPUT_ERROR = "border-[#C81E1E] bg-[#FEF6F6] focus:border-[#C81E1E] focus:ring-[#C81E1E]/15";
 
 export function ShippingBillingCard({
   register,
@@ -43,30 +43,35 @@ export function ShippingBillingCard({
   return (
     <section
       aria-labelledby="shipping-heading"
-      className="rounded-2xl border border-[#E9DCD5] bg-white p-5 shadow-[0_2px_12px_-4px_rgba(39,23,25,0.06)] sm:p-7"
+      className="rounded-xl border border-[#E6D9D2] bg-white p-5 shadow-[0_1px_4px_rgba(39,23,25,0.04)] sm:p-7"
     >
       {/* Card Header */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#E9DCD5] pb-4">
-        <div className="flex items-center gap-3">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-[#EFE5DF] pb-4">
+        <div className="flex items-start gap-3">
           <span
             aria-hidden="true"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E9DCD5] bg-[#F9EBEA] text-[#781426]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#EAD0CD] bg-[#F9EBEA] text-[#781426]"
           >
-            <MapPin className="h-4 w-4" />
+            <MapPin className="h-4.5 w-4.5" />
           </span>
-          <h2
-            id="shipping-heading"
-            className="font-serif text-lg font-bold tracking-tight text-[#271719]"
-          >
-            Shipping &amp; Billing Information
-          </h2>
+          <div>
+            <h2
+              id="shipping-heading"
+              className="font-serif text-lg font-semibold tracking-tight text-[#271719] sm:text-xl"
+            >
+              Shipping &amp; Delivery Details
+            </h2>
+            <p className="mt-0.5 text-xs text-[#77716E] sm:text-[13px]">
+              Enter where you’d like your order delivered
+            </p>
+          </div>
         </div>
 
         {!isLoggedIn && onOpenLogin && (
           <button
             type="button"
             onClick={onOpenLogin}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E9DCD5] bg-[#FAF7F3] px-3 py-1.5 text-xs font-semibold text-[#781426] transition hover:border-[#781426]/40 hover:bg-[#F9EBEA] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#E9DCD5] bg-[#FAF7F3] px-3 py-1.5 text-xs font-semibold text-[#781426] transition hover:border-[#781426]/40 hover:bg-[#F9EBEA] cursor-pointer"
           >
             <LogIn aria-hidden="true" className="h-3.5 w-3.5" />
             <span>Have an account? Sign in</span>
@@ -233,9 +238,9 @@ export function ShippingBillingCard({
           <div>
             <label
               htmlFor="checkout-phone"
-              className="mb-1.5 block text-xs font-semibold text-[#271719]"
+              className="mb-1.5 flex h-4 items-center text-xs font-semibold text-[#271719]"
             >
-              Mobile <span className="text-[#781426]">*</span>
+              Mobile <span className="ml-0.5 text-[#781426]">*</span>
             </label>
             <input
               id="checkout-phone"
@@ -261,7 +266,7 @@ export function ShippingBillingCard({
           </div>
 
           <div>
-            <div className="mb-1.5 flex items-center justify-between gap-2">
+            <div className="mb-1.5 flex h-4 items-center justify-between gap-2">
               <label
                 htmlFor="checkout-email"
                 className="block text-xs font-semibold text-[#271719]"
@@ -269,8 +274,8 @@ export function ShippingBillingCard({
                 Email <span className="text-[#781426]">*</span>
               </label>
               {isLoggedIn && isEmailVerified && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                  <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-emerald-600" />
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#CBE6D3] bg-[#EEF8F1] px-2 py-0.5 text-[10.5px] font-semibold text-[#166534]">
+                  <CheckCircle2 aria-hidden="true" className="h-3 w-3 text-[#16A34A]" />
                   Verified
                 </span>
               )}
@@ -285,9 +290,9 @@ export function ShippingBillingCard({
               aria-describedby={errors.email ? "checkout-email-error" : undefined}
               className={`${INPUT_BASE} ${
                 isLoggedIn && isEmailVerified
-                  ? "cursor-not-allowed bg-[#F5F1EC] text-[#271719]/85 "
+                  ? "cursor-not-allowed border-[#E6D9D2] bg-[#FAF6F2] text-[#3A282B] hover:border-[#E6D9D2] "
                   : ""
-              }${errors.email ? INPUT_ERROR : INPUT_VALID}`}
+              }${errors.email ? INPUT_ERROR : isLoggedIn && isEmailVerified ? "" : INPUT_VALID}`}
               {...register("email", {
                 required: "Email is required",
                 pattern: {
@@ -316,7 +321,7 @@ export function ShippingBillingCard({
             id="checkout-notes"
             rows={2}
             placeholder="Any special requirement/instruction for us?"
-            className="w-full rounded-xl border border-[#E9DCD5] bg-[#FCFBF9] p-3 text-sm text-[#271719] outline-none transition placeholder:text-[#77716E]/65 focus:border-[#781426] focus:bg-white focus:ring-2 focus:ring-[#781426]/15"
+            className="w-full rounded-lg border border-[#DFCFC7] bg-white p-3.5 text-[14px] font-medium text-[#271719] outline-none transition placeholder:font-normal placeholder:text-[#9A8D88] hover:border-[#C5AFA5] focus:border-[#781426] focus:ring-[3px] focus:ring-[#781426]/12"
             {...register("orderNotes")}
           />
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 import { useCheckoutFlow } from "./_hooks/use-checkout-flow";
@@ -15,7 +15,7 @@ import {
   CheckoutSecurityNotice,
   CheckoutTrustStrip,
 } from "./_components/checkout-security-notice";
-import { CheckoutNavigation } from "./_components/checkout-navigation";
+import { CheckoutNavigation, CheckoutPrimaryButton } from "./_components/checkout-navigation";
 import { StarTechOrderSummary } from "./_components/startech-order-summary";
 import { AuthModal } from "@/components/checkout/auth-modal";
 import { EmailVerifyDialog } from "@/components/checkout/email-verify-dialog";
@@ -23,12 +23,14 @@ import { CartStockNotice } from "@/components/cart/cart-stock-notice";
 import type { CheckoutFormValues } from "./_types/checkout.types";
 
 function formatBdt(amount: number): string {
-  return `${Math.round(amount).toLocaleString("en-BD")}৳`;
+  return `৳${Math.round(amount).toLocaleString("en-BD")}`;
 }
 
 export default function CheckoutPage() {
   const flow = useCheckoutFlow();
   const prevStepRef = useRef<1 | 2>(flow.checkoutStep);
+  const policyRef = useRef<HTMLDivElement>(null);
+  const [policyError, setPolicyError] = useState(false);
 
   useEffect(() => {
     if (prevStepRef.current !== flow.checkoutStep) {
@@ -79,11 +81,20 @@ export default function CheckoutPage() {
   const formattedTotal = formatBdt(flow.finalTotal);
   const primaryConfirmLabel =
     activePaymentMethod === "sslcommerz"
-      ? `Confirm & Pay ${formattedTotal}`
+      ? `Confirm & Pay · ${formattedTotal}`
       : `Confirm Order · ${formattedTotal}`;
 
   const handleOrderSubmit = async (data: CheckoutFormValues) => {
     await flow.onSubmit(data, false, activePaymentMethod);
+  };
+
+  const confirmOrder = () => {
+    if (!flow.policyAccepted) {
+      setPolicyError(true);
+      policyRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    void flow.handleSubmit(handleOrderSubmit)();
   };
 
   return (
@@ -129,93 +140,122 @@ export default function CheckoutPage() {
                   primaryLabel="Continue to Payment"
                   primaryTone="burgundy"
                   showArrow
+                  primaryMobileOnly
                   onPrimary={() => {
                     void flow.proceedToPayment();
                   }}
                 />
               </div>
             ) : (
-              <div className="space-y-4 sm:space-y-5">
+              <div>
                 <PaymentDeliveryMethodsCard
                   paymentMethod={flow.paymentMethod}
                   setPaymentMethod={flow.setPaymentMethod}
                   onlinePaymentAvailable={onlinePaymentAvailable}
                   availabilityLoading={!flow.checkoutConfig}
                   supportedOnlineChannels={supportedOnlineChannels}
-                />
+                >
+                  <CheckoutSecurityNotice onlinePaymentAvailable={onlinePaymentAvailable} />
 
-                <CheckoutSecurityNotice />
-
-                {/* Policy Agreement */}
-                <div className="rounded-xl border border-[#E9DCD5] bg-white px-4 py-3.5 sm:px-5">
-                  <label className="flex cursor-pointer items-start gap-3">
-                    <input
-                      type="checkbox"
-                      checked={flow.policyAccepted}
-                      onChange={(e) => flow.setPolicyAccepted(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#C7B3A9] accent-[#781426] cursor-pointer"
-                    />
-                    <span className="text-xs leading-relaxed text-[#5C4A47]">
-                      I have read and agree to the{" "}
-                      <Link
-                        href="/terms-and-conditions"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-semibold text-[#781426] underline underline-offset-2 hover:text-[#4B0B18]"
-                      >
-                        Terms &amp; Conditions
-                      </Link>
-                      ,{" "}
-                      <Link
-                        href="/privacy-policy"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-semibold text-[#781426] underline underline-offset-2 hover:text-[#4B0B18]"
-                      >
-                        Privacy Policy
-                      </Link>
-                      , and{" "}
-                      <Link
-                        href="/return-refund-policy"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-semibold text-[#781426] underline underline-offset-2 hover:text-[#4B0B18]"
-                      >
-                        Refund &amp; Return Policy
-                      </Link>
-                      .
-                    </span>
-                  </label>
-                </div>
-
-                <CartStockNotice />
-
-                {/* Submission Error Alert */}
-                {flow.submitError && (
+                  {/* Policy Agreement */}
                   <div
-                    role="alert"
-                    className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-900 sm:text-[13px]"
+                    ref={policyRef}
+                    className={`rounded-lg border px-4 py-3.5 transition-colors sm:px-5 ${
+                      policyError && !flow.policyAccepted
+                        ? "border-red-500 bg-red-50"
+                        : flow.policyAccepted
+                          ? "border-[#CBE2D1] bg-[#F5FBF6]"
+                          : "border-[#E7BB65] bg-[#FFFAF0]"
+                    }`}
                   >
-                    <AlertCircle
-                      className="mt-0.5 h-4 w-4 shrink-0 text-red-700"
-                      aria-hidden="true"
-                    />
-                    <span>{flow.submitError}</span>
+                    <label className="flex cursor-pointer items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={flow.policyAccepted}
+                        onChange={(e) => {
+                          flow.setPolicyAccepted(e.target.checked);
+                          if (e.target.checked) setPolicyError(false);
+                        }}
+                        aria-describedby={policyError ? "policy-error" : undefined}
+                        className="mt-0.5 h-5 w-5 shrink-0 rounded border-[#8A7570] accent-[#781426] cursor-pointer"
+                      />
+                      <span className="text-[13.5px] font-medium leading-relaxed text-[#271719]">
+                        I have read and agree to the{" "}
+                        <Link
+                          href="/terms-and-conditions"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold text-[#781426] underline underline-offset-2 hover:text-[#4B0B18]"
+                        >
+                          Terms &amp; Conditions
+                        </Link>
+                        ,{" "}
+                        <Link
+                          href="/privacy-policy"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold text-[#781426] underline underline-offset-2 hover:text-[#4B0B18]"
+                        >
+                          Privacy Policy
+                        </Link>
+                        , and{" "}
+                        <Link
+                          href="/return-refund-policy"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold text-[#781426] underline underline-offset-2 hover:text-[#4B0B18]"
+                        >
+                          Refund &amp; Return Policy
+                        </Link>
+                        .
+                      </span>
+                    </label>
+                    {!flow.policyAccepted && (
+                      <p
+                        id="policy-error"
+                        role={policyError ? "alert" : undefined}
+                        className={`mt-2 flex items-center gap-1.5 pl-8 text-[12.5px] font-semibold ${
+                          policyError ? "text-red-700" : "text-[#8A5A00]"
+                        }`}
+                      >
+                        <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {policyError
+                          ? "Please tick this box to agree before placing your order."
+                          : "Tick this box to enable the order button."}
+                      </p>
+                    )}
                   </div>
-                )}
+
+                  <CartStockNotice />
+
+                  {/* Submission Error Alert */}
+                  {flow.submitError && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-900 sm:text-[13px]"
+                    >
+                      <AlertCircle
+                        className="mt-0.5 h-4 w-4 shrink-0 text-red-700"
+                        aria-hidden="true"
+                      />
+                      <span>{flow.submitError}</span>
+                    </div>
+                  )}
+                </PaymentDeliveryMethodsCard>
 
                 <CheckoutNavigation
                   backLabel="Back to Shipping"
                   onBack={flow.backToShipping}
                   primaryLabel={primaryConfirmLabel}
                   loadingLabel="Processing Order…"
-                  primaryTone="gold"
+                  primaryTone="burgundy"
                   showLock
                   loading={flow.placing}
-                  disabled={!flow.policyAccepted || flow.placing}
-                  onPrimary={() => {
-                    void flow.handleSubmit(handleOrderSubmit)();
-                  }}
+                  disabled={flow.placing}
+                  blocked={!flow.policyAccepted}
+                  blockedLabel="Tick the terms box to place order"
+                  primaryMobileOnly
+                  onPrimary={confirmOrder}
                 />
               </div>
             )}
@@ -244,6 +284,32 @@ export default function CheckoutPage() {
               couponError={flow.couponError}
               onApplyCoupon={flow.handleApplyCoupon}
               onRemoveCoupon={flow.handleRemoveCoupon}
+              footer={
+                flow.checkoutStep === 1 ? (
+                  <CheckoutPrimaryButton
+                    fullWidth
+                    primaryLabel="Continue to Payment"
+                    primaryTone="burgundy"
+                    showArrow
+                    onPrimary={() => {
+                      void flow.proceedToPayment();
+                    }}
+                  />
+                ) : (
+                  <CheckoutPrimaryButton
+                    fullWidth
+                    primaryLabel={primaryConfirmLabel}
+                    loadingLabel="Processing Order…"
+                    primaryTone="burgundy"
+                    showLock
+                    loading={flow.placing}
+                    disabled={flow.placing}
+                    blocked={!flow.policyAccepted}
+                    blockedLabel="Tick the terms box to place order"
+                    onPrimary={confirmOrder}
+                  />
+                )
+              }
             />
           </div>
         </div>

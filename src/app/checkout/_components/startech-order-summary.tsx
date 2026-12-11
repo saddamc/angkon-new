@@ -1,22 +1,27 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import {
   AlertCircle,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Info,
   Loader2,
   Minus,
   Plus,
   ShoppingBag,
   Tag,
   Trash2,
+  Truck,
 } from "lucide-react";
 import type { CartItem } from "@/types/product";
 import type { ShippingQuote } from "@/lib/shipping";
-import type { AppliedPromo, CheckoutPaymentMethod } from "../_types/checkout.types";
+import type {
+  AppliedPromo,
+  CheckoutPaymentMethod,
+} from "../_types/checkout.types";
 import { getColorDisplayName } from "@/lib/storefront/color-swatches";
 import { normalizeKnownCloudinaryProductUrl } from "@/lib/cloudinary/cloudinary-tawakkal-assets";
 
@@ -49,10 +54,12 @@ interface OrderSummaryProps {
     color?: string,
   ) => void;
   onRemoveItem: (productId: number, size?: string, color?: string) => void;
+  /** Rendered directly under the total (used for the Confirm Order button). */
+  footer?: ReactNode;
 }
 
 function formatBdt(amount: number): string {
-  return `${Math.round(amount).toLocaleString("en-BD")}৳`;
+  return `৳${Math.round(amount).toLocaleString("en-BD")}`;
 }
 
 export function OrderSummary({
@@ -76,23 +83,31 @@ export function OrderSummary({
   onRemoveCoupon,
   onUpdateQuantity,
   onRemoveItem,
+  footer,
 }: OrderSummaryProps) {
-  const [mobileExpanded, setMobileExpanded] = useState(true);
+  // Collapsed by default on phones so the checkout step stays first; always open on desktop.
+  const [mobileExpanded, setMobileExpanded] = useState(false);
+  const mobileDetails = `${mobileExpanded ? "block" : "hidden"} lg:block`;
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const effectiveFree = isFreeDelivery || shippingFee === 0;
+  const freeThreshold = shippingQuote?.freeDeliveryThreshold ?? 0;
+  const freeProgressPct =
+    freeThreshold > 0
+      ? Math.min(100, Math.max(4, Math.round((subtotal / freeThreshold) * 100)))
+      : 0;
 
   return (
     <aside
       aria-label="Order Summary"
-      className="rounded-2xl border border-[#E9DCD5] bg-white p-5 shadow-[0_2px_14px_-4px_rgba(39,23,25,0.05)] lg:sticky lg:top-6"
+      className="rounded-xl border border-[#E6D9D2] bg-white p-5 shadow-[0_1px_4px_rgba(39,23,25,0.04)] lg:sticky lg:top-6"
     >
       {/* Header row with mobile expand/collapse toggle */}
       <div className="flex items-center justify-between gap-2 border-b border-[#EFE5DF] pb-3.5">
         <div className="flex items-center gap-2.5">
           <span
             aria-hidden="true"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E9DCD5] bg-[#FAF7F3] text-[#781426]"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#EAD0CD] bg-[#F9EBEA] text-[#781426]"
           >
             <ShoppingBag className="h-4 w-4" />
           </span>
@@ -130,7 +145,9 @@ export function OrderSummary({
         <ul className="mt-4 max-h-72 space-y-3.5 overflow-y-auto pr-0.5">
           {items.map((item, idx) => {
             const lineTotal = item.price * item.quantity;
-            const normalizedImage = item.image ? normalizeKnownCloudinaryProductUrl(item.image) : "";
+            const normalizedImage = item.image
+              ? normalizeKnownCloudinaryProductUrl(item.image)
+              : "";
             const thumbSrc =
               !normalizedImage || failedImages[normalizedImage]
                 ? FALLBACK_CART_IMAGE
@@ -143,16 +160,19 @@ export function OrderSummary({
                 key={`${item.productId}-${item.size}-${item.color ?? "na"}-${idx}`}
                 className="flex items-start gap-3 border-b border-[#F3EAE5] pb-3.5 last:border-b-0 last:pb-0"
               >
-                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#E9DCD5] bg-[#FAF7F3]">
+                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-[#E9DCD5] bg-[#FAF7F3]">
                   <Image
                     src={thumbSrc}
                     alt={item.name}
                     fill
-                    sizes="56px"
+                    sizes="64px"
                     className="object-cover"
                     onError={() => {
                       if (normalizedImage && !failedImages[normalizedImage]) {
-                        setFailedImages((prev) => ({ ...prev, [normalizedImage]: true }));
+                        setFailedImages((prev) => ({
+                          ...prev,
+                          [normalizedImage]: true,
+                        }));
                       }
                     }}
                   />
@@ -160,10 +180,10 @@ export function OrderSummary({
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-[13px] font-medium leading-snug text-[#271719]">
+                    <p className="text-[13.5px] font-semibold leading-snug text-[#271719]">
                       {item.name}
                     </p>
-                    <span className="shrink-0 text-[13px] font-semibold text-[#271719]">
+                    <span className="shrink-0 font-sans text-[14px] font-bold tabular-nums text-[#271719]">
                       {formatBdt(lineTotal)}
                     </span>
                   </div>
@@ -184,7 +204,7 @@ export function OrderSummary({
                   )}
 
                   <div className="mt-2 flex items-center justify-between gap-2">
-                    <div className="inline-flex items-center rounded-lg border border-[#E9DCD5] bg-[#FCFBF9]">
+                    <div className="inline-flex items-center rounded-md border border-[#E9DCD5] bg-[#FCFBF9]">
                       <button
                         type="button"
                         aria-label={`Decrease quantity of ${item.name}`}
@@ -247,9 +267,9 @@ export function OrderSummary({
 
         {/* Promo / Coupon code */}
         {enablePromoCodes && (
-          <div className="mt-4 border-t border-dashed border-[#E9DCD5] pt-3.5">
+          <div className="mt-4 border-t border-dashed border-[#E9DCD5] pt-4">
             {appliedPromo ? (
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-[#C6DFCB] bg-[#F2FBF4] px-3 py-2 text-xs">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#C6DFCB] bg-[#F2FBF4] px-3 py-2 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
                   <Tag
                     className="h-3.5 w-3.5 shrink-0 text-[#166534]"
@@ -275,19 +295,25 @@ export function OrderSummary({
                 }}
                 className="flex items-center gap-2"
               >
-                <input
-                  type="text"
-                  value={couponCode}
-                  onChange={(e) => setCouponCode(e.target.value)}
-                  placeholder="Promo / Coupon code"
-                  aria-label="Promo or coupon code"
-                  disabled={couponLoading}
-                  className="h-9 min-w-0 flex-1 rounded-lg border border-[#E9DCD5] bg-[#FCFBF9] px-3 text-xs font-medium uppercase tracking-wide text-[#271719] outline-none placeholder:normal-case placeholder:tracking-normal placeholder:text-[#77716E]/70 focus:border-[#781426] focus:bg-white"
-                />
+                <div className="relative min-w-0 flex-1">
+                  <Tag
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#781426]/75"
+                  />
+                  <input
+                    type="text"
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value)}
+                    placeholder="Promo / Coupon code"
+                    aria-label="Promo or coupon code"
+                    disabled={couponLoading}
+                    className="h-10 w-full rounded-lg border border-[#DFCFC7] bg-white pl-8 pr-3 text-[13px] font-semibold uppercase tracking-wide text-[#271719] outline-none transition placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-[#9A8D88] hover:border-[#C5AFA5] focus:border-[#781426] focus:ring-[3px] focus:ring-[#781426]/12"
+                  />
+                </div>
                 <button
                   type="submit"
                   disabled={couponLoading || !couponCode.trim()}
-                  className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-[#E9DCD5] bg-[#FAF7F3] px-3.5 text-xs font-semibold text-[#4B0B18] transition hover:border-[#781426]/40 hover:bg-[#F9EBEA] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg border border-[#E8CDD0] bg-[#FAF0F1] px-4 text-[13px] font-semibold text-[#781426] transition hover:border-[#781426] hover:bg-[#781426] hover:text-white disabled:cursor-not-allowed disabled:border-[#EFE2E3] disabled:bg-[#FAF4F4] disabled:text-[#781426]/45 cursor-pointer"
                 >
                   {couponLoading ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -314,72 +340,116 @@ export function OrderSummary({
         )}
 
         {/* Cost breakdown */}
-        <div className="mt-4 space-y-2 border-t border-[#EFE5DF] pt-3.5 text-xs sm:text-[13px]">
+        <div className="mt-4 space-y-2.5 border-t border-[#EFE5DF] pt-4 text-[13.5px]">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[#77716E]">Sub-Total:</span>
-            <span className="font-semibold text-[#271719]">
+            <span className="text-[#5C4A47]">Sub-Total</span>
+            <span className="font-sans font-semibold tabular-nums text-[#271719]">
               {formatBdt(subtotal)}
             </span>
           </div>
 
-          <div className="flex items-start justify-between gap-3">
-            <span className="text-[#77716E]">Home Delivery:</span>
+          {discountAmount > 0 && (
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[#5C4A47]">Discount</span>
+              <span className="font-sans font-semibold tabular-nums text-[#166534]">
+                −{formatBdt(discountAmount)}
+              </span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[#5C4A47]">
+              <span>Home Delivery:</span>
+              <span
+                title="Delivery rate is based on your district (Dhaka, Near Dhaka, or Outside Dhaka)."
+                className="inline-flex text-[#9B8B86]"
+              >
+                <Info className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            </span>
             <div className="text-right">
               {shippingLoading && !shippingQuote ? (
                 <span className="inline-block h-4 w-14 animate-pulse rounded bg-[#EFE5DF]" />
               ) : shippingQuote && !shippingQuote.zoneKnown ? (
-                <span className="text-xs font-medium text-[#77716E]">
+                <span className="text-[12.5px] font-medium text-[#77716E]">
                   Select district
                 </span>
               ) : effectiveFree ? (
-                <span className="font-semibold text-[#166534]">
-                  Free
-                </span>
+                <span className="font-semibold text-[#166534]">Free</span>
               ) : (
-                <span className="font-semibold text-[#271719]">
+                <span className="font-sans font-semibold tabular-nums text-[#271719]">
                   {formatBdt(shippingFee)}
                 </span>
               )}
-
-              {shippingQuote?.amountToFreeDelivery !== null &&
-                shippingQuote &&
-                shippingQuote.amountToFreeDelivery > 0 && (
-                  <p className="mt-0.5 text-[11px] font-medium text-[#8C6214]">
-                    Add {formatBdt(shippingQuote.amountToFreeDelivery)} more for
-                    free delivery
-                  </p>
-                )}
             </div>
           </div>
-
-          {discountAmount > 0 && (
-            <div className="flex items-center justify-between gap-3 text-[#166534]">
-              <span>Coupon Discount:</span>
-              <span className="font-semibold">
-                -{formatBdt(discountAmount)}
-              </span>
-            </div>
-          )}
         </div>
       </div>
 
-      {/* Highlighted Burgundy Total Banner (always visible even when mobile summary collapsed) */}
-      <div className="mt-4 flex items-center justify-between rounded-xl bg-[#4B0B18] px-4 py-3 text-white shadow-xs">
-        <span className="font-serif text-sm font-bold tracking-tight sm:text-base">
-          Total:
+      {/* Highlighted Total Payable Banner (always visible even when mobile summary collapsed) */}
+      <div className="mt-4 flex items-center justify-between rounded-lg border border-[#EFE2D5] bg-[#FAF4EE] px-4 py-3.5">
+        <span className="font-heading text-[15px] font-bold tracking-tight text-[#271719] sm:text-base">
+          Total Payable
         </span>
-        <span className="font-serif text-lg font-bold tracking-tight text-[#E7BB65] sm:text-xl">
+        <span className="font-sans text-[21px] font-extrabold tabular-nums tracking-tight text-[#781426] sm:text-[23px]">
           {formatBdt(finalTotal)}
         </span>
       </div>
 
-      {paymentMethod && (
-        <p className="mt-2.5 px-1 text-[11px] leading-relaxed text-[#5C4A47] sm:text-xs" aria-live="polite">
-          {paymentMethod === "cod"
-            ? `Pay ${formatBdt(finalTotal)} in cash to the delivery agent when your order arrives.`
-            : `You will pay ${formatBdt(finalTotal)} on the secure payment page. Your order is confirmed only after we verify the payment.`}
-        </p>
-      )}
+      <div className={mobileDetails}>
+        {/* Free Delivery Progress Bar */}
+        {shippingQuote?.amountToFreeDelivery !== null &&
+          shippingQuote &&
+          shippingQuote.amountToFreeDelivery > 0 && (
+            <div className="mt-3 rounded-lg border border-[#D4E6D9] bg-[#F3FAF5] px-3.5 py-2.5">
+              <div className="flex items-center gap-2 text-[12px] font-semibold text-[#166534]">
+                <Truck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  Add {formatBdt(shippingQuote.amountToFreeDelivery)} more for
+                  free delivery
+                </span>
+              </div>
+              {freeThreshold > 0 && (
+                <div
+                  aria-hidden="true"
+                  className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#DCEBDD]"
+                >
+                  <div
+                    className="h-full rounded-full bg-[#16A34A] transition-all duration-300"
+                    style={{ width: `${freeProgressPct}%` }}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+        {shippingQuote?.freeByThreshold && (
+          <div className="mt-3 rounded-lg border border-[#D4E6D9] bg-[#F3FAF5] px-3.5 py-2.5">
+            <div className="flex items-center gap-2 text-[12px] font-semibold text-[#166534]">
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Free delivery unlocked on your order</span>
+            </div>
+            <div
+              aria-hidden="true"
+              className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#16A34A]"
+            />
+          </div>
+        )}
+
+        {paymentMethod && (
+          <p
+            className="mt-3 px-0.5 text-[12px] leading-relaxed text-[#5C4A47]"
+            aria-live="polite"
+          >
+            {paymentMethod === "cod"
+              ? `Pay ${formatBdt(finalTotal)} in cash to the delivery agent when your order arrives.`
+              : `You will pay ${formatBdt(finalTotal)} on the secure payment page. Your order is confirmed only after we verify the payment.`}
+          </p>
+        )}
+      </div>
+
+      {/* Desktop only: on phones the step's own button sits under the form. */}
+      {footer && <div className="mt-3.5 hidden lg:block">{footer}</div>}
     </aside>
   );
 }

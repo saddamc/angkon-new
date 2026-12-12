@@ -629,6 +629,7 @@ export function ProductsShell({
 
               {/* Sort */}
               <select
+                aria-label="Sort products"
                 value={filters.sort}
                 onChange={(e) => patchFilters({ sort: e.target.value })}
                 className="h-10 rounded-full border border-[#E1B76F]/30 bg-[#42070e] px-4 pr-8 text-sm text-white shadow-none outline-none transition focus:border-[#E1B76F] appearance-none cursor-pointer"

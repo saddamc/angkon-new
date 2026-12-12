@@ -665,21 +665,9 @@ export async function generateOrderInvoicePdf(input: InvoicePdfInput): Promise<B
     thickness: 0.75,
     color: COLOR_GOLD,
   });
-  page.drawText(
-    toPdfSafeText(
-      `Registered Office: ${BUSINESS_IDENTITY.registeredAddress} | Trade License No: ${BUSINESS_IDENTITY.tradeLicenseNo}`
-    ),
-    {
-      x: MARGIN_X,
-      y: 36,
-      size: 7.5,
-      font: fontRegular,
-      color: COLOR_DARK,
-    }
-  );
   page.drawText("Official Computer-Generated Invoice * ANGKON * https://angkon.net", {
     x: MARGIN_X,
-    y: 24,
+    y: 34,
     size: 7.5,
     font: fontRegular,
     color: COLOR_MUTED,

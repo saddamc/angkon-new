@@ -66,7 +66,7 @@ When an attempt has status `review_required` (Risk Level 1):
 
 ## 5. Order Emails
 
-Sent by `src/server/email/email-outbox.service.ts`. Legal details (trade license, registered office, showroom) come from `src/server/email/business-identity.ts`.
+Sent by `src/server/email/email-outbox.service.ts`. The showroom address and phone come from `src/server/email/business-identity.ts`. The registered office and trade license are not printed on emails or the PDF invoice; they stay on the website (About, Contact and Legal pages).
 
 | When | Customer | Admin |
 |---|---|---|

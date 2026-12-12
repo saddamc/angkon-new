@@ -252,14 +252,8 @@ export function getCustomerOrderEmailHtml(order: EmailOrderData): string {
               <p style="margin: 0 0 8px; font-family: Georgia, serif; font-size: 16px; letter-spacing: 3px; text-transform: uppercase; color: #E1B76F; font-weight: 700;">
                 ANGKON
               </p>
-              <p style="margin: 0 0 4px; font-size: 13px; color: #f5eedb; line-height: 1.5;">
-                Showroom: ${BUSINESS_IDENTITY.showroomAddress}
-              </p>
-              <p style="margin: 0 0 4px; font-size: 13px; color: #f5eedb; line-height: 1.5;">
-                Registered Office: ${BUSINESS_IDENTITY.registeredAddress}
-              </p>
               <p style="margin: 0 0 14px; font-size: 13px; color: #f5eedb; line-height: 1.5;">
-                Trade License No: ${BUSINESS_IDENTITY.tradeLicenseNo}
+                Showroom: ${BUSINESS_IDENTITY.showroomAddress}
               </p>
               <div style="font-size: 13px;">
                 <a href="https://www.facebook.com/angkon.oficiall" target="_blank" style="color: #E1B76F; text-decoration: none; margin: 0 10px; font-weight: 600;">Facebook</a> •

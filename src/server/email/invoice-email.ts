@@ -302,14 +302,8 @@ export function getPaymentInvoiceEmailHtml(data: PaymentInvoiceEmailData): strin
               <p style="margin: 0 0 8px; font-family: Georgia, serif; font-size: 16px; letter-spacing: 3px; text-transform: uppercase; color: #E1B76F; font-weight: 700;">
                 ANGKON
               </p>
-              <p style="margin: 0 0 4px; font-size: 13px; color: #f5eedb; line-height: 1.5;">
-                Showroom: ${BUSINESS_IDENTITY.showroomAddress}
-              </p>
-              <p style="margin: 0 0 4px; font-size: 13px; color: #f5eedb; line-height: 1.5;">
-                Registered Office: ${BUSINESS_IDENTITY.registeredAddress}
-              </p>
               <p style="margin: 0 0 10px; font-size: 13px; color: #f5eedb; line-height: 1.5;">
-                Trade License No: ${BUSINESS_IDENTITY.tradeLicenseNo}
+                Showroom: ${BUSINESS_IDENTITY.showroomAddress}
               </p>
               <p style="margin: 0; font-size: 12px; color: #f5eedb; opacity: 0.8;">
                 © ${new Date().getFullYear()} ANGKON. All rights reserved.

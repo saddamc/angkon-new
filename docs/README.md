@@ -37,6 +37,7 @@ Authoritative documentation for the **ANGKON** Luxury E-Commerce platform, engin
 * [Backup & Restore](./operations/BACKUP-AND-RESTORE.md) — Database backup strategies, Atlas point-in-time recovery, and restore drills.
 * [Troubleshooting & Diagnostics](./operations/TROUBLESHOOTING.md) — Common error resolution, diagnostics probes, and debugging guides.
 * [Incident Recovery](./operations/INCIDENT-RECOVERY.md) — Emergency playbooks for payment gateway outages, courier API downtime, and failovers.
+* [DNS, Email Authentication & Certificate Change Sheet](./operations/ANGKON-DNS-SECURITY-AND-CHANGE-SHEET.md) — Verified DNS records, DMARC/SPF/DKIM/MX/CAA status, proposed changes with risk and rollback.
 
 ### 6. Testing & Quality
 * [Testing Strategy](./testing/TESTING-STRATEGY.md) — Unit, integration, end-to-end testing policies, and CI quality gates.

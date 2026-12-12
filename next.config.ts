@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Do not advertise the framework in an "X-Powered-By: Next.js" response header.
+  poweredByHeader: false,
   async headers() {
     return [
       {

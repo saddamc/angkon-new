@@ -48,6 +48,7 @@ export function CategoryGrid({
         </p>
         <div className="relative inline-block self-start sm:self-auto">
           <select
+            aria-label="Sort products"
             value={sort}
             onChange={(e) => router.push(hrefWith({ sort: e.target.value, page: "1" }))}
             className="appearance-none bg-[#42070e] border border-[#E1B76F]/30 hover:border-[#E1B76F] focus:border-[#E1B76F] text-[14px] text-white py-1.5 sm:py-2 pl-3 pr-8 rounded-lg outline-none cursor-pointer transition-colors"

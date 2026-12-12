@@ -42,8 +42,8 @@ test("COD order email still confirms the order", () => {
 
 test("customer emails carry the trade license and registered office", () => {
   for (const html of [getCustomerOrderEmailHtml(makeOrder("cod")), getCustomerOrderEmailHtml(makeOrder("sslcommerz"))]) {
-    assert.ok(html.includes(BUSINESS_IDENTITY.tradeLicenseNo));
-    assert.ok(html.includes(BUSINESS_IDENTITY.registeredAddress));
+    assert.ok(!html.includes(BUSINESS_IDENTITY.tradeLicenseNo), "trade license is not printed in emails");
+    assert.ok(!html.includes(BUSINESS_IDENTITY.registeredAddress), "registered office is not printed in emails");
   }
 });
 
@@ -84,8 +84,8 @@ test("paid invoice email stacks on phones, wraps IDs and carries legal details",
   assert.ok(html.includes("@media only screen and (max-width: 560px)"));
   assert.ok(html.includes('class="inv-stack"'));
   assert.ok(html.includes("word-break: break-all"));
-  assert.ok(html.includes(BUSINESS_IDENTITY.tradeLicenseNo));
-  assert.ok(html.includes(BUSINESS_IDENTITY.registeredAddress));
+  assert.ok(!html.includes(BUSINESS_IDENTITY.tradeLicenseNo), "trade license is not printed in emails");
+  assert.ok(!html.includes(BUSINESS_IDENTITY.registeredAddress), "registered office is not printed in emails");
   assert.ok(!/font-size:\s*(10|11)px/.test(html), "no text smaller than 12px");
 });
 

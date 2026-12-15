@@ -458,7 +458,7 @@ export function ReadyToWearSizeGuideContent({
                                   <td className="py-3 px-4 font-bold text-xs tracking-wider text-white border-r border-[#E1B76F]/15 sticky left-0 z-10 bg-inherit shadow-[1px_0_4px_rgba(0,0,0,0.3)] whitespace-nowrap">
                                     <div className="flex items-center gap-2">
                                       {row.number ? (
-                                        <span className="inline-block w-4 text-white/50 text-[11px] font-mono">
+                                        <span className="inline-block w-4 text-white/60 text-[11px] font-mono">
                                           {row.number}
                                         </span>
                                       ) : null}

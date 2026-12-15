@@ -69,9 +69,13 @@ type Tab = "Description" | "Additional information" | "Size Guide";
 
 export function ProductDetailsView({
   product,
+  categoryHrefs = {},
 }: {
   product: WooProduct;
+  /** Canonical category URL by slug, worked out on the server. */
+  categoryHrefs?: Record<string, string>;
 }) {
+  const categoryHref = (slug: string) => categoryHrefs[slug] ?? `/product-category/${slug}`;
   const [activeImage, setActiveImage] = useState(0);
   const [size, setSize] = useState("");
   const [color, setColor] = useState("");
@@ -329,19 +333,13 @@ export function ProductDetailsView({
 
           {/* LEFT: Image Gallery with In-Place Hover Zoom & Instant Switching */}
           <div className="flex flex-col w-full lg:sticky lg:top-24 lg:self-start">
-            {/* Main Image Container — click opens internal lightbox */}
+            {/* Main Image Container — a mouse click/tap opens the lightbox.
+                It has no button role because it holds real buttons (arrows,
+                enlarge); keyboard and screen-reader users use the "Enlarge
+                image" button inside, so controls are never nested. */}
             <div
-              role="button"
-              tabIndex={0}
-              aria-label="Enlarge image in lightbox"
               onClick={() => {
                 if (!isSwiping.current) {
-                  openLightbox(activeImage);
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
                   openLightbox(activeImage);
                 }
               }}
@@ -506,7 +504,7 @@ export function ProductDetailsView({
               <span>/</span>
               {product.categories.map((c) => (
                 <span key={c.id} className="flex items-center gap-1.5">
-                  <Link href={`/product-category/${c.slug}`} className="hover:text-white transition">
+                  <Link href={categoryHref(c.slug)} className="hover:text-white transition">
                     {c.name}
                   </Link>
                   <span>/</span>
@@ -578,7 +576,7 @@ export function ProductDetailsView({
                         <Check className="h-3 w-3" /> {getColorDisplayName(color)}
                       </span>
                     ) : (
-                      <span className="text-white/50 text-xs font-normal">(Please choose)</span>
+                      <span className="text-white/60 text-xs font-normal">(Please choose)</span>
                     )}
                   </div>
                 </div>
@@ -655,7 +653,7 @@ export function ProductDetailsView({
                               <Check className="h-3 w-3" /> {size}
                             </span>
                           ) : isSize ? (
-                            <span className="text-white/50 text-xs font-normal">(Please choose)</span>
+                            <span className="text-white/60 text-xs font-normal">(Please choose)</span>
                           ) : null}
                         </div>
                         {isSize && hasSizeGuide && (
@@ -808,7 +806,7 @@ export function ProductDetailsView({
                   <span className="font-normal text-white">
                     {product.categories.map((c, i) => (
                       <span key={c.id}>
-                        <Link href={`/${c.slug}`} className="hover:text-white transition">
+                        <Link href={categoryHref(c.slug)} className="hover:text-white transition">
                           {c.name}
                         </Link>
                         {i < product.categories.length - 1 && ", "}

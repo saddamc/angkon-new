@@ -110,6 +110,21 @@ export function findCategoryPathBySlugs(tree: CategoryNode[], slugs: string[]): 
   return path;
 }
 
+/** Canonical storefront URL for a category path, e.g. "/product-category/women/ethnic-wear/guzel". */
+export function categoryPathHref(path: CategoryNode[]): string {
+  return `/product-category/${path.map((node) => node.slug).join("/")}`;
+}
+
+/**
+ * Canonical storefront URL for a category slug, or null when the slug is unknown.
+ * Link here directly instead of to "/<slug>" or "/product-category/<slug>":
+ * those short forms only redirect, which costs an extra round trip.
+ */
+export function canonicalCategoryHref(tree: CategoryNode[], slug: string): string | null {
+  const path = findCategoryPath(tree, slug);
+  return path ? categoryPathHref(path) : null;
+}
+
 export async function getCategoryBySlug(slug: string): Promise<WooCategory | null> {
   const flat = await getAllCategories();
   return flat.find((category) => category.slug.toLowerCase() === slug.toLowerCase()) ?? null;

@@ -66,7 +66,8 @@ export function ProductSection({
         )}
 
         <div className="mb-4 flex items-center justify-between">
-          {!subtitle ? (
+          {/* No heading when the caller shows its own (title=""), so no empty <h2>. */}
+          {!title ? null : !subtitle ? (
             <h2 className="font-heading text-[17px] font-bold uppercase text-white">
               {title}
             </h2>
@@ -106,6 +107,7 @@ export function ProductSection({
             <button
               type="button"
               onClick={() => scrollByAmount("left")}
+              aria-label="Scroll products left"
               disabled={!canScrollLeft}
               className="h-10 w-10 flex items-center justify-center rounded-full bg-[#3b050b] text-white shadow-lg border border-[#6e101c] hover:bg-[#610c16] hover:text-[#f3cb87] transition disabled:opacity-0"
             >
@@ -116,6 +118,7 @@ export function ProductSection({
             <button
               type="button"
               onClick={() => scrollByAmount("right")}
+              aria-label="Scroll products right"
               disabled={!canScrollRight}
               className="h-10 w-10 flex items-center justify-center rounded-full bg-[#3b050b] text-white shadow-lg border border-[#6e101c] hover:bg-[#610c16] hover:text-[#f3cb87] transition disabled:opacity-0"
             >

@@ -288,7 +288,7 @@ function Sidebar({
                     </span>
                   </div>
                 </div>
-                <span className="text-[11px] text-white/50">{getLiveProductCount(cat.slug)}</span>
+                <span className="text-[11px] text-white/60">{getLiveProductCount(cat.slug)}</span>
                 <input
                   type="checkbox"
                   checked={checked}
@@ -328,6 +328,7 @@ function Sidebar({
               <p className="text-[10px] text-white/60 uppercase tracking-wider">Min</p>
               <input
                 type="number"
+                aria-label="Minimum price"
                 min={0}
                 max={filters.priceRange[1] - PRICE_STEP}
                 step={PRICE_STEP}
@@ -342,6 +343,7 @@ function Sidebar({
               <p className="text-[10px] text-white/60 uppercase tracking-wider">Max</p>
               <input
                 type="number"
+                aria-label="Maximum price"
                 min={filters.priceRange[0] + PRICE_STEP}
                 max={PRICE_MAX}
                 step={PRICE_STEP}

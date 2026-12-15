@@ -20,8 +20,8 @@ Every storefront route renders inside `RootShell` → **Navbar** (announcement b
 |---|---|---|
 | `/` | Home | Hero · Shop by collection (8 tiles) · COD band · New & trending (10) · Trust pillars · Showroom card |
 | `/products` | Shop / all products | Filter bar · sort · product grid · pagination |
-| `/[category]` | Collection (e.g. `/men`, `/women`, `/pants`) | Hero · subcategory nav · breadcrumb · product grid |
-| `/[category]/[subcategory]` | Sub-collection | Breadcrumb · product grid |
+| `/[category]` | Short collection URL (e.g. `/men`, `/aiman-aisha`) | Route Handler: real `308` to the canonical `/product-category/...` URL, or a `404` page for unknown slugs. Link to the canonical URL directly. |
+| `/[category]/[subcategory]` | Short sub-collection URL (e.g. `/men/polos`) | Route Handler: `308` to `/product-category/...` or `404`. |
 | `/products/[slug]` | Product detail | Gallery · title/price · size selector · quantity · Add to cart / Buy now · delivery calculator · description · reviews · related |
 | `/sale` | On-sale products | Grid filtered to discounted items |
 | `/search` | Search results | Query + grid |
@@ -29,7 +29,7 @@ Every storefront route renders inside `RootShell` → **Navbar** (announcement b
 | `/cart` | Full cart | Items · totals · shipping hint · checkout CTA |
 | `/checkout` | Checkout | Customer form · 64-district selector · shipping fee · COD · order summary |
 | `/about` | About ANGKON | Story · values |
-| `/contact` | Contact & showroom | Address · hours · WhatsApp · form |
+| `/contact` | Contact & showroom | Address · hours · WhatsApp · form (opens WhatsApp with the visitor's message; nothing is sent to our server) |
 | `/shipping` | Shipping & delivery policy | Policy text |
 | `/returns` | 7-day exchange & returns | Policy text |
 | `/policies` | Store policies hub | Links/summary |

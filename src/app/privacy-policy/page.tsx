@@ -240,7 +240,7 @@ export default function PrivacyPolicyPage() {
             <div className="flex items-center gap-3 rounded-xl bg-[#280504] border border-white/5 p-3.5">
               <Phone className="h-4 w-4 text-[#E1B76F] shrink-0" />
               <div>
-                <span className="text-[10px] text-white/50 uppercase block">Hotline &amp; WhatsApp</span>
+                <span className="text-[10px] text-white/60 uppercase block">Hotline &amp; WhatsApp</span>
                 <span className="font-bold text-white">+880 1338-668899</span>
               </div>
             </div>
@@ -248,7 +248,7 @@ export default function PrivacyPolicyPage() {
             <div className="flex items-center gap-3 rounded-xl bg-[#280504] border border-white/5 p-3.5">
               <Mail className="h-4 w-4 text-[#E1B76F] shrink-0" />
               <div>
-                <span className="text-[10px] text-white/50 uppercase block">Official Email</span>
+                <span className="text-[10px] text-white/60 uppercase block">Official Email</span>
                 <span className="font-bold text-white">angkonofficial08@gmail.com</span>
               </div>
             </div>
@@ -256,7 +256,7 @@ export default function PrivacyPolicyPage() {
             <div className="flex items-center gap-3 rounded-xl bg-[#280504] border border-white/5 p-3.5">
               <MapPin className="h-4 w-4 text-[#E1B76F] shrink-0" />
               <div>
-                <span className="text-[10px] text-white/50 uppercase block">Flagship Showroom</span>
+                <span className="text-[10px] text-white/60 uppercase block">Flagship Showroom</span>
                 <span className="font-medium text-white/90">Niketan, Gulshan, Dhaka</span>
               </div>
             </div>
@@ -264,7 +264,7 @@ export default function PrivacyPolicyPage() {
         </div>
 
         {/* Legal Version */}
-        <div className="text-center text-[11px] text-white/50">
+        <div className="text-center text-[11px] text-white/60">
           <p>Version: 2026.1 • Compliant with Bangladesh PDPA 2026 &amp; Consumer Rights Act 2009</p>
         </div>
       </div>

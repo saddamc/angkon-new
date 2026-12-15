@@ -336,7 +336,7 @@ export default function ReturnRefundPolicyPage() {
             <div className="flex items-center gap-3 rounded-xl bg-[#280504] border border-white/5 p-3.5">
               <Phone className="h-4 w-4 text-[#E1B76F] shrink-0" />
               <div>
-                <span className="text-[10px] text-white/50 uppercase block">Hotline &amp; WhatsApp</span>
+                <span className="text-[10px] text-white/60 uppercase block">Hotline &amp; WhatsApp</span>
                 <a href="https://wa.me/8801338668899" target="_blank" className="font-bold text-white hover:text-[#E1B76F]">
                   +880 1338-668899
                 </a>
@@ -346,7 +346,7 @@ export default function ReturnRefundPolicyPage() {
             <div className="flex items-center gap-3 rounded-xl bg-[#280504] border border-white/5 p-3.5">
               <Mail className="h-4 w-4 text-[#E1B76F] shrink-0" />
               <div>
-                <span className="text-[10px] text-white/50 uppercase block">Official Email</span>
+                <span className="text-[10px] text-white/60 uppercase block">Official Email</span>
                 <a href="mailto:angkonofficial08@gmail.com" className="font-bold text-white hover:text-[#E1B76F]">
                   angkonofficial08@gmail.com
                 </a>
@@ -356,7 +356,7 @@ export default function ReturnRefundPolicyPage() {
             <div className="flex items-center gap-3 rounded-xl bg-[#280504] border border-white/5 p-3.5">
               <MapPin className="h-4 w-4 text-[#E1B76F] shrink-0" />
               <div>
-                <span className="text-[10px] text-white/50 uppercase block">Flagship Showroom</span>
+                <span className="text-[10px] text-white/60 uppercase block">Flagship Showroom</span>
                 <span className="font-medium text-white/90">Niketan, Gulshan, Dhaka</span>
               </div>
             </div>
@@ -364,7 +364,7 @@ export default function ReturnRefundPolicyPage() {
         </div>
 
         {/* ══ 5. COMPLIANCE & LEGAL NOTICE ══ */}
-        <div className="text-center text-[11px] text-white/50 space-y-1">
+        <div className="text-center text-[11px] text-white/60 space-y-1">
           <p>
             {lang === "en"
               ? "This policy is drafted in accordance with the Consumer Rights Protection Act 2009 and the Digital Commerce Operation Guidelines 2021 of Bangladesh."

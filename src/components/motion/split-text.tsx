@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useInView, useReducedMotion } from "framer-motion";
+import { motion, useInView } from "framer-motion";
+import { useReducedMotionSafe } from "./use-reduced-motion-safe";
 import { useEffect, useRef, useState } from "react";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -28,7 +29,7 @@ export function SplitLines({
   trigger?: "mount" | "inView";
   as?: "h1" | "h2" | "h3" | "p" | "span";
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const ref = useRef<HTMLElement | null>(null);
   const inView = useInView(ref, { once: true, margin: "-10% 0px" });
   const [armed, setArmed] = useState(false);
@@ -81,7 +82,7 @@ export function SplitWords({
   delay?: number;
   stagger?: number;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const words = text.split(/\s+/).filter(Boolean);
 
   if (reduce) return <span className={className}>{text}</span>;

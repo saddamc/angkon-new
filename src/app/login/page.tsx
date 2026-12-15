@@ -121,7 +121,7 @@ export default function AdminLoginPage() {
         {/* Card */}
         <div className="rounded-2xl border border-purple-100/80 bg-white p-8 shadow-[0_20px_50px_rgba(123,97,255,0.08)]">
           {view === "login" ? (
-            <form onSubmit={onSubmit} className="space-y-4">
+            <form method="post" onSubmit={onSubmit} className="space-y-4">
               {/* Username */}
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">
@@ -215,7 +215,7 @@ export default function AdminLoginPage() {
                 </p>
               </div>
 
-              <form onSubmit={onForgotSubmit} className="space-y-4">
+              <form method="post" onSubmit={onForgotSubmit} className="space-y-4">
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">
                     Email Address

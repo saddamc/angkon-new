@@ -5,13 +5,13 @@ import {
   Mail,
   Clock,
   MessageSquare,
-  Send,
   Navigation,
   ExternalLink,
   Sparkles,
   ShieldCheck,
   RotateCcw,
 } from "lucide-react";
+import { ContactWhatsAppForm } from "@/components/contact/contact-whatsapp-form";
 
 export const metadata: Metadata = {
   title: "Contact Us & Flagship Showroom — ANGKON",
@@ -164,7 +164,7 @@ export default function ContactPage() {
                 href="https://wa.me/8801338668899"
                 target="_blank"
                 rel="noreferrer"
-                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 text-[13px] font-bold text-white hover:opacity-95 transition shadow-lg"
+                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#0E7A5F] px-4 py-3 text-[13px] font-bold text-white hover:bg-[#0B6E55] transition shadow-lg"
               >
                 <MessageSquare className="h-4 w-4" />
                 Chat on WhatsApp
@@ -256,64 +256,7 @@ export default function ContactPage() {
               Have questions about sizes, fabric care, or custom order bookings? Drop us a note and we will reply promptly.
             </p>
 
-            <form className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-white/80 mb-1.5">
-                    Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Your Name"
-                    className="w-full rounded-xl border border-[#E1B76F]/30 bg-[#2d0302] px-4 py-3 text-[14px] text-white placeholder-[#E1B76F]/40 focus:border-[#E1B76F] focus:outline-none"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-white/80 mb-1.5">
-                    Phone / WhatsApp Number *
-                  </label>
-                  <input
-                    type="tel"
-                    placeholder="01XXXXXXXXX"
-                    className="w-full rounded-xl border border-[#E1B76F]/30 bg-[#2d0302] px-4 py-3 text-[14px] text-white placeholder-[#E1B76F]/40 focus:border-[#E1B76F] focus:outline-none"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/80 mb-1.5">
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  placeholder="you@domain.com"
-                  className="w-full rounded-xl border border-[#E1B76F]/30 bg-[#2d0302] px-4 py-3 text-[14px] text-white placeholder-[#E1B76F]/40 focus:border-[#E1B76F] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/80 mb-1.5">
-                  Your Message or Inquiry *
-                </label>
-                <textarea
-                  rows={4}
-                  placeholder="How can our customer concierge team assist you today?"
-                  className="w-full rounded-xl border border-[#E1B76F]/30 bg-[#2d0302] px-4 py-3 text-[14px] text-white placeholder-[#E1B76F]/40 focus:border-[#E1B76F] focus:outline-none"
-                  required
-                />
-              </div>
-
-              <button
-                type="button"
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#530911] border border-[#E1B76F]/60 py-3.5 text-[14px] font-black uppercase text-white hover:bg-[#680c16] hover:border-[#E1B76F] transition shadow-md"
-              >
-                <Send className="h-4 w-4" />
-                Submit Message
-              </button>
-            </form>
+            <ContactWhatsAppForm />
           </div>
 
           {/* Service Highlights (5 cols) */}

@@ -391,7 +391,7 @@ export function AuthModal({
 
             {/* A. Password Login Form */}
             {loginMethod === "password" ? (
-              <form onSubmit={handlePasswordLogin} className="space-y-3.5">
+              <form method="post" onSubmit={handlePasswordLogin} className="space-y-3.5">
                 <div>
                   <label className="block text-xs font-medium text-[#271719] mb-1.5">
                     Email address
@@ -529,7 +529,7 @@ export function AuthModal({
 
         {/* ── VIEW 2: REGISTER ── */}
         {view === "register" && (
-          <form onSubmit={handleRegister} className="space-y-3.5">
+          <form method="post" onSubmit={handleRegister} className="space-y-3.5">
             <div>
               <label className="block text-xs font-medium text-[#271719] mb-1.5">
                 Full name <span className="text-[#781426]">*</span>
@@ -618,7 +618,7 @@ export function AuthModal({
 
         {/* ── VIEW 3: FORGOT PASSWORD ── */}
         {view === "forgot" && (
-          <form onSubmit={handleForgotPassword} className="space-y-4">
+          <form method="post" onSubmit={handleForgotPassword} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-[#271719] mb-1.5">
                 Your account email

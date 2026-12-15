@@ -59,7 +59,7 @@ export default function TermsAndConditionsPage() {
             <div className="shrink-0 space-y-2 text-sm"><a href={contact.phoneHref} target="_blank" rel="noreferrer" className="flex items-center gap-2 font-semibold text-white transition hover:text-[#E1B76F]"><Phone className="h-4 w-4 text-[#E1B76F]" aria-hidden="true" />{contact.phone}</a><a href={`mailto:${contact.email}`} className="flex items-center gap-2 font-semibold text-white transition hover:text-[#E1B76F]"><FileText className="h-4 w-4 text-[#E1B76F]" aria-hidden="true" />{contact.email}</a><span className="flex items-center gap-2 text-white/75"><Truck className="h-4 w-4 text-[#E1B76F]" aria-hidden="true" />Niketan, Gulshan, Dhaka</span></div>
           </div>
         </section>
-        <p className="text-center text-xs text-white/50">Last updated: December 2026 · ANGKON</p>
+        <p className="text-center text-xs text-white/60">Last updated: December 2026 · ANGKON</p>
       </main>
     </div>
   );

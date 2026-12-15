@@ -10,6 +10,7 @@ import { decodeEntities } from "@/lib/storefront/html";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { sanitizeProductHtml } from "@/server/security/sanitize-product-html";
 import { getProductSeo } from "@/lib/seo/product-seo";
+import { canonicalCategoryHref, getCategoryTree } from "@/server/categories/catalog-queries";
 
 export const revalidate = 60;
 
@@ -96,6 +97,15 @@ export default async function ProductDetailsPage({ params }: ProductDetailsProps
   const categoryName = product.categories?.[0]?.name || "Ethnic Wear";
   const categorySlug = product.categories?.[0]?.slug || "women/ethnic-wear";
 
+  // Link each category to its canonical URL so visitors skip the short-URL redirect.
+  const categoryTree = await getCategoryTree();
+  const categoryHrefs: Record<string, string> = {};
+  for (const category of product.categories ?? []) {
+    categoryHrefs[category.slug] =
+      canonicalCategoryHref(categoryTree, category.slug) ?? `/product-category/${category.slug}`;
+  }
+  const categoryHref = product.categories?.[0] ? categoryHrefs[product.categories[0].slug] : `/product-category/${categorySlug}`;
+
   const productSchema = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -175,7 +185,7 @@ export default async function ProductDetailsPage({ params }: ProductDetailsProps
         "@type": "ListItem",
         position: 2,
         name: categoryName,
-        item: `https://www.angkon.net/product-category/${categorySlug}`,
+        item: `https://www.angkon.net${categoryHref}`,
       },
       {
         "@type": "ListItem",
@@ -197,6 +207,7 @@ export default async function ProductDetailsPage({ params }: ProductDetailsProps
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbSchema) }}
       />
       <ProductDetailsView
+        categoryHrefs={categoryHrefs}
         product={{
           ...product,
           // Product copy is stored HTML rendered with dangerouslySetInnerHTML

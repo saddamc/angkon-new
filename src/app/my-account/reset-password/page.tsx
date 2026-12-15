@@ -97,7 +97,7 @@ export default function ResetPasswordPage() {
         )}
 
         {status === "valid" && (
-          <form onSubmit={onSubmit} className="space-y-4">
+          <form method="post" onSubmit={onSubmit} className="space-y-4">
             {email && (
               <p className="text-xs text-white/80">
                 For <strong className="text-white">{email}</strong>

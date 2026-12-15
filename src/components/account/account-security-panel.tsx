@@ -170,7 +170,7 @@ export function AccountSecurityPanel({
         </div>
 
         {showChangePassword || needsPassword ? (
-          <form onSubmit={handleSetPassword} className="space-y-4">
+          <form method="post" onSubmit={handleSetPassword} className="space-y-4">
             {user.hasPassword && (
               <div>
                 <AccountFieldLabel required>Current Password</AccountFieldLabel>

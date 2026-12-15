@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
 
+// `unsafe-eval` is only needed by the dev server (HMR / source maps). Production
+// pages never use it, so it is left out there to keep the CSP strict.
+const scriptEval = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
+
 const nextConfig: NextConfig = {
+  // Optional separate build folder (e.g. NEXT_DIST_DIR=.next-prod) so a
+  // production build can be tested while `next dev` is running.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   // Do not advertise the framework in an "X-Powered-By: Next.js" response header.
   poweredByHeader: false,
   async headers() {
@@ -24,7 +31,7 @@ const nextConfig: NextConfig = {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://connect.facebook.net https://*.facebook.com https://www.googletagmanager.com https://static.cloudflareinsights.com",
+              `script-src 'self'${scriptEval} 'unsafe-inline' https://connect.facebook.net https://*.facebook.com https://www.googletagmanager.com https://static.cloudflareinsights.com`,
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "img-src 'self' data: blob: https://res.cloudinary.com https://img.angkon.net https://images.nexcraftly.com https://wsrv.nl https://images.unsplash.com https://*.fbcdn.net https://*.facebook.com https://*.google-analytics.com https://*.googletagmanager.com https://*.google.com https://*.googleapis.com https://*.gstatic.com",
               "font-src 'self' data: https://fonts.gstatic.com",

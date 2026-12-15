@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useInView, useReducedMotion } from "framer-motion";
+import { motion, useInView } from "framer-motion";
+import { useReducedMotionSafe } from "./use-reduced-motion-safe";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -23,7 +24,7 @@ export function Reveal({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, margin: "-10% 0px -8% 0px" });
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const [armed, setArmed] = useState(false);
 
   useEffect(() => {
@@ -60,7 +61,7 @@ export function Stagger({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, margin: "-8% 0px" });
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const [armed, setArmed] = useState(false);
 
   useEffect(() => {
@@ -91,7 +92,7 @@ export function StaggerItem({
   className?: string;
   y?: number;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   if (reduce) return <div className={className}>{children}</div>;
   return (
     <motion.div

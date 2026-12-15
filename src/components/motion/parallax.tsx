@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useScroll, useTransform, useReducedMotion } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
+import { useReducedMotionSafe } from "./use-reduced-motion-safe";
 import { useRef, type ReactNode } from "react";
 
 /** Bounded scroll-linked drift for imagery. Transform-only, reduced-motion safe. */
@@ -14,7 +15,7 @@ export function Parallax({
   distance?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
   const y = useTransform(scrollYProgress, [0, 1], [distance, -distance]);
 
@@ -31,7 +32,7 @@ export function Parallax({
 
 /** Thin gold reading-progress bar fixed to the top of the viewport. */
 export function ScrollProgress() {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const { scrollYProgress } = useScroll();
   if (reduce) return null;
   return (

@@ -285,7 +285,7 @@ export function AccountAuthPortal({
                     <p className="text-xs text-[#EADBC8] mt-0.5">We will email a one-time setup or reset link.</p>
                   </div>
                 </div>
-                <form onSubmit={handleForgot} className="space-y-4">
+                <form method="post" onSubmit={handleForgot} className="space-y-4">
                   <p className="text-xs sm:text-sm text-[#F5EAE0] leading-relaxed">
                     Enter the email address associated with your order and we&apos;ll send a secure link valid for 1 hour.
                   </p>
@@ -366,7 +366,7 @@ export function AccountAuthPortal({
                 </div>
 
                 {authTab === "login" ? (
-                  <form onSubmit={handleLogin} className="space-y-4">
+                  <form method="post" onSubmit={handleLogin} className="space-y-4">
                     <div>
                       <AccountFieldLabel required>Email address</AccountFieldLabel>
                       <div className="relative">
@@ -435,6 +435,7 @@ export function AccountAuthPortal({
                   </form>
                 ) : authTab === "code" ? (
                   <form
+                    method="post"
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (!signInCodeSent) void sendSignInCode();
@@ -537,7 +538,7 @@ export function AccountAuthPortal({
                     </div>
                   </form>
                 ) : (
-                  <form onSubmit={handleRegister} className="space-y-4">
+                  <form method="post" onSubmit={handleRegister} className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <AccountFieldLabel required>Full name</AccountFieldLabel>

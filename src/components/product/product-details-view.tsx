@@ -600,7 +600,7 @@ export function ProductDetailsView({
                         data-meta-ignore="true"
                         data-fb-ignore="true"
                         onClick={() => {
-                          setColor(col);
+                          setColor(isSelected ? "" : col);
                           setColorError(false);
                         }}
                         className={`relative flex min-h-[44px] items-center gap-2.5 px-4 rounded-xl border text-[13px] font-bold tracking-wide transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E1B76F] focus-visible:ring-offset-2 focus-visible:ring-offset-[#530911] ${
@@ -684,7 +684,7 @@ export function ProductDetailsView({
                                 data-meta-ignore="true"
                                 data-fb-ignore="true"
                                 onClick={() => {
-                                  setSize(opt);
+                                  setSize(isSelected ? "" : opt);
                                   setOptionError(false);
                                 }}
                                 className={`relative flex min-h-[44px] min-w-[50px] items-center justify-center px-4 rounded-xl border text-[13px] font-bold tracking-wide transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E1B76F] focus-visible:ring-offset-2 focus-visible:ring-offset-[#530911] ${

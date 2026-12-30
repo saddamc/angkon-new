@@ -1,5 +1,6 @@
 import { normalizeMetaContentId, normalizeMetaContentIds } from "@/lib/meta/meta-product-id";
 import { readTrackingConsent } from "@/lib/tracking-consent";
+import { countForDeclinedVisitor } from "@/lib/anonymous-product-count";
 import { getPublicPixelId } from "@/lib/public-env";
 
 export const FB_PIXEL_ID = getPublicPixelId();
@@ -283,6 +284,7 @@ export interface ViewContentParams {
 }
 
 export function trackViewContent(params: ViewContentParams) {
+  if (countForDeclinedVisitor("view", params.content_ids)) return;
   if (typeof window !== "undefined" && window.__angkon_meta_enabled === false) {
     return;
   }
@@ -317,6 +319,7 @@ export interface AddToCartParams {
 }
 
 export function trackAddToCart(params: AddToCartParams) {
+  if (countForDeclinedVisitor("cart", params.content_ids)) return;
   if (typeof window !== "undefined" && window.__angkon_meta_enabled === false) {
     return;
   }

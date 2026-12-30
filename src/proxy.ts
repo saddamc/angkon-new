@@ -140,6 +140,7 @@ export const config = {
     "/api/payment/sslcommerz/initiate",
     "/api/payments/:path*",
     "/api/pixel/events",
+    "/api/product-counts",
     "/api/shipping/settings",
   ],
 };

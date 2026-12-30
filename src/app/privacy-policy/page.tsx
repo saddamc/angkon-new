@@ -215,8 +215,8 @@ export default function PrivacyPolicyPage() {
             </p>
             <p>
               {lang === "en"
-                ? "We use Meta (Facebook) advertising cookies and measurement to understand how our ads perform. You can decline them in the cookie banner, and change your choice at any time."
-                : "আমাদের বিজ্ঞাপন কেমন কাজ করছে তা বুঝতে আমরা Meta (Facebook)-এর বিজ্ঞাপন কুকি ব্যবহার করি। কুকি ব্যানারে আপনি তা বন্ধ করতে পারেন, এবং যেকোনো সময় সিদ্ধান্ত বদলাতে পারেন।"}
+                ? "We use Meta (Facebook) advertising cookies and measurement to understand how our ads perform. You can turn them off, or back on, at any time with the Cookie settings button below or the link at the bottom of our pages. If you turn them off, nothing about your visit is sent to Meta by us. We still add your product views and cart additions to our own daily totals, without anything that shows who you are."
+                : "আমাদের বিজ্ঞাপন কেমন কাজ করছে তা বুঝতে আমরা Meta (Facebook)-এর বিজ্ঞাপন কুকি ব্যবহার করি। নিচের ‘কুকি সেটিংস’ বাটন বা পেজের নিচের Cookie settings লিংক থেকে যেকোনো সময় তা বন্ধ বা চালু করতে পারেন। বন্ধ করলে আপনার ভিজিটের কোনো তথ্য আমরা Meta-তে পাঠাই না। তবে কোন পণ্য কতবার দেখা বা কার্টে দেওয়া হলো, তা আমাদের নিজস্ব দৈনিক মোট হিসাবে যোগ হয়, যেখানে আপনার পরিচয় থাকে না।"}
             </p>
             <TrackingConsentSettingsButton label={lang === "en" ? "Cookie settings" : "কুকি সেটিংস"} />
           </section>

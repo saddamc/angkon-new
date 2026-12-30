@@ -140,7 +140,7 @@ export function ProductPerformanceMatrix() {
             </span>
             <InfoPopover
               title="Product Performance Matrix"
-              description="Cross-references live storefront telemetry (ViewContent & AddToCart) with verified store purchases and cash revenue to separate high-performing products from low-converting items."
+              description="Cross-references live storefront telemetry (ViewContent & AddToCart) with verified store purchases and cash revenue to separate high-performing products from low-converting items. Each view counts once. Visitors who turned Meta cookies off are included as plain totals, without personal data."
               whyNeeded="Prevents wasting Meta ad budget on low-converting products and highlights high-converting 'Hidden Gems' that need more traffic."
               businessImpact="Directly increases blended ROAS and store profit margin by channeling marketing budget exclusively into high-converting inventory."
               actionableTip="Scale budget on Hero Winners in Advantage+ Dynamic Product Ads and feature Hidden Gems in your primary storefront menu."

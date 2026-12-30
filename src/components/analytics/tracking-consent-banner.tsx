@@ -5,13 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   TRACKING_CONSENT_EVENT,
-  readTrackingConsent,
   writeTrackingConsent,
 } from "@/lib/tracking-consent";
 
 /**
  * Notice for Meta tracking. Tracking is on by default; "কুকি বন্ধ করুন" (decline) turns it off.
- * Shown until the visitor chooses. Re-opened by `openTrackingConsentSettings()`.
+ * Never opens by itself (owner's choice, 2026-12-30): only the "Cookie settings" links in the
+ * footer and on the privacy page open it, through `openTrackingConsentSettings()`.
  * Never shown in the admin area.
  */
 export function TrackingConsentBanner() {
@@ -19,8 +19,6 @@ export function TrackingConsentBanner() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    setOpen(readTrackingConsent() === "unset");
-
     const onChange = (event: Event) => {
       const detail = (event as CustomEvent<{ open?: boolean }>).detail;
       if (detail?.open) setOpen(true);

@@ -2,11 +2,13 @@
 import { Product } from "@/models/Product";
 import { Order } from "@/models/Order";
 import { MetaEventLog } from "@/models/MetaEventLog";
+import { ProductDailyCount } from "@/models/ProductDailyCount";
 import { withAdminRoute } from "@/server/http";
 import {
   getAnalyticsPeriodRange,
   isInvalidAnalyticsOrderStatus,
   normalizeProductAnalyticsPeriod,
+  toUTCDateString,
   type ProductAnalyticsPeriod,
 } from "@/server/meta/analytics-period";
 
@@ -91,6 +93,8 @@ export const GET = withAdminRoute(
 
     const telemetryQuery: Record<string, unknown> = {
       eventName: { $in: ["ViewContent", "AddToCart"] },
+      // Every event is logged twice, once per channel. Count the browser copy only.
+      source: "browser",
     };
     if (startDate) {
       telemetryQuery.createdAt = { $gte: startDate };
@@ -122,6 +126,16 @@ export const GET = withAdminRoute(
           telemetryByProduct[pid].cartAdds += 1;
         }
       }
+    }
+
+    // Visitors who turned Meta cookies off are only in these anonymous daily totals.
+    const dailyCounts = await ProductDailyCount.find(startDate ? { day: { $gte: toUTCDateString(startDate) } } : {})
+      .select("productId views cartAdds")
+      .lean();
+    for (const row of dailyCounts) {
+      const total = (telemetryByProduct[row.productId] ??= { views: 0, cartAdds: 0 });
+      total.views += row.views || 0;
+      total.cartAdds += row.cartAdds || 0;
     }
 
     const productItems: ProductPerformanceItem[] = rawProducts.map((p) => {

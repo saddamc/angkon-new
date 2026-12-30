@@ -55,7 +55,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, silenced: true, reason: "development" });
   }
 
-  // Opt-out consent: a visitor who declined gets nothing stored or forwarded to Meta.
+  // Opt-out consent: a visitor who declined gets nothing stored here or forwarded to Meta.
+  // Their product views are counted without identity by /api/product-counts.
   if (!hasTrackingConsent(request.cookies.get(TRACKING_CONSENT_COOKIE)?.value)) {
     return NextResponse.json({ success: true, silenced: true, reason: "no_consent" });
   }

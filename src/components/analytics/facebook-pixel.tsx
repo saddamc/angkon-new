@@ -7,6 +7,7 @@ import { pageview, generateEventId, getOrCreateFbc, clearPendingPixelEvents, sen
 import {
   TRACKING_CONSENT_EVENT,
   readTrackingConsent,
+  writeTrackingConsent,
   type TrackingConsent,
 } from "@/lib/tracking-consent";
 import { TrackingConsentBanner } from "./tracking-consent-banner";
@@ -128,7 +129,10 @@ export function FacebookPixel({ initialConfig }: { initialConfig?: PixelConfig |
   const [consent, setConsent] = useState<TrackingConsent>("unset");
   const [consentReady, setConsentReady] = useState(false);
   useEffect(() => {
-    setConsent(readTrackingConsent());
+    const saved = readTrackingConsent();
+    setConsent(saved);
+    // Nobody is asked again, so each visit moves the one-year expiry forward.
+    if (saved === "denied") writeTrackingConsent("denied");
     setConsentReady(true);
     const onConsent = (event: Event) => {
       const next = (event as CustomEvent<{ consent?: TrackingConsent }>).detail?.consent;

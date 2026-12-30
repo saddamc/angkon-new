@@ -80,6 +80,7 @@ const CSRF_PROTECTED_PATTERNS: RegExp[] = [
   /^\/api\/payments\/[^/]+\/note$/,
   /^\/api\/payments\/reconcile$/,
   /^\/api\/pixel\/events$/,
+  /^\/api\/product-counts$/,
 ];
 
 export function needsCsrfProtection(pathname: string, method: string): boolean {

@@ -46,6 +46,12 @@ const STUBS = {
     export const User = {
       findById: (id) => ({ select: () => ({ lean: async () => globalThis.__metaFix.users[id] ?? null }) }),
     };`),
+  "@/models/Product": js(`
+    export const Product = { exists: async ({ id }) => (id === 228001 ? { _id: "p1" } : null) };`),
+  "@/models/ProductDailyCount": js(`
+    export const ProductDailyCount = {
+      updateOne: async (filter, update) => { globalThis.__metaFix.counts.push({ filter, update }); },
+    };`),
   "@/models/Order": js(`
     export const Order = {
       findOneAndUpdate: async () => globalThis.__metaFix.order,
@@ -198,4 +204,67 @@ test("the cookie box says what it does, and every page's footer can reopen it (s
   assert.match(banner, /href="\/privacy-policy"/, "links to the policy");
   assert.match(banner, /choose\("denied"\)[\s\S]*?কুকি বন্ধ করুন[\s\S]*?choose\("granted"\)[\s\S]*?ঠিক আছে/, "each label sits on its own choice");
   assert.match(read("src/components/layout/footer.tsx"), /<TrackingConsentSettingsButton/);
+});
+
+/* ── Visitors who turned Meta cookies off are still counted, without identity ── */
+
+const { countForDeclinedVisitor } = await import("../src/lib/anonymous-product-count.ts");
+const { POST: countRoute } = await import("../src/app/api/product-counts/route.ts");
+const readSource = (file) => fs.readFileSync(path.join(process.cwd(), file), "utf8");
+
+test("the cookie box never opens by itself, and a declined choice is renewed on each visit (source check)", () => {
+  const banner = readSource("src/components/analytics/tracking-consent-banner.tsx");
+  assert.ok(!banner.includes("readTrackingConsent"), "no first-visit opening");
+  assert.match(banner, /if \(detail\?\.open\) setOpen\(true\)/, "opens from Cookie settings");
+  assert.match(
+    readSource("src/components/analytics/facebook-pixel.tsx"),
+    /if \(saved === "denied"\) writeTrackingConsent\("denied"\)/
+  );
+});
+
+test("only declined visitors send a plain count, without cookies", () => {
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { calls.push({ url, init }); return new Response("{}"); };
+  try {
+    globalThis.document = { cookie: "angkon_tracking_consent=granted" };
+    assert.equal(countForDeclinedVisitor("view", [228001]), false);
+    assert.equal(calls.length, 0);
+
+    globalThis.document = { cookie: "angkon_tracking_consent=denied; _fbp=fb.1.2.3" };
+    assert.equal(countForDeclinedVisitor("cart", [228001]), true);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, "/api/product-counts");
+    assert.equal(calls[0].init.credentials, "omit");
+    assert.deepEqual(JSON.parse(calls[0].init.body), { kind: "cart", productId: 228001 });
+  } finally {
+    globalThis.fetch = realFetch;
+    delete globalThis.document;
+  }
+});
+
+test("the count route stores only the product and the day, and sends nothing to Meta", async () => {
+  fix.counts = [];
+  const post = (body, headers = { origin: "https://shop.test" }) =>
+    countRoute(new NextRequest("https://shop.test/api/product-counts", { method: "POST", headers, body: JSON.stringify(body) }));
+
+  assert.equal((await post({ kind: "view", productId: 228001, email: "a@b.c" })).status, 200);
+  assert.equal((await post({ kind: "cart", productId: "228001" })).status, 200);
+  assert.equal(fix.counts.length, 2);
+  assert.deepEqual(Object.keys(fix.counts[0].filter).sort(), ["day", "productId"]);
+  assert.deepEqual(fix.counts[0].update, { $inc: { views: 1 } });
+  assert.deepEqual(fix.counts[1].update, { $inc: { cartAdds: 1 } });
+
+  assert.equal((await post({ kind: "buy", productId: 228001 })).status, 400);
+  assert.equal((await post({ kind: "view", productId: "x" })).status, 400);
+  assert.equal((await post({ kind: "view", productId: 999 })).status, 404, "unknown product");
+  assert.equal((await post({ kind: "view", productId: 228001 }, {})).status, 403, "no origin");
+  assert.equal(fix.counts.length, 2);
+  assert.equal(fix.sent.length, 0);
+});
+
+test("the product report counts each event once and adds the anonymous totals (source check)", () => {
+  const report = readSource("src/app/api/admin/meta/analytics/products/route.ts");
+  assert.match(report, /eventName: \{ \$in: \["ViewContent", "AddToCart"\] \},\s*(?:\/\/[^\n]*\s*)*source: "browser"/);
+  assert.match(report, /ProductDailyCount\.find\(/);
 });

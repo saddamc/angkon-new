@@ -9,7 +9,7 @@
 
 export const TRACKING_CONSENT_COOKIE = "angkon_tracking_consent";
 export const TRACKING_CONSENT_EVENT = "angkon-tracking-consent";
-/** One year, then the visitor is asked again. */
+/** One year; a declined choice is renewed on each visit (see facebook-pixel.tsx). */
 export const TRACKING_CONSENT_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
 
 export type TrackingConsent = "granted" | "denied" | "unset";

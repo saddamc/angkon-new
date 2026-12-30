@@ -19,6 +19,7 @@ import { PaymentEvent } from "@/models/PaymentEvent";
 import { PaymentRefund } from "@/models/PaymentRefund";
 import { PaymentWebhookInbox } from "@/models/PaymentWebhookInbox";
 import { Product } from "@/models/Product";
+import { ProductDailyCount } from "@/models/ProductDailyCount";
 import { RateLimitBucket } from "@/models/RateLimitBucket";
 import { Settings } from "@/models/Settings";
 import { Shipment } from "@/models/Shipment";
@@ -52,6 +53,7 @@ export const ALL_MODELS: Model<any>[] = [
   PaymentRefund,
   PaymentWebhookInbox,
   Product,
+  ProductDailyCount,
   RateLimitBucket,
   Settings,
   Shipment,

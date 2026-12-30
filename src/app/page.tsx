@@ -17,6 +17,7 @@ export const revalidate = 300;
 
 // Title, text and picture shown when the homepage link is shared (Facebook, WhatsApp).
 export const metadata: Metadata = {
+  alternates: { canonical: "/" },
   openGraph: {
     title: "ANGKON — House of Modern Heritage",
     description:

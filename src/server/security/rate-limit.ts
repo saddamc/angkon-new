@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import crypto from "crypto";
 import { connectToDatabase } from "@/server/db/mongodb";
-import { RateLimitBucket } from "@/models/RateLimitBucket";
+import { RateLimitBucket, type IRateLimitBucket } from "@/models/RateLimitBucket";
 import { getJwtSecret } from "@/server/env";
 import { getServerConfig } from "@/server/env/config";
 import { securityLog } from "./security-log";
@@ -54,7 +54,7 @@ async function incrementBucket(
   expiresAt: Date
 ) {
   const run = () =>
-    RateLimitBucket.findOneAndUpdate(
+    RateLimitBucket.findOneAndUpdate<IRateLimitBucket>(
       { key: bucketKey },
       {
         $inc: { count: 1 },
@@ -386,21 +386,21 @@ export async function rateLimitProgressive(
 
     // 4. Advance strike counter (resets if previous strike expired past decay window).
     const strikeExpiresAt = new Date(nowMs + strikeDecaySec * 1000);
-    let strikeDoc = await RateLimitBucket.findOneAndUpdate(
+    let strikeDoc = await RateLimitBucket.findOneAndUpdate<IRateLimitBucket>(
       { key: strikeKey, expiresAt: { $gt: now } },
       { $inc: { count: 1 }, $set: { expiresAt: strikeExpiresAt } },
       { returnDocument: "after" }
     );
     if (!strikeDoc) {
       try {
-        strikeDoc = await RateLimitBucket.findOneAndUpdate(
+        strikeDoc = await RateLimitBucket.findOneAndUpdate<IRateLimitBucket>(
           { key: strikeKey },
           { $set: { count: 1, windowStart: now, expiresAt: strikeExpiresAt } },
           { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
         );
       } catch (err) {
         if (!isDuplicateKeyError(err)) throw err;
-        strikeDoc = await RateLimitBucket.findOneAndUpdate(
+        strikeDoc = await RateLimitBucket.findOneAndUpdate<IRateLimitBucket>(
           { key: strikeKey },
           { $inc: { count: 1 }, $set: { expiresAt: strikeExpiresAt } },
           { returnDocument: "after" }
@@ -413,7 +413,7 @@ export async function rateLimitProgressive(
     const lockExpiresAt = new Date(nowMs + cooldownSec * 1000);
 
     await Promise.all([
-      RateLimitBucket.findOneAndUpdate(
+      RateLimitBucket.findOneAndUpdate<IRateLimitBucket>(
         { key: lockKey },
         { $set: { count: strikeCount, windowStart: now, expiresAt: lockExpiresAt } },
         { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }

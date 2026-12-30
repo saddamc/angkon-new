@@ -42,6 +42,16 @@ export async function generateMetadata(): Promise<Metadata> {
       shortcut: "/logo.jpeg",
       apple: "/logo.jpeg",
     },
+    // Default share picture. Pages that set their own openGraph replace this block;
+    // the others get their own title and description filled in by Next.js.
+    openGraph: {
+      siteName: "Angkon — House of Modern Heritage",
+      images: [
+        { url: "/og-image.jpg", width: 1200, height: 630, alt: "ANGKON — women's designer ethnic wear" },
+      ],
+      locale: "en_US",
+      type: "website",
+    },
     verification: {
       other: domainToken
         ? {

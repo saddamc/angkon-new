@@ -207,3 +207,12 @@ test("SEO 10: /product-category/uncategorized and subpaths return an edge 404 in
   assert.ok(proxySrc.includes("status: 404"), "proxy.ts must answer with real HTTP 404 status");
   assert.ok(proxySrc.includes("noindex"), "proxy.ts 404 response must send noindex header/meta");
 });
+
+test("SEO: the Uncategorized system bucket is never listed in the sitemap", () => {
+  const source = fs.readFileSync("src/app/sitemap.ts", "utf8");
+  assert.match(source, /node\.slug === "uncategorized"/);
+  const built = ".next/server/app/sitemap.xml.body";
+  if (fs.existsSync(built)) {
+    assert.ok(!fs.readFileSync(built, "utf8").includes("/product-category/uncategorized"), "its page answers 404");
+  }
+});

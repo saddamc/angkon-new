@@ -278,13 +278,16 @@ export function getProductSeo(product: WooProduct): ProductSeoEntry {
   const brandAttr = product.attributes?.find((a) => a.name.toLowerCase() === "brand")?.options?.[0];
   const collectionAttr = product.attributes?.find((a) => a.name.toLowerCase() === "collection")?.options?.[0];
   const colorAttr = product.attributes?.find((a) => a.name.toLowerCase() === "color")?.options?.[0];
-  const outfitAttr = product.attributes?.find((a) => a.name.toLowerCase() === "outfit")?.options?.[0] || "3-Piece Suit";
+  // Only name the outfit type when the product says so. Bags and other
+  // accessories are not suits, so a default type here would mislabel them on Google.
+  const outfitAttr = product.attributes?.find((a) => a.name.toLowerCase() === "outfit")?.options?.[0]?.trim();
+  const nameWithOutfit = outfitAttr ? `${product.name} — ${outfitAttr}` : product.name;
 
   const brandSuffix = collectionAttr
     ? `${brandAttr || "ANGKON"} ${collectionAttr}`
     : brandAttr || "ANGKON";
 
-  const seoTitle = `${product.name} — ${outfitAttr} | ${brandSuffix}`;
+  const seoTitle = `${nameWithOutfit} | ${brandSuffix}`;
 
   const cleanDesc = (product.short_description || product.description || "")
     .replace(/<[^>]*>/g, " ")
@@ -301,7 +304,7 @@ export function getProductSeo(product: WooProduct): ProductSeoEntry {
     seoTitle,
     seoDescription,
     h1: product.name,
-    targetKeywords: ["three piece dress", "embroidered suit", product.name.toLowerCase()],
-    imageAlt: `${product.name} — Luxury Embroidered ${outfitAttr}`,
+    targetKeywords: [product.name.toLowerCase()],
+    imageAlt: nameWithOutfit,
   };
 }

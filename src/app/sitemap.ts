@@ -72,6 +72,10 @@ function collectCategoryPaths(
     if (!node.slug || (node as { is_active?: boolean }).is_active === false) {
       continue;
     }
+    // The system bucket (Uncategorized) has no public page: its URL answers 404
+    if (node.slug === "uncategorized" || (node as { isSystem?: boolean }).isSystem === true) {
+      continue;
+    }
     // Only include categories that actually contain published products
     if (populatedCategoryIds && !populatedCategoryIds.has(node.id)) {
       continue;

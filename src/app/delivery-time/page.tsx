@@ -6,6 +6,7 @@ import { getShippingSettings } from "@/server/settings/shipping";
 export const metadata: Metadata = {
   title: "Delivery Timing — ANGKON",
   description: "Estimated delivery timelines for Cash on Delivery (COD) orders across Dhaka and all 64 districts in Bangladesh.",
+  alternates: { canonical: "/delivery-time" },
 };
 
 // Delivery prices come from Admin → Settings → Shipping; refresh at most once a minute.

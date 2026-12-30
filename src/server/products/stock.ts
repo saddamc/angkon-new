@@ -61,7 +61,7 @@ async function syncStockStatus(productId: number, quantity: number | null | unde
 /** Restores a list previously returned by `reserveStockForOrder`. */
 export async function restoreReservedItems(items: ReservedStockItem[]): Promise<void> {
   for (const item of items) {
-    const updated = (await Product.findOneAndUpdate(
+    const updated = (await Product.findOneAndUpdate<IProduct>(
       { id: item.productId, manage_stock: true, stock_quantity: { $ne: null } },
       { $inc: { stock_quantity: item.quantity } },
       { new: true }
@@ -95,7 +95,7 @@ export async function reserveStockForOrder(items: StockItem[]): Promise<ReserveS
       continue; // not managed, or quantity unset — nothing to reserve
     }
 
-    const updated = (await Product.findOneAndUpdate(
+    const updated = (await Product.findOneAndUpdate<IProduct>(
       {
         id: productId,
         manage_stock: true,
@@ -191,7 +191,7 @@ export async function releaseStockForOrder(
 
       let updated: IProduct | null;
       try {
-        updated = (await Product.findOneAndUpdate(
+        updated = (await Product.findOneAndUpdate<IProduct>(
           { id: productId, manage_stock: true, stock_quantity: { $ne: null } },
           { $inc: { stock_quantity: need.quantity } },
           { new: true }

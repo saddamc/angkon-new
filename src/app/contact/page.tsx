@@ -17,6 +17,7 @@ export const metadata: Metadata = {
   title: "Contact Us & Flagship Showroom — ANGKON",
   description:
     "Visit the ANGKON flagship showroom at H-93 (Ground Floor), Road: 2, Block-A, Niketan, Gulshan, Dhaka-1212. Call or WhatsApp +880 1338-668899 or email angkonofficial08@gmail.com.",
+  alternates: { canonical: "/contact" },
 };
 
 const MAPS_SHORT_URL = "https://maps.app.goo.gl/hwrj3KgQ6NdSYp3R8";

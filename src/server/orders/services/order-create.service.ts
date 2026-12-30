@@ -182,10 +182,8 @@ export async function processCustomerOrder({
     items = [],
   } = body;
 
-  const testEventCode =
-    (typeof body.testEventCode === "string" && body.testEventCode.trim() ? body.testEventCode.trim() : undefined) ||
-    request.headers.get("x-meta-test-code")?.trim() ||
-    undefined;
+  // Test routing comes only from the code set in Meta settings (the CAPI
+  // sender applies it); a code sent by the browser is ignored.
   // Opt-out consent: Purchase goes to Meta unless the visitor declined.
   const trackingConsent = parseTrackingConsent(request.cookies.get(TRACKING_CONSENT_COOKIE)?.value);
   const fbp = trackingConsent === "denied" ? undefined :
@@ -601,7 +599,6 @@ export async function processCustomerOrder({
                 item_price: it.price,
               })),
             },
-            testEventCode,
           });
         } catch (capiErr) {
           console.warn("[Meta CAPI] Server COD purchase dispatch error:", capiErr);

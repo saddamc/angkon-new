@@ -7,7 +7,7 @@ import { useShippingQuote } from "@/hooks/use-shipping-quote";
 import { refreshCartStock, useCartStockSync } from "@/hooks/use-cart-stock-sync";
 import { requestEmailCode, type VerifiedUser } from "@/components/checkout/email-verify-dialog";
 import type { AuthModalUser } from "@/components/checkout/auth-modal";
-import { trackInitiateCheckout, trackPurchase, getOrCreateFbc, getFbp } from "@/lib/fpixel";
+import { trackInitiateCheckout, trackPurchase, getOrCreateFbc, getFbp, checkoutCartSignature } from "@/lib/fpixel";
 import { playCheckoutSuccessSound } from "@/lib/sound-alert";
 import { isOnlinePaymentMethod } from "@/lib/payment-methods";
 import type {
@@ -205,7 +205,8 @@ export function useCheckoutFlow() {
   const effectiveShippingFee = deliveryMethod === "pickup" ? 0 : (shippingQuote?.zoneKnown ? shippingQuote.fee : 0);
   const shippingFee = effectiveShippingFee;
 
-  // Track InitiateCheckout on checkout mount
+  // Track InitiateCheckout once per cart per session: reloading /checkout with
+  // the same bag does not count again; a changed bag does.
   const checkoutTrackedRef = useRef(false);
   useEffect(() => {
     if (!checkoutTrackedRef.current && items.length > 0) {
@@ -215,6 +216,7 @@ export function useCheckoutFlow() {
         value: subtotal,
         currency: "BDT",
         content_ids: items.map((i) => i.productId),
+        once_key: checkoutCartSignature(items),
       });
     }
   }, [items, subtotal]);
@@ -457,10 +459,6 @@ export function useCheckoutFlow() {
         return;
       }
 
-      const activeTestCode =
-        (typeof window !== "undefined" && window.__angkon_meta_test_code) ||
-        (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("test_event_code") || undefined : undefined);
-
       // One idempotency key per checkout attempt; retained across retries.
       if (!idempotencyKeyRef.current) {
         idempotencyKeyRef.current =
@@ -487,7 +485,6 @@ export function useCheckoutFlow() {
         headers: {
           "Content-Type": "application/json",
           "Idempotency-Key": idempotencyKeyRef.current,
-          ...(activeTestCode ? { "x-meta-test-code": activeTestCode } : {}),
         },
         body: JSON.stringify({
           fullName: resolvedFullName,
@@ -503,7 +500,6 @@ export function useCheckoutFlow() {
           policyVersion: "2026.1",
           promoCode: appliedPromo?.code || "",
           discount: discountAmount,
-          testEventCode: activeTestCode,
           fbp: getFbp(),
           fbc: getOrCreateFbc(),
           items: items.map((item) => ({

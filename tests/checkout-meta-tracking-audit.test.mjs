@@ -110,7 +110,9 @@ function fpixelEvent(name, options = {}, eventId) {
     if (Array.isArray(normalizedOptions.content_ids)) {
       normalizedOptions.content_ids = normalizeMetaContentIds(normalizedOptions.content_ids);
     }
-    const finalPayload = testCode ? { ...normalizedOptions, test_event_code: testCode } : { ...normalizedOptions };
+    // Mirrors src/lib/fpixel.ts: the Pixel ignores test_event_code, so it is never added.
+    void testCode;
+    const finalPayload = { ...normalizedOptions };
     if (eventId) {
       global.window.fbq("track", name, finalPayload, { eventID: eventId });
     } else {
@@ -285,7 +287,7 @@ test("Audit Criterion 1: Product page visit fires ViewContent with exact paramet
   assert.deepEqual(ev.params.content_ids, ["228012"]);
   assert.equal(ev.params.value, 8800);
   assert.equal(ev.params.currency, "BDT");
-  assert.equal(ev.params.test_event_code, "TEST66032");
+  assert.equal(ev.params.test_event_code, undefined, "browser events never carry test_event_code");
   assert.equal(ev.extra?.eventID, eventId);
 
   teardownBrowserMock();
@@ -647,7 +649,7 @@ test("Audit Criterion 15: Two different successful orders each generate one Purc
   assert.equal(mock.dispatchedEvents[0].eventName, "Purchase");
   assert.equal(mock.dispatchedEvents[0].extra.eventID, `order_${order1}`);
   assert.equal(mock.dispatchedEvents[0].params.order_id, order1);
-  assert.equal(mock.dispatchedEvents[0].params.test_event_code, "TEST66032");
+  assert.equal(mock.dispatchedEvents[0].params.test_event_code, undefined);
 
   // Re-firing the first order must be suppressed by the session lock
   trackPurchase({
@@ -674,7 +676,7 @@ test("Audit Criterion 15: Two different successful orders each generate one Purc
   assert.equal(mock.dispatchedEvents[1].eventName, "Purchase");
   assert.equal(mock.dispatchedEvents[1].extra.eventID, `order_${order2}`);
   assert.equal(mock.dispatchedEvents[1].params.order_id, order2);
-  assert.equal(mock.dispatchedEvents[1].params.test_event_code, "TEST66032");
+  assert.equal(mock.dispatchedEvents[1].params.test_event_code, undefined);
   assert.deepEqual(mock.dispatchedEvents[1].params.content_ids, ["228016"]);
 
   teardownBrowserMock();
@@ -738,7 +740,7 @@ test("Audit Criterion 17: CAPI retry exhaustion transitions to status 'failed' i
   assert.ok(finalResult.error.includes("Exceeded maximum retry attempts (5)"));
 });
 
-test("Audit Criterion 18: Test Event Code is included correctly on both Browser and Server Purchase copies in testing mode", () => {
+test("Audit Criterion 18: Test Event Code is carried by the server Purchase copy only, never the browser copy", () => {
   const testCode = "TEST66032";
   const mock = setupBrowserMock({ testEventCode: testCode });
 
@@ -751,7 +753,7 @@ test("Audit Criterion 18: Test Event Code is included correctly on both Browser 
   });
 
   const browserDispatch = mock.dispatchedEvents[0];
-  assert.equal(browserDispatch.params.test_event_code, testCode);
+  assert.equal(browserDispatch.params.test_event_code, undefined, "test routing is server-side only");
 
   // Server CAPI payload generated for this order
   const serverPayload = {
@@ -766,7 +768,7 @@ test("Audit Criterion 18: Test Event Code is included correctly on both Browser 
   };
 
   assert.equal(browserDispatch.extra.eventID, serverPayload.eventId);
-  assert.equal(browserDispatch.params.test_event_code, serverPayload.testEventCode);
+  assert.equal(serverPayload.testEventCode, testCode, "the server copy carries the admin test code");
 
   teardownBrowserMock();
 });

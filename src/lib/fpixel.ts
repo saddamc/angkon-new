@@ -124,7 +124,7 @@ export function logEventTelemetry(name: string, payload: Record<string, unknown>
       name,
       parameters: payload,
       url,
-      testEventCode: testCode,
+      // No test code here: the server only honours the one set in Meta settings.
       source: "browser",
       fbc,
       fbp,
@@ -255,9 +255,9 @@ export function event(
       normalizedOptions.content_ids = normalizeMetaContentIds(normalizedOptions.content_ids);
     }
 
-    const finalPayload = testCode
-      ? { ...normalizedOptions, test_event_code: testCode }
-      : { ...normalizedOptions };
+    // The Pixel ignores a test_event_code parameter (browser test events come
+    // from the Test Events tool), so it is not added to the event's data.
+    const finalPayload = { ...normalizedOptions };
 
     if (eventId) {
       window.fbq("track", name, finalPayload, { eventID: eventId });
@@ -363,6 +363,23 @@ export interface InitiateCheckoutParams {
   currency?: string;
   content_ids?: (string | number)[];
   event_id?: string;
+  /**
+   * Fire at most once per browser session for this key (for example a
+   * signature of the cart), so reloading /checkout does not count again.
+   */
+  once_key?: string;
+}
+
+const INITIATE_CHECKOUT_ONCE_PREFIX = "angkon_meta_ic_fired_";
+
+/** Stable signature of a cart: same items and quantities give the same key. */
+export function checkoutCartSignature(
+  items: Array<{ productId: string | number; quantity: number; size?: string; color?: string }>
+): string {
+  return items
+    .map((item) => `${item.productId}:${item.size ?? ""}:${item.color ?? ""}:${item.quantity}`)
+    .sort()
+    .join("|");
 }
 
 export function trackInitiateCheckout(params: InitiateCheckoutParams) {
@@ -372,6 +389,15 @@ export function trackInitiateCheckout(params: InitiateCheckoutParams) {
   const cfg = typeof window !== "undefined" ? window.__angkon_pixel_events_config : undefined;
   if (cfg && (cfg.trackInitiateCheckout === false || (cfg as Record<string, unknown>).initiateCheckout === false)) {
     return;
+  }
+  if (params.once_key && typeof window !== "undefined") {
+    const storageKey = `${INITIATE_CHECKOUT_ONCE_PREFIX}${params.once_key}`;
+    try {
+      if (sessionStorage.getItem(storageKey) === "true") return;
+      sessionStorage.setItem(storageKey, "true");
+    } catch {
+      /* storage unavailable: fall through and track */
+    }
   }
   const eventId = params.event_id || generateEventId("checkout");
   event(

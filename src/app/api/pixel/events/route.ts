@@ -137,10 +137,9 @@ export async function POST(request: NextRequest) {
 
     const eventId = String(rawEventId).trim().slice(0, 100);
     const url = typeof body.url === "string" ? body.url.slice(0, 500) : "/";
-    const testEventCode =
-      typeof body.testEventCode === "string" && body.testEventCode.trim()
-        ? body.testEventCode.trim().slice(0, 50)
-        : settings.testEventCode || undefined;
+    // Only the code an admin set in Meta settings counts. A code sent by the
+    // browser is ignored, so no visitor can divert live events to Test Events.
+    const testEventCode = settings.testEventCode?.trim() || undefined;
 
     // Sanitize parameters: only allow safe e-commerce metrics (no passwords, tokens, PII)
     const sanitizedParams: Record<string, unknown> = {};

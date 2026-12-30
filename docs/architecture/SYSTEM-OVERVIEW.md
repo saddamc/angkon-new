@@ -75,6 +75,9 @@ ANGKON enforces strict separation across business concerns:
 * A local copy (`next dev`) uses the live database, so it sends nothing to Meta: the browser
   pixel is not loaded, `/api/pixel/events` stores nothing, and `sendMetaCapiEvent` neither logs
   nor sends unless the event carries a test event code. Tests: `tests/meta-local-events-blocked.test.ts`.
+* `InitiateCheckout` counts once per cart in a browser session, so reloading `/checkout` adds nothing.
+  Only the test event code saved in Meta settings is used; one sent by a browser is ignored.
+  Tests: `tests/tracking-consent.test.mjs`.
 * Meta cookies are on until the visitor turns them off with "Cookie settings" (footer, privacy page);
   no box opens by itself. After that nothing goes to Meta. Product views and cart additions are then
   only added to daily totals per product (`ProductDailyCount`, `/api/product-counts`), without identity,

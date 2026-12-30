@@ -123,6 +123,63 @@ test("the relay forwards events, but nothing after a decline", async () => {
   assert.equal(fix.sent.length, 2);
 });
 
+test("a test code sent by the browser is ignored; only the one in Meta settings counts", async () => {
+  const hijack = () =>
+    relay(
+      new NextRequest("https://www.angkon.net/api/pixel/events", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "https://www.angkon.net" },
+        body: JSON.stringify({ name: "ViewContent", eventId: "view_abc123", url: "/products/x", testEventCode: "HIJACK1", parameters: {} }),
+      })
+    );
+  await hijack();
+  assert.equal(fix.sent[0].event.testEventCode, undefined);
+
+  fix.settings.testEventCode = "TEST777";
+  await hijack();
+  assert.equal(fix.sent[1].event.testEventCode, "TEST777");
+
+  const orders = fs.readFileSync("src/server/orders/services/order-create.service.ts", "utf8");
+  assert.ok(!orders.includes("body.testEventCode") && !orders.includes("x-meta-test-code"), "orders ignore it too");
+});
+
+test("InitiateCheckout counts once per cart, so a checkout reload does not count again", async () => {
+  const { checkoutCartSignature, trackInitiateCheckout } = await import("../src/lib/fpixel.ts");
+  const names = ["window", "document", "sessionStorage"];
+  const saved = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
+  const define = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  const tracked = [];
+  const store = new Map();
+  define("window", {
+    fbq: (...args) => tracked.push(args),
+    location: { pathname: "/checkout", search: "" },
+    dispatchEvent: () => true,
+  });
+  define("document", { cookie: "" });
+  define("sessionStorage", { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("{}");
+  try {
+    const cart = [
+      { productId: 228001, quantity: 1, size: "M", color: "Black" },
+      { productId: 228002, quantity: 2, size: "L", color: "" },
+    ];
+    const open = (items) =>
+      trackInitiateCheckout({ num_items: items.length, value: 7400, content_ids: items.map((i) => i.productId), once_key: checkoutCartSignature(items) });
+
+    open(cart);
+    open([...cart].reverse()); // reload, same bag in another order
+    assert.equal(tracked.length, 1);
+    open([{ ...cart[0], quantity: 2 }, cart[1]]); // changed bag
+    assert.equal(tracked.length, 2);
+  } finally {
+    globalThis.fetch = realFetch;
+    names.forEach((name, i) => (saved[i] ? Object.defineProperty(globalThis, name, saved[i]) : delete globalThis[name]));
+  }
+  const checkout = fs.readFileSync("src/app/checkout/_hooks/use-checkout-flow.ts", "utf8");
+  assert.ok(checkout.includes("once_key: checkoutCartSignature(items)"));
+});
+
 test("a paid online order sends Purchase, but not after a decline", async () => {
   const order = (trackingConsent) => ({
     _id: "o1", orderNumber: "A-1", total: 3500, customer: { fullName: "Test Buyer" },

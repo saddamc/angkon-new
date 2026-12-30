@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
@@ -13,6 +14,22 @@ import { SplitLines } from "@/components/motion/split-text";
 
 // 5-minute Incremental Static Regeneration (sub-50ms instant initial page loads)
 export const revalidate = 300;
+
+// Title, text and picture shown when the homepage link is shared (Facebook, WhatsApp).
+export const metadata: Metadata = {
+  openGraph: {
+    title: "ANGKON — House of Modern Heritage",
+    description:
+      "Luxury women's clothing, 3-piece embroidered suits and designer ethnic wear in Bangladesh. Cash on Delivery nationwide.",
+    url: "/",
+    siteName: "Angkon — House of Modern Heritage",
+    images: [
+      { url: "/og-image.jpg", width: 1200, height: 630, alt: "ANGKON — women's designer ethnic wear" },
+    ],
+    locale: "en_US",
+    type: "website",
+  },
+};
 
 const EXCLUDED_GRID_SLUGS = new Set(["uncategorized", "kids", "unisex"]);
 

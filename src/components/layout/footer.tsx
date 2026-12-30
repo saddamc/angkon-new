@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { TrackingConsentSettingsButton } from "@/components/analytics/tracking-consent-settings-button";
 import {
   MapPin,
   Phone,
@@ -186,6 +187,9 @@ export function Footer() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <TrackingConsentSettingsButton className="hover:text-[#E1B76F] hover:translate-x-1 inline-block transition-transform duration-150 cursor-pointer" />
+              </li>
             </ul>
           </div>
 

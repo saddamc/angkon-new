@@ -190,3 +190,12 @@ test("server events carry the public site address, not the container's", async (
     names.forEach((name, i) => (saved[i] === undefined ? delete process.env[name] : (process.env[name] = saved[i])));
   }
 });
+
+test("the cookie box says what it does, and every page's footer can reopen it (source check)", () => {
+  const read = (file) => fs.readFileSync(path.join(process.cwd(), file), "utf8");
+  const banner = read("src/components/analytics/tracking-consent-banner.tsx");
+  assert.match(banner, /Meta কুকি/, "names Meta cookies");
+  assert.match(banner, /href="\/privacy-policy"/, "links to the policy");
+  assert.match(banner, /choose\("denied"\)[\s\S]*?কুকি বন্ধ করুন[\s\S]*?choose\("granted"\)[\s\S]*?ঠিক আছে/, "each label sits on its own choice");
+  assert.match(read("src/components/layout/footer.tsx"), /<TrackingConsentSettingsButton/);
+});

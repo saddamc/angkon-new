@@ -67,6 +67,18 @@ function RichText({ html, className = "" }: { html: string; className?: string }
 
 type Tab = "Description" | "Additional information" | "Size Guide";
 
+/** Small tick on the corner of the chosen colour or size button. */
+function SelectedTick() {
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute -right-2 -top-2 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#E1B76F] text-[#530911] ring-2 ring-[#530911]"
+    >
+      <Check className="h-3 w-3" strokeWidth={3} />
+    </span>
+  );
+}
+
 export function ProductDetailsView({
   product,
   categoryHrefs = {},
@@ -565,24 +577,14 @@ export function ProductDetailsView({
                     <label className="text-[14px] font-bold text-white tracking-wide">
                       Select Color:
                     </label>
-                    {color ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#E1B76F] text-[#530911] font-black text-xs shadow-xs">
-                        <span
-                          className="h-2.5 w-2.5 rounded-full border border-black/30 shrink-0"
-                          style={{
-                            backgroundColor: resolveColorStyle(color).bg,
-                          }}
-                        />
-                        <Check className="h-3 w-3" /> {getColorDisplayName(color)}
-                      </span>
-                    ) : (
+                    {!color && (
                       <span className="text-white/60 text-xs font-normal">(Please choose)</span>
                     )}
                   </div>
                 </div>
 
                 {/* Instant Color Pill Buttons */}
-                <div className="flex flex-wrap gap-2.5 mb-2" role="radiogroup" aria-label="Choose color">
+                <div className="flex flex-wrap gap-3 mb-2" role="radiogroup" aria-label="Choose color">
                   {availableColors.map((col) => {
                     const isSelected = color === col;
                     const style = resolveColorStyle(col);
@@ -601,21 +603,22 @@ export function ProductDetailsView({
                           setColor(col);
                           setColorError(false);
                         }}
-                        className={`flex min-h-[44px] items-center gap-2.5 px-4 rounded-xl border text-[13px] font-bold tracking-wide transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E1B76F] focus-visible:ring-offset-2 focus-visible:ring-offset-[#530911] ${
+                        className={`relative flex min-h-[44px] items-center gap-2.5 px-4 rounded-xl border text-[13px] font-bold tracking-wide transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E1B76F] focus-visible:ring-offset-2 focus-visible:ring-offset-[#530911] ${
                           isSelected
-                            ? "border-2 border-[#E1B76F] bg-[#E1B76F] text-[#530911] font-black shadow-lg shadow-[#E1B76F]/20 scale-105"
-                            : "border-[#E1B76F]/30 bg-[#42070e] text-white/90 font-bold hover:border-[#E1B76F] hover:bg-[#530911] hover:text-[#E1B76F]"
+                            ? "border-[#E1B76F] bg-[#42070e] text-[#E1B76F] ring-1 ring-[#E1B76F]"
+                            : "border-[#E1B76F]/40 bg-[#42070e] text-white/90 hover:border-[#E1B76F] hover:text-[#E1B76F]"
                         }`}
                       >
                         <span
-                          className={`h-4 w-4 rounded-full border shrink-0 transition-transform ${
-                            isSelected ? "border-[#530911]/40 scale-110 shadow-sm" : style.isLight ? "border-stone-400" : "border-white/40"
+                          className={`h-4 w-4 rounded-full border shrink-0 ${
+                            style.isLight ? "border-stone-400" : "border-white/40"
                           }`}
                           style={{
                             backgroundColor: style.bg,
                           }}
                         />
                         <span>{displayName}</span>
+                        {isSelected && <SelectedTick />}
                       </button>
                     );
                   })}
@@ -648,13 +651,9 @@ export function ProductDetailsView({
                           <label className="text-[14px] font-bold text-white tracking-wide">
                             {isSize ? "Select Size:" : attr.name}
                           </label>
-                          {isSize && size ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#E1B76F] text-[#530911] font-black text-xs shadow-xs">
-                              <Check className="h-3 w-3" /> {size}
-                            </span>
-                          ) : isSize ? (
+                          {isSize && !size && (
                             <span className="text-white/60 text-xs font-normal">(Please choose)</span>
-                          ) : null}
+                          )}
                         </div>
                         {isSize && hasSizeGuide && (
                           <button
@@ -671,7 +670,7 @@ export function ProductDetailsView({
 
                       {/* Instant Size Pill Buttons (Industry Standard) */}
                       {isSize && attr.options.length > 0 ? (
-                        <div className="flex flex-wrap gap-2.5 mb-2" role="radiogroup" aria-label="Choose size">
+                        <div className="flex flex-wrap gap-3 mb-2" role="radiogroup" aria-label="Choose size">
                           {attr.options.map((opt) => {
                             const isSelected = size === opt;
                             return (
@@ -688,13 +687,14 @@ export function ProductDetailsView({
                                   setSize(opt);
                                   setOptionError(false);
                                 }}
-                                className={`flex min-h-[44px] min-w-[50px] items-center justify-center px-4 rounded-xl border text-[13px] font-bold tracking-wide transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E1B76F] focus-visible:ring-offset-2 focus-visible:ring-offset-[#530911] ${
+                                className={`relative flex min-h-[44px] min-w-[50px] items-center justify-center px-4 rounded-xl border text-[13px] font-bold tracking-wide transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E1B76F] focus-visible:ring-offset-2 focus-visible:ring-offset-[#530911] ${
                                   isSelected
-                                    ? "border-2 border-[#E1B76F] bg-[#E1B76F] text-[#530911] font-black shadow-lg shadow-[#E1B76F]/20 scale-105"
-                                    : "border-[#E1B76F]/30 bg-[#42070e] text-white/90 font-bold hover:border-[#E1B76F] hover:bg-[#530911] hover:text-[#E1B76F]"
+                                    ? "border-[#E1B76F] bg-[#42070e] text-[#E1B76F] ring-1 ring-[#E1B76F]"
+                                    : "border-[#E1B76F]/40 bg-[#42070e] text-white/90 hover:border-[#E1B76F] hover:text-[#E1B76F]"
                                 }`}
                               >
                                 {opt}
+                                {isSelected && <SelectedTick />}
                               </button>
                             );
                           })}

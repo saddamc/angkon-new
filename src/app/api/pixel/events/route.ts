@@ -4,10 +4,11 @@ import { MetaEventLog } from "@/models/MetaEventLog";
 import { getPixelSettings, DEFAULT_TENANT_ID } from "@/server/meta/pixel/pixel-settings";
 import { sendMetaCapiEvent, extractClientIp } from "@/server/meta/capi/meta-capi";
 import { clientIp, hashIp, rateLimitProgressive, createRateLimitResponse } from "@/server/security/rate-limit";
-import { getServerConfig } from "@/server/env/config";
+import { DEFAULT_STOREFRONT_SITE_URL, getServerConfig, resolveSiteUrlFromEnv } from "@/server/env/config";
 import { getAppEnvironment } from "@/server/env/app-environment";
 import { resolveSessionUserId } from "@/server/auth/auth";
 import { User } from "@/models/User";
+import { TRACKING_CONSENT_COOKIE, hasTrackingConsent } from "@/lib/tracking-consent";
 import type { MetaCapiUserData } from "@/server/meta/capi/types";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +53,11 @@ export async function POST(request: NextRequest) {
   // A local copy (next dev) shares the live database: never record its browser events.
   if (getAppEnvironment() === "development") {
     return NextResponse.json({ success: true, silenced: true, reason: "development" });
+  }
+
+  // Opt-out consent: a visitor who declined gets nothing stored or forwarded to Meta.
+  if (!hasTrackingConsent(request.cookies.get(TRACKING_CONSENT_COOKIE)?.value)) {
+    return NextResponse.json({ success: true, silenced: true, reason: "no_consent" });
   }
 
   try {
@@ -192,12 +198,12 @@ export async function POST(request: NextRequest) {
       { upsert: true, new: true, returnDocument: "after", setDefaultsOnInsert: true }
     );
 
-    // Resolve fbc and fbp from cookies, body payload, or URL parameters
-    const origin =
-      request.nextUrl.origin && !request.nextUrl.origin.includes("localhost")
-        ? request.nextUrl.origin
-        : "https://www.angkon.net";
+    // Public site address, not request.nextUrl.origin: behind Coolify that is the
+    // container's own address (0.0.0.0:3000), which Meta can't match to the domain.
+    const siteUrl = resolveSiteUrlFromEnv();
+    const origin = siteUrl.includes("localhost") ? DEFAULT_STOREFRONT_SITE_URL : siteUrl;
 
+    // Resolve fbc and fbp from cookies, body payload, or URL parameters
     const fbp =
       request.cookies.get("_fbp")?.value ||
       (typeof (body as Record<string, unknown>).fbp === "string"

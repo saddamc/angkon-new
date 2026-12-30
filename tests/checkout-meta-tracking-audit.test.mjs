@@ -837,8 +837,8 @@ test("Audit Criterion 21: Initial PageView in facebook-pixel.tsx assigns shared 
     "Inline script must pass initialPvId as eventID to fbq track PageView"
   );
   assert.ok(
-    componentContent.includes('logEventTelemetry("PageView", { eventId: initialPvId }'),
-    "onLoad handler must dispatch telemetry using window.__angkon_initial_pv_id"
+    componentContent.includes("sendInitialPageView(testEventCode)"),
+    "The component must send the server copy using window.__angkon_initial_pv_id"
   );
 });
 

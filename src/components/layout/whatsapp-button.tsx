@@ -26,7 +26,7 @@ export function WhatsAppButton() {
   if (!visible) return null;
 
   return (
-    <div className="fixed bottom-6 right-6 z-[200] flex flex-col items-end gap-3">
+    <div className="fixed bottom-6 right-6 z-[200] flex flex-col items-end gap-3 [[data-consent-banner=open]_&]:hidden">
       {/* Popup card */}
       <AnimatePresence>
         {open && (

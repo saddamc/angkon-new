@@ -17,6 +17,13 @@ export async function sendVerifiedPurchaseCapi(
 ): Promise<void> {
   if (!isSslcommerzLive()) return;
 
+  // Opt-out consent recorded when the order was placed. Orders where the
+  // visitor declined are never sent (and are not claimed, so nothing changes).
+  const consentCheck = await Order.findById(orderId).select("visitorContext.trackingConsent").lean<{
+    visitorContext?: { trackingConsent?: string };
+  }>();
+  if (consentCheck?.visitorContext?.trackingConsent === "denied") return;
+
   const now = new Date();
   const claimed = await Order.findOneAndUpdate(
     {

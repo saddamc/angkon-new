@@ -3,7 +3,13 @@
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
-import { pageview, logEventTelemetry, generateEventId, getOrCreateFbc, clearPendingPixelEvents } from "@/lib/fpixel";
+import { pageview, generateEventId, getOrCreateFbc, clearPendingPixelEvents, sendInitialPageView, PIXEL_READY_EVENT } from "@/lib/fpixel";
+import {
+  TRACKING_CONSENT_EVENT,
+  readTrackingConsent,
+  type TrackingConsent,
+} from "@/lib/tracking-consent";
+import { TrackingConsentBanner } from "./tracking-consent-banner";
 
 export interface PixelConfig {
   enabled: boolean;
@@ -116,6 +122,23 @@ export function FacebookPixel({ initialConfig }: { initialConfig?: PixelConfig |
   const safePixelId = /^\d{5,20}$/.test(activePixelId) ? activePixelId : "";
   const isEnabled = config ? Boolean(config.enabled && safePixelId) : Boolean(initialConfig?.enabled && safePixelId);
 
+  // Opt-out consent: tracking is on unless the visitor declined. The saved
+  // choice is read on mount, and nothing loads before that, so a visitor who
+  // already declined is never tracked for a moment.
+  const [consent, setConsent] = useState<TrackingConsent>("unset");
+  const [consentReady, setConsentReady] = useState(false);
+  useEffect(() => {
+    setConsent(readTrackingConsent());
+    setConsentReady(true);
+    const onConsent = (event: Event) => {
+      const next = (event as CustomEvent<{ consent?: TrackingConsent }>).detail?.consent;
+      if (next) setConsent(next);
+    };
+    window.addEventListener(TRACKING_CONSENT_EVENT, onConsent);
+    return () => window.removeEventListener(TRACKING_CONSENT_EVENT, onConsent);
+  }, []);
+  const isTracking = isEnabled && consentReady && consent !== "denied";
+
   const testEventCode = config?.testEventCode?.trim() || initialConfig?.testEventCode?.trim();
   const eventsConfig = useMemo(() => ({
     trackPageView: (config?.trackPageView ?? initialConfig?.trackPageView) !== false,
@@ -139,12 +162,13 @@ export function FacebookPixel({ initialConfig }: { initialConfig?: PixelConfig |
   // Synchronize client-side global tracking flags & Meta consent
   useEffect(() => {
     if (typeof window !== "undefined") {
-      getOrCreateFbc(); // Instantly capture fbclid from URL and preserve _fbc cookie
-      // Left unset until the settings are known, so that early events are held
-      // instead of dropped.
-      if (config) {
-        window.__angkon_meta_enabled = isEnabled;
-        if (!isEnabled) clearPendingPixelEvents();
+      // The _fbc cookie is a Meta cookie: only written after consent.
+      if (isTracking) getOrCreateFbc();
+      // Left unset until the settings and the consent choice are known, so that
+      // early events are held instead of dropped.
+      if (consentReady && config) {
+        window.__angkon_meta_enabled = isTracking;
+        if (!isTracking) clearPendingPixelEvents();
       }
       window.__angkon_pixel_events_config = eventsConfig;
       window.__angkon_meta_test_code = testEventCode || undefined;
@@ -152,7 +176,7 @@ export function FacebookPixel({ initialConfig }: { initialConfig?: PixelConfig |
       // Synchronize Meta tracking consent
       if (typeof window.fbq === "function") {
         try {
-          if (isEnabled) {
+          if (isTracking) {
             window.fbq("consent", "grant");
           } else {
             window.fbq("consent", "revoke");
@@ -162,15 +186,32 @@ export function FacebookPixel({ initialConfig }: { initialConfig?: PixelConfig |
         }
       }
     }
-  }, [isEnabled, config, eventsConfig, testEventCode]);
+  }, [isTracking, consentReady, config, eventsConfig, testEventCode]);
+
+  // Send the server copy of the first PageView. The inline script may run before
+  // or after this effect, so try now and again on its ready signal. (next/script
+  // never calls onLoad for an inline script.)
+  useEffect(() => {
+    if (!isTracking) return;
+    const send = () => sendInitialPageView(testEventCode);
+    send();
+    window.addEventListener(PIXEL_READY_EVENT, send);
+    return () => window.removeEventListener(PIXEL_READY_EVENT, send);
+  }, [isTracking, testEventCode]);
 
   // If master tracking is paused or pixel ID is empty, completely suppress script
+  // (and the consent banner: there is nothing to consent to).
   if (!isEnabled || !safePixelId) {
     return null;
   }
 
+  if (!isTracking) {
+    return <TrackingConsentBanner />;
+  }
+
   return (
     <>
+      <TrackingConsentBanner />
       <Suspense fallback={null}>
         <FacebookPixelNavigationTracker
           pixelId={safePixelId}
@@ -194,32 +235,18 @@ export function FacebookPixel({ initialConfig }: { initialConfig?: PixelConfig |
             s.parentNode.insertBefore(t,s)}(window, document,'script',
             'https://connect.facebook.net/en_US/fbevents.js');
             var initialPvId = 'pv_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9);
-            window.__angkon_initial_pv_id = initialPvId;
             fbq('set', 'autoConfig', false, '${safePixelId}');
             fbq('init', '${safePixelId}');
             ${
               eventsConfig.trackPageView
                 ? `if (!window.location.pathname.startsWith('/admin') && !window.location.pathname.startsWith('/api')) {
+                     window.__angkon_initial_pv_id = initialPvId;
                      fbq('track', 'PageView', {}, { eventID: initialPvId });
                    }`
                 : ""
             }
             window.dispatchEvent(new Event('meta-pixel-ready'));
           `,
-        }}
-        onLoad={() => {
-          if (
-            eventsConfig.trackPageView &&
-            typeof window !== "undefined" &&
-            !window.location.pathname.startsWith("/admin") &&
-            !window.location.pathname.startsWith("/api")
-          ) {
-            const initialPvId = window.__angkon_initial_pv_id;
-            if (initialPvId && !window.__angkon_initial_pv_telemetry_sent) {
-              window.__angkon_initial_pv_telemetry_sent = true;
-              logEventTelemetry("PageView", { eventId: initialPvId }, testEventCode);
-            }
-          }
         }}
       />
 

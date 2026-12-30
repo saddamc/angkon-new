@@ -5,6 +5,7 @@ import { Payment } from "@/models/Payment";
 import { EMAIL_REGEX, resolveSessionUserId, getSiteUrl, normalizeEmail, sessionUserOf, setSessionCookie } from "@/server/auth/auth";
 import { issueVerificationEmail } from "@/server/auth/account";
 import { calculateShipping } from "@/lib/shipping";
+import { TRACKING_CONSENT_COOKIE, parseTrackingConsent } from "@/lib/tracking-consent";
 import { getProductDeliveryRates, getShippingSettings } from "@/server/settings/shipping";
 import { getCheckoutSettings } from "@/server/settings/checkout-settings";
 import { getAllDbProducts } from "@/server/products/catalog-cache";
@@ -185,10 +186,12 @@ export async function processCustomerOrder({
     (typeof body.testEventCode === "string" && body.testEventCode.trim() ? body.testEventCode.trim() : undefined) ||
     request.headers.get("x-meta-test-code")?.trim() ||
     undefined;
-  const fbp =
+  // Opt-out consent: Purchase goes to Meta unless the visitor declined.
+  const trackingConsent = parseTrackingConsent(request.cookies.get(TRACKING_CONSENT_COOKIE)?.value);
+  const fbp = trackingConsent === "denied" ? undefined :
     (typeof body.fbp === "string" && body.fbp.trim() ? body.fbp.trim() : undefined) ||
     request.cookies.get("_fbp")?.value;
-  const fbc =
+  const fbc = trackingConsent === "denied" ? undefined :
     (typeof body.fbc === "string" && body.fbc.trim() ? body.fbc.trim() : undefined) ||
     request.cookies.get("_fbc")?.value;
 
@@ -400,6 +403,7 @@ export async function processCustomerOrder({
         clientUserAgent: orderUserAgent,
         fbp: fbp || "",
         fbc: fbc || "",
+        trackingConsent,
         recordedAt: new Date(),
       },
       items: itemsData,
@@ -560,7 +564,7 @@ export async function processCustomerOrder({
 
       await Promise.allSettled(emailTasks);
 
-      if (newOrder.paymentMethod === "cod") {
+      if (newOrder.paymentMethod === "cod" && trackingConsent !== "denied") {
         try {
           const nameParts = (customerData.fullName || "").trim().split(/\s+/);
           const firstName = nameParts[0] || customerData.fullName;

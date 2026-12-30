@@ -1,0 +1,192 @@
+import test, { beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { registerHooks } from "node:module";
+
+/* Cookie banner choice: a visitor who declines gets no Meta tracking at all, in
+ * the browser, through the relay, or with a Purchase sent by the server.
+ * Database, settings and the CAPI sender are stubs, so nothing leaves the test. */
+
+// The relay silences itself when NODE_ENV is development (the default).
+process.env.NODE_ENV = "test";
+
+const fix = (globalThis.__metaFix = { sent: [], settings: {}, sessionUserId: null, users: {}, order: null, recorded: new Set() });
+
+const js = (source) => `data:text/javascript,${encodeURIComponent(source)}`;
+
+const STUBS = {
+  "@/server/db/mongodb": js(`export async function connectToDatabase() {}`),
+  "@/server/meta/capi/meta-capi": js(`
+    export async function sendMetaCapiEvent(event, token, pixelId) {
+      globalThis.__metaFix.sent.push({ event, token, pixelId });
+      return { success: true, status: "accepted" };
+    }
+    export function extractClientIp() { return "203.0.113.5"; }`),
+  "@/server/meta/pixel/pixel-settings": js(`
+    export const DEFAULT_TENANT_ID = "angkon-main";
+    export async function getPixelSettings() { return globalThis.__metaFix.settings; }`),
+  "@/server/security/rate-limit": js(`
+    export function clientIp() { return "203.0.113.5"; }
+    export function hashIp(ip) { return ip; }
+    export async function rateLimitProgressive() { return { allowed: true }; }
+    export function createRateLimitResponse() { throw new Error("rate limited"); }`),
+  "@/models/MetaEventLog": js(`
+    const chain = (value) => ({ lean: async () => value });
+    export const MetaEventLog = {
+      findOne: (filter) =>
+        chain(filter.source === "browser" && globalThis.__metaFix.recorded.has(filter.eventId) ? { _id: "seen" } : null),
+      findOneAndUpdate: async (filter) => ({ _id: "log1", ...filter }),
+      updateOne: async () => ({}),
+    };`),
+  "@/server/auth/auth": js(`
+    export async function resolveSessionUserId() { return globalThis.__metaFix.sessionUserId; }`),
+  "@/models/User": js(`
+    export const User = {
+      findById: (id) => ({ select: () => ({ lean: async () => globalThis.__metaFix.users[id] ?? null }) }),
+    };`),
+  "@/models/Order": js(`
+    export const Order = {
+      findOneAndUpdate: async () => globalThis.__metaFix.order,
+      findById: () => ({
+        select: () => ({ lean: async () => globalThis.__metaFix.order }),
+      }),
+    };`),
+  "@/server/payments/config/sslcommerz": js(`export function isSslcommerzLive() { return true; }`),
+};
+
+function resolveAlias(specifier) {
+  const target = path.resolve(process.cwd(), "src", specifier.slice(2));
+  if (fs.existsSync(target) && fs.statSync(target).isFile()) return target;
+  if (fs.existsSync(`${target}.ts`)) return `${target}.ts`;
+  if (fs.existsSync(`${target}.tsx`)) return `${target}.tsx`;
+  return `${target}/index.ts`;
+}
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (STUBS[specifier]) return { url: STUBS[specifier], shortCircuit: true };
+    if (specifier === "next/server") return nextResolve("next/server.js", context);
+    if (specifier.startsWith("@/")) return nextResolve(pathToFileURL(resolveAlias(specifier)).href, context);
+    if (
+      !context.parentURL?.includes("node_modules") &&
+      !context.parentURL?.startsWith("data:") &&
+      (specifier.startsWith("./") || specifier.startsWith("../")) &&
+      !/\.[cm]?[jt]sx?$/.test(specifier)
+    ) {
+      return nextResolve(`${specifier}.ts`, context);
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+const consent = await import("../src/lib/tracking-consent.ts");
+const { sendVerifiedPurchaseCapi } = await import("../src/server/payments/services/payment-capi.ts");
+const { POST: relay } = await import("../src/app/api/pixel/events/route.ts");
+const { NextRequest } = await import("next/server");
+
+beforeEach(() => {
+  fix.sent = [];
+  fix.settings = { enabled: true, pixelId: "1234567890", capiAccessToken: "stub-token", testEventCode: "" };
+});
+
+test("tracking is on unless the visitor declined", () => {
+  assert.equal(consent.hasTrackingConsent("denied"), false);
+  for (const value of [undefined, null, "", "granted", "whatever"]) {
+    assert.equal(consent.hasTrackingConsent(value), true, `value ${value}`);
+  }
+});
+
+const beacon = (cookie) =>
+  relay(
+    new NextRequest("https://www.angkon.net/api/pixel/events", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://www.angkon.net", "user-agent": "UnitTest/1.0", ...(cookie ? { cookie } : {}) },
+      body: JSON.stringify({ name: "ViewContent", eventId: "view_abc123", url: "/products/x", parameters: { content_ids: ["228001"], value: 3500, currency: "BDT" } }),
+    })
+  );
+
+test("the relay forwards events, but nothing after a decline", async () => {
+  await beacon();
+  await beacon("angkon_tracking_consent=granted");
+  assert.equal(fix.sent.length, 2);
+
+  const res = await beacon("angkon_tracking_consent=denied");
+  assert.equal((await res.json()).reason, "no_consent");
+  assert.equal(fix.sent.length, 2);
+});
+
+test("a paid online order sends Purchase, but not after a decline", async () => {
+  const order = (trackingConsent) => ({
+    _id: "o1", orderNumber: "A-1", total: 3500, customer: { fullName: "Test Buyer" },
+    items: [{ productId: 228001, quantity: 1, price: 3500 }], visitorContext: { trackingConsent },
+  });
+  fix.order = order("denied");
+  await sendVerifiedPurchaseCapi("o1");
+  assert.equal(fix.sent.length, 0);
+
+  fix.order = order("unset");
+  await sendVerifiedPurchaseCapi("o1");
+  assert.equal(fix.sent.length, 1);
+});
+
+test("COD orders, the stored choice and the Pixel loader follow the banner (source checks)", () => {
+  const orders = fs.readFileSync("src/server/orders/services/order-create.service.ts", "utf8");
+  assert.ok(orders.includes('newOrder.paymentMethod === "cod" && trackingConsent !== "denied"'));
+  assert.ok(orders.includes("        trackingConsent,"));
+  assert.ok(fs.readFileSync("src/models/Order.ts", "utf8").includes('trackingConsent: { type: String'));
+  const pixel = fs.readFileSync("src/components/analytics/facebook-pixel.tsx", "utf8");
+  assert.ok(pixel.includes('const isTracking = isEnabled && consentReady && consent !== "denied"'));
+  assert.ok(pixel.includes("if (isTracking) getOrCreateFbc()"));
+});
+
+test("declining removes the Meta cookies that were already set", () => {
+  const writes = [];
+  globalThis.document = { set cookie(v) { writes.push(v); }, get cookie() { return ""; } };
+  globalThis.location = { protocol: "https:", hostname: "www.example.com" };
+  try {
+    consent.writeTrackingConsent("granted");
+    assert.equal(writes.length, 1, "accepting removes nothing");
+
+    consent.writeTrackingConsent("denied");
+    for (const name of ["_fbp", "_fbc"]) {
+      assert.ok(writes.includes(`${name}=; path=/; max-age=0`), `${name} on this host`);
+      assert.ok(writes.includes(`${name}=; path=/; max-age=0; domain=.example.com`), `${name} on the whole site`);
+    }
+  } finally {
+    delete globalThis.document;
+    delete globalThis.location;
+  }
+});
+
+test("an order placed after a decline does not store the Meta cookie ids (source check)", () => {
+  const orders = fs.readFileSync("src/server/orders/services/order-create.service.ts", "utf8");
+  assert.ok(orders.includes('const fbp = trackingConsent === "denied" ? undefined :'));
+  assert.ok(orders.includes('const fbc = trackingConsent === "denied" ? undefined :'));
+});
+
+test("server events carry the public site address, not the container's", async () => {
+  const names = ["NEXT_PUBLIC_SITE_URL", "SITE_URL", "NEXT_PUBLIC_APP_URL", "NEXT_PUBLIC_BASE_URL"];
+  const saved = names.map((name) => process.env[name]);
+  const send = async (siteUrl) => {
+    for (const name of names) delete process.env[name];
+    if (siteUrl) process.env.NEXT_PUBLIC_SITE_URL = siteUrl;
+    // Behind Coolify the app sees its own bind address as the request origin.
+    await relay(
+      new NextRequest("https://0.0.0.0:3000/api/pixel/events", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "https://www.angkon.net", "user-agent": "UnitTest/1.0" },
+        body: JSON.stringify({ name: "PageView", eventId: "pv_address_1", url: "/sale?a=1" }),
+      })
+    );
+    return fix.sent.at(-1)?.event.eventSourceUrl;
+  };
+  try {
+    assert.equal(await send("https://www.angkon.net/"), "https://www.angkon.net/sale?a=1");
+    assert.equal(await send(undefined), "https://www.angkon.net/sale?a=1");
+    assert.equal(await send("http://localhost:3000"), "https://www.angkon.net/sale?a=1");
+  } finally {
+    names.forEach((name, i) => (saved[i] === undefined ? delete process.env[name] : (process.env[name] = saved[i])));
+  }
+});

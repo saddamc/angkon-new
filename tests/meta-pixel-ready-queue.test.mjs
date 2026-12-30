@@ -11,7 +11,7 @@ import { registerHooks } from "node:module";
 const js = (source) => `data:text/javascript,${encodeURIComponent(source)}`;
 globalThis.__capi = { sent: [] };
 const STUBS = {
-  "@/models/Order": js(`export const Order = { findOneAndUpdate: async () => ({
+  "@/models/Order": js(`export const Order = { findById: () => ({ select: () => ({ lean: async () => ({}) }) }), findOneAndUpdate: async () => ({
     orderNumber: "A1", total: 1500, customer: { fullName: "Test Buyer" },
     items: [{ productId: 228016, quantity: 1, price: 1500 }] }) };`),
   "@/server/meta/capi/meta-capi": js(`export async function sendMetaCapiEvent(e) { globalThis.__capi.sent.push(e); }`),
@@ -78,4 +78,28 @@ test("the online Purchase sends contents[].item_price", async () => {
   const [item] = globalThis.__capi.sent[0].customData.contents;
   assert.equal(item.item_price, 1500);
   assert.equal("price" in item, false);
+});
+
+test("the first PageView is also sent to the server, once, with the browser's id", () => {
+  const beacons = [];
+  navigator.sendBeacon = (url) => beacons.push(url);
+  const seen = [];
+  win.addEventListener("angkon_meta_event", (e) => seen.push(e.detail));
+
+  pixel.sendInitialPageView();
+  assert.equal(beacons.length, 0, "nothing to pair with before the script has run");
+
+  win.__angkon_initial_pv_id = "pv_test_1";
+  pixel.sendInitialPageView();
+  pixel.sendInitialPageView();
+  assert.deepEqual(beacons, ["/api/pixel/events"]);
+  assert.equal(seen[0].name, "PageView");
+  assert.equal(seen[0].parameters.eventId, "pv_test_1");
+});
+
+test("the component sends the first PageView on the ready signal, not on script load", () => {
+  // next/script never calls onLoad for an inline script.
+  const source = fs.readFileSync("src/components/analytics/facebook-pixel.tsx", "utf8");
+  assert.match(source, /addEventListener\(PIXEL_READY_EVENT, send\)/);
+  assert.doesNotMatch(source, /onLoad=/);
 });

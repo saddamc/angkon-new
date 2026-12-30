@@ -26,6 +26,8 @@ export interface IOrderVisitorContext {
   clientUserAgent?: string;
   fbp?: string;
   fbc?: string;
+  /** The cookie banner choice when the order was placed. */
+  trackingConsent?: "granted" | "denied" | "unset";
   recordedAt?: Date;
 }
 
@@ -283,6 +285,7 @@ const OrderVisitorContextSchema = new Schema<IOrderVisitorContext>(
     clientUserAgent: { type: String, default: "" },
     fbp: { type: String, default: "" },
     fbc: { type: String, default: "" },
+    trackingConsent: { type: String, enum: ["granted", "denied", "unset"], default: "unset" },
     recordedAt: { type: Date, default: Date.now },
   },
   { _id: false }

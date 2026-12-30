@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { TrackingConsentSettingsButton } from "@/components/analytics/tracking-consent-settings-button";
 import {
   Lock,
   Eye,
@@ -212,6 +213,12 @@ export default function PrivacyPolicyPage() {
                 ? "We use standard browser cookies to remember your shopping bag items, keep you signed in securely, and record anonymous website performance analytics. You can adjust your cookie settings through your browser preferences at any time."
                 : "শপিং ব্যাগে পণ্য সংরক্ষণ, সুরক্ষিত লগইন এবং ওয়েবসাইট পারফরম্যান্স মূল্যায়নে কুকিজ ব্যবহৃত হয়। আপনি যেকোনো সময় ব্রাউজার সেটিংস থেকে তা নিয়ন্ত্রণ করতে পারেন।"}
             </p>
+            <p>
+              {lang === "en"
+                ? "We use Meta (Facebook) advertising cookies and measurement to understand how our ads perform. You can decline them in the cookie banner, and change your choice at any time."
+                : "আমাদের বিজ্ঞাপন কেমন কাজ করছে তা বুঝতে আমরা Meta (Facebook)-এর বিজ্ঞাপন কুকি ব্যবহার করি। কুকি ব্যানারে আপনি তা বন্ধ করতে পারেন, এবং যেকোনো সময় সিদ্ধান্ত বদলাতে পারেন।"}
+            </p>
+            <TrackingConsentSettingsButton label={lang === "en" ? "Cookie settings" : "কুকি সেটিংস"} />
           </section>
 
           {/* Section 5: Data Retention & Customer Rights */}

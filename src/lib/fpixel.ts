@@ -1,4 +1,5 @@
 import { normalizeMetaContentId, normalizeMetaContentIds } from "@/lib/meta/meta-product-id";
+import { readTrackingConsent } from "@/lib/tracking-consent";
 import { getPublicPixelId } from "@/lib/public-env";
 
 export const FB_PIXEL_ID = getPublicPixelId();
@@ -40,6 +41,7 @@ function getActiveTestEventCode(): string | undefined {
 
 export function getOrCreateFbc(): string | undefined {
   if (typeof window === "undefined") return undefined;
+  if (readTrackingConsent() === "denied") return undefined;
   // 1. Check if _fbc cookie already exists
   try {
     const cookieMatch = document.cookie.match(/(?:^|;\s*)_fbc=([^;]+)/);
@@ -185,7 +187,7 @@ export function pageview(eventId?: string): string | undefined {
  * Events can fire before the Pixel script has loaded (a direct load or refresh
  * of a page). They are held here and sent when the script announces itself.
  */
-const PIXEL_READY_EVENT = "meta-pixel-ready";
+export const PIXEL_READY_EVENT = "meta-pixel-ready";
 const pendingPixelEvents: Array<() => void> = [];
 let waitingForPixel = false;
 
@@ -201,6 +203,17 @@ function sendWhenPixelReady(send: () => void) {
     },
     { once: true }
   );
+}
+
+/**
+ * Sends the server copy of the first PageView. The inline Pixel script sends the
+ * browser copy and leaves its event ID on window, so Meta counts the pair once.
+ */
+export function sendInitialPageView(testCode?: string) {
+  const eventId = window.__angkon_initial_pv_id;
+  if (!eventId || window.__angkon_initial_pv_telemetry_sent) return;
+  window.__angkon_initial_pv_telemetry_sent = true;
+  logEventTelemetry("PageView", { eventId }, testCode);
 }
 
 /** Forget held events, for when tracking turns out to be off. */

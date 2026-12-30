@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
-import { pageview, logEventTelemetry, generateEventId, getOrCreateFbc } from "@/lib/fpixel";
+import { pageview, logEventTelemetry, generateEventId, getOrCreateFbc, clearPendingPixelEvents } from "@/lib/fpixel";
 
 export interface PixelConfig {
   enabled: boolean;
@@ -140,7 +140,12 @@ export function FacebookPixel({ initialConfig }: { initialConfig?: PixelConfig |
   useEffect(() => {
     if (typeof window !== "undefined") {
       getOrCreateFbc(); // Instantly capture fbclid from URL and preserve _fbc cookie
-      window.__angkon_meta_enabled = isEnabled;
+      // Left unset until the settings are known, so that early events are held
+      // instead of dropped.
+      if (config) {
+        window.__angkon_meta_enabled = isEnabled;
+        if (!isEnabled) clearPendingPixelEvents();
+      }
       window.__angkon_pixel_events_config = eventsConfig;
       window.__angkon_meta_test_code = testEventCode || undefined;
 
@@ -157,7 +162,7 @@ export function FacebookPixel({ initialConfig }: { initialConfig?: PixelConfig |
         }
       }
     }
-  }, [isEnabled, eventsConfig, testEventCode]);
+  }, [isEnabled, config, eventsConfig, testEventCode]);
 
   // If master tracking is paused or pixel ID is empty, completely suppress script
   if (!isEnabled || !safePixelId) {
@@ -199,6 +204,7 @@ export function FacebookPixel({ initialConfig }: { initialConfig?: PixelConfig |
                    }`
                 : ""
             }
+            window.dispatchEvent(new Event('meta-pixel-ready'));
           `,
         }}
         onLoad={() => {

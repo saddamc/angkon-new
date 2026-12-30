@@ -347,10 +347,12 @@ export function normalizePixelSettings(raw: unknown, tenantId = DEFAULT_TENANT_I
         : undefined,
     metaOwnershipConfirmedBy:
       typeof source.metaOwnershipConfirmedBy === "string" ? source.metaOwnershipConfirmedBy : undefined,
+    // Env-first: a token set in Coolify wins, so an old saved one can never hide it.
     capiAccessToken:
-      typeof source.capiAccessToken === "string" && source.capiAccessToken.trim()
+      envMeta.capiAccessToken ||
+      (typeof source.capiAccessToken === "string"
         ? decryptTokenString(source.capiAccessToken.trim())
-        : envMeta.capiAccessToken,
+        : ""),
     marketingApiAccessToken:
       typeof source.marketingApiAccessToken === "string" && source.marketingApiAccessToken.trim()
         ? decryptTokenString(source.marketingApiAccessToken.trim())

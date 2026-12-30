@@ -21,6 +21,7 @@ const TSX_LOADER_FILES = new Set([
   "meta-capi-ip-useragent-pairing.test.mjs",
   "meta-token-encryption-at-rest.test.mjs",
   "cart-stock-reconcile.test.mjs",
+  "capi-token-env-first.test.mjs",
 ]);
 const testDir = path.resolve(process.cwd(), "tests");
 const files = fs

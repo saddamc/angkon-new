@@ -182,6 +182,33 @@ export function pageview(eventId?: string): string | undefined {
 }
 
 /**
+ * Events can fire before the Pixel script has loaded (a direct load or refresh
+ * of a page). They are held here and sent when the script announces itself.
+ */
+const PIXEL_READY_EVENT = "meta-pixel-ready";
+const pendingPixelEvents: Array<() => void> = [];
+let waitingForPixel = false;
+
+function sendWhenPixelReady(send: () => void) {
+  if (pendingPixelEvents.length < 50) pendingPixelEvents.push(send);
+  if (waitingForPixel) return;
+  waitingForPixel = true;
+  window.addEventListener(
+    PIXEL_READY_EVENT,
+    () => {
+      waitingForPixel = false;
+      pendingPixelEvents.splice(0).forEach((run) => run());
+    },
+    { once: true }
+  );
+}
+
+/** Forget held events, for when tracking turns out to be off. */
+export function clearPendingPixelEvents() {
+  pendingPixelEvents.length = 0;
+}
+
+/**
  * Fires custom or standard events with parameters and optional eventID for Meta CAPI deduplication.
  */
 export function event(
@@ -199,6 +226,11 @@ export function event(
     if (name === "AddToCart" && (cfg.trackAddToCart === false || (cfg as Record<string, unknown>).addToCart === false)) return;
     if (name === "InitiateCheckout" && (cfg.trackInitiateCheckout === false || (cfg as Record<string, unknown>).initiateCheckout === false)) return;
     if (name === "Purchase" && (cfg.trackPurchase === false || (cfg as Record<string, unknown>).purchase === false)) return;
+  }
+  if (typeof window !== "undefined" && typeof window.fbq !== "function") {
+    // Re-running later applies the same enabled and per-event checks again.
+    sendWhenPixelReady(() => event(name, options, eventId));
+    return;
   }
   if (typeof window !== "undefined" && typeof window.fbq === "function") {
     const testCode = getActiveTestEventCode();

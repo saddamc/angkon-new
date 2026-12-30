@@ -63,7 +63,7 @@ export async function sendVerifiedPurchaseCapi(
         contents: claimed.items.map((it) => ({
           id: String(it.productId),
           quantity: it.quantity,
-          price: it.price,
+          item_price: it.price,
         })),
       },
     });

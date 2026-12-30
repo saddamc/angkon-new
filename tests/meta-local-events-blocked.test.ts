@@ -54,5 +54,5 @@ test("browser events from a development copy are not stored", () => {
 
 test("the Meta pixel loads only on the live site", () => {
   const layout = read("src/app/layout.tsx");
-  assert.ok(layout.includes("{isProductionEnvironment() && <FacebookPixel initialConfig={pixelSettings} />}"));
+  assert.ok(layout.includes("{isProductionEnvironment() && <FacebookPixel initialConfig={toPublicPixelConfig(pixelSettings)} />}"));
 });

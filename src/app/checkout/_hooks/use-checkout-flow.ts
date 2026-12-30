@@ -206,8 +206,10 @@ export function useCheckoutFlow() {
   const shippingFee = effectiveShippingFee;
 
   // Track InitiateCheckout on checkout mount
+  const checkoutTrackedRef = useRef(false);
   useEffect(() => {
-    if (items.length > 0) {
+    if (!checkoutTrackedRef.current && items.length > 0) {
+      checkoutTrackedRef.current = true;
       trackInitiateCheckout({
         num_items: items.reduce((acc, i) => acc + i.quantity, 0),
         value: subtotal,
@@ -215,8 +217,7 @@ export function useCheckoutFlow() {
         content_ids: items.map((i) => i.productId),
       });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [items, subtotal]);
 
   // Restore coupon from localStorage or Cart on mount
   useEffect(() => {

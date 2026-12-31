@@ -224,7 +224,10 @@ export function FacebookPixel({ initialConfig }: { initialConfig?: PixelConfig |
         />
       </Suspense>
 
-      {/* Meta Pixel Base Initialization */}
+      {/* Meta Pixel Base Initialization. FacebookPixelNavigationTracker sends the
+          PageView of later pages with the id its server copy uses, so Meta's own
+          page-move PageView is off (disablePushState), and ours may repeat
+          (allowDuplicatePageViews), or Meta's script would drop it. */}
       <Script
         id="facebook-pixel"
         strategy="afterInteractive"
@@ -239,6 +242,8 @@ export function FacebookPixel({ initialConfig }: { initialConfig?: PixelConfig |
             s.parentNode.insertBefore(t,s)}(window, document,'script',
             'https://connect.facebook.net/en_US/fbevents.js');
             var initialPvId = 'pv_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9);
+            fbq.disablePushState = true;
+            fbq.allowDuplicatePageViews = true;
             fbq('set', 'autoConfig', false, '${safePixelId}');
             fbq('init', '${safePixelId}');
             ${

@@ -103,3 +103,14 @@ test("the component sends the first PageView on the ready signal, not on script 
   assert.match(source, /addEventListener\(PIXEL_READY_EVENT, send\)/);
   assert.doesNotMatch(source, /onLoad=/);
 });
+
+test("Later page views are sent once, with our own event id", () => {
+  const source = fs.readFileSync("src/components/analytics/facebook-pixel.tsx", "utf8");
+  const init = source.indexOf("fbq('init'");
+  // Meta's script sends its own PageView on page moves unless this is set...
+  const noAuto = source.indexOf("fbq.disablePushState = true");
+  // ...and drops ours as a repeat unless this is set. One without the other loses page views.
+  const allowOurs = source.indexOf("fbq.allowDuplicatePageViews = true");
+  assert.ok(noAuto > 0 && noAuto < init, "disablePushState must be set before init");
+  assert.ok(allowOurs > 0 && allowOurs < init, "allowDuplicatePageViews must be set before init");
+});

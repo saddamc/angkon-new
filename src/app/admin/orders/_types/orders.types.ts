@@ -11,6 +11,7 @@
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CourierSettings } from "@/lib/courier/tracking";
+import type { ParcelIssue, ParcelRecipient } from "@/server/courier/core/parcel-check";
 
 export interface WCLineItem {
   id?: number | string;
@@ -411,6 +412,16 @@ export interface CreateShipmentOptions {
   };
   allowCodFallback?: boolean;
   confirmLiveBooking?: boolean;
+  /** The amount shown to the admin; the server refuses to send another one. */
+  expectedCodAmount?: number;
+  confirmSecondParcel?: boolean;
+}
+
+/** The server's answer to "can this order be sent now?" (GET …/shipment). */
+export interface BookingCheckUI {
+  issues: ParcelIssue[];
+  secondParcel: string | null;
+  recipient: ParcelRecipient | null;
 }
 
 export interface OrderParcelWeightSummaryUI {

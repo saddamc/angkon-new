@@ -35,7 +35,8 @@ describe("Steadfast Status Mapping & Reconciliation Engine", () => {
     assert.equal(mapSteadfastStatus("cancelled"), "cancelled");
     assert.equal(mapSteadfastStatus("canceled"), "cancelled");
     assert.equal(mapSteadfastStatus("cancel"), "cancelled");
-    assert.equal(mapSteadfastStatus("cancelled_approval_pending"), "cancelled");
+    // The rider's word only: Steadfast has not confirmed it yet.
+    assert.equal(mapSteadfastStatus("cancelled_approval_pending"), "delivery_failed");
   });
 
   it("evaluateShipmentTransition: default call blocks transition from cancelled (backward compat)", () => {

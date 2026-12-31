@@ -76,8 +76,30 @@ export function buildRecipientAddress(parts: Array<string | null | undefined>): 
     .map((part) => String(part ?? "").trim())
     .filter(Boolean)
     .join(", ")
-    .replace(/\s+/g, " ")
-    .slice(0, 250);
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Last check before a parcel leaves the server, for every caller. An amount that
+ * is not a number is refused: sent as 0, the parcel would be given away.
+ */
+export function findParcelInputError(input: {
+  recipientName: string;
+  recipientPhone: string;
+  recipientAddress: string;
+  codAmount: number;
+}): string | null {
+  if (!String(input.recipientName ?? "").trim()) return "Recipient name is required.";
+  if (!normalizeBdPhone(input.recipientPhone)) {
+    return "Recipient phone must be a valid 11-digit Bangladeshi mobile number.";
+  }
+  if (buildRecipientAddress([input.recipientAddress]).length < 10) {
+    return "Recipient address is too short for a courier booking.";
+  }
+  if (!Number.isFinite(input.codAmount) || input.codAmount < 0 || input.codAmount > 1_000_000) {
+    return "The amount to collect (COD) is not a correct number.";
+  }
+  return null;
 }
 
 export function mapSteadfastStatus(raw: unknown): ShipmentStatus {
@@ -88,20 +110,29 @@ export function mapSteadfastStatus(raw: unknown): ShipmentStatus {
 
   switch (status) {
     case "delivered":
-    case "delivered_approval_pending":
       return "delivered";
     case "partial_delivered":
-    case "partial_delivered_approval_pending":
       return "partial_delivered";
+    // *_approval_pending is the rider's word. Steadfast can still reverse it,
+    // so nothing is settled (COD, stock, return) until the final status.
+    case "delivered_approval_pending":
+    case "partial_delivered_approval_pending":
+      return "out_for_delivery";
+    case "cancelled_approval_pending":
+      return "delivery_failed";
     case "cancelled":
     case "canceled":
     case "cancel":
-    case "cancelled_approval_pending":
       return "cancelled";
+    case "cancelled_return_received":
+      return "returned";
     case "hold":
     case "on_hold":
       return "delivery_failed";
     case "delivery_failed":
+      return "delivery_failed";
+    // Lost or damaged: someone has to contact Steadfast.
+    case "exceptional":
       return "delivery_failed";
     case "in_review":
       return "in_review";
@@ -136,8 +167,24 @@ export function mapSteadfastStatus(raw: unknown): ShipmentStatus {
     case "none":
       return "not_booked";
     default:
+      // Steadfast spells it "proccessing", so match the start of the word only.
+      if (status.startsWith("cancelled_return_")) return "return_initiated";
+      if (status.startsWith("partial_delivered_return_")) return "partial_delivered";
       return status ? "unknown" : "not_booked";
   }
+}
+
+/**
+ * True when a tracking message shows the parcel is with the courier. Steadfast
+ * has no "in transit" status: a parcel on the road stays "pending", and only
+ * its history says that a hub or a rider has it.
+ */
+export function isMovementMessage(text: unknown): boolean {
+  const message = String(text ?? "");
+  if (/pick-?up (request|rider|man)|rider .*pick-?up/i.test(message)) return false;
+  return /\bhub\b|warehouse|received (at|by)|picked up|in transit|on the way|out for delivery|dispatched|sent to|arrived|transferred|\brider\b|delivery ?man/i.test(
+    message
+  );
 }
 
 /** True when the courier physically picks up the parcel or puts it in transit. */
@@ -281,7 +328,11 @@ export function evaluateShipmentTransition(
   }
 
   // 5. Forward delivery regressions protection:
-  // Once in out_for_delivery, cannot regress to booked, pickup_pending, picked_up, in_transit
+  // Once in out_for_delivery, cannot regress to booked, pickup_pending, picked_up, in_transit.
+  // Only the courier's own API may take back a rider's delivery claim.
+  if (normCurrent === "out_for_delivery" && normTarget === "in_transit" && options?.isCourierVerifiedSync) {
+    return { allowed: true, reason: "courier_reversed_delivery_claim" };
+  }
   if (
     normCurrent === "out_for_delivery" &&
     ["booked", "pickup_pending", "picked_up", "in_transit"].includes(normTarget)

@@ -14,7 +14,8 @@ import { mockSteadfastProvider } from "../mock/steadfast";
 import { getCourierModeConfig, isLocalTestOrder, type CourierMode } from "./courier-mode";
 import { pathaoAdapter } from "../providers/pathao";
 import { redxAdapter } from "../providers/redx";
-import { buildRecipientAddress, normalizeBdPhone, SHIPMENT_STATUSES } from "../providers/steadfast/utils";
+import { normalizeBdPhone, SHIPMENT_STATUSES } from "../providers/steadfast/utils";
+import { bookingSnapshot, findSecondParcel } from "./booking-check";
 import { serializeShipment } from "./serialize";
 import { getCourierSettings } from "../settings";
 import {
@@ -23,6 +24,12 @@ import {
   type ApiCourierProvider,
   type CourierSettings,
 } from "@/lib/courier/tracking";
+import {
+  checkParcel,
+  describeIssues,
+  parcelAddress,
+  type ParcelIssue,
+} from "./parcel-check";
 import type {
   CourierAdapter,
   CourierErrorCode,
@@ -142,6 +149,10 @@ export class CourierService {
     allowCodFallback?: boolean;
     providerMeta?: CourierProviderMeta;
     confirmLiveBooking?: boolean;
+    /** The COD the admin saw. Booking stops when the order now needs another amount. */
+    expectedCodAmount?: number;
+    /** The admin checked that another parcel to the same phone is not a repeat. */
+    confirmSecondParcel?: boolean;
     actor: string;
     tenantId: string;
     ip: string;
@@ -155,7 +166,7 @@ export class CourierService {
         orderStatus: string;
         codAmount: number;
       }
-    | { ok: false; status: number; code: string; error: string }
+    | { ok: false; status: number; code: string; error: string; issues?: ParcelIssue[] }
   > {
     const startedAt = Date.now();
     const settings = await getCourierSettings();
@@ -320,108 +331,77 @@ export class CourierService {
       };
     }
 
-    // Inline audited recipient update if provided.
-    if (args.recipient && typeof args.recipient === "object") {
-      const rec = args.recipient;
-      const nextName =
-        typeof rec.fullName === "string" && rec.fullName.trim()
-          ? rec.fullName.trim().slice(0, 100)
-          : order.customer.fullName;
-      const nextRawPhone =
-        typeof rec.phone === "string" && rec.phone.trim() ? rec.phone.trim() : order.customer.phone;
-      const nextNormPhone = normalizeBdPhone(nextRawPhone);
-      if (!nextNormPhone) {
+    // The recipient as the parcel would get it, with the edits from the booking window.
+    const edited = (key: string, current: string) => {
+      const value = args.recipient?.[key];
+      return typeof value === "string" ? value.trim() : current;
+    };
+    const customer = {
+      fullName: edited("fullName", order.customer.fullName),
+      phone: edited("phone", order.customer.phone),
+      address: edited("address", order.customer.address),
+      city: edited("city", order.customer.city),
+      district: edited("district", order.customer.district),
+    };
+    const { postalCode } = order.customer;
+
+    const note =
+      typeof args.note === "string" && args.note.trim()
+        ? args.note.trim()
+        : settings.defaultParcelNote || "";
+
+    // A wrong parcel costs money: stop here with every problem, before anything
+    // is saved or sent.
+    const issues = checkParcel(
+      {
+        orderNumber: order.orderNumber,
+        customer: { ...customer, postalCode },
+        items: order.items,
+        discount: order.discount,
+        shippingFee: order.shippingFee,
+        total: order.total,
+        paidAmount: order.paidAmount,
+        paymentStatus: order.paymentStatus,
+        cancellationRequest: order.cancellationRequest,
+      },
+      note
+    );
+    if (issues.length > 0) {
+      return {
+        ok: false,
+        status: 422,
+        code: "PARCEL_NOT_READY",
+        error: describeIssues(issues),
+        issues,
+      };
+    }
+    const phone = normalizeBdPhone(customer.phone) as string;
+    const address = parcelAddress({ ...customer, postalCode });
+
+    // Rules 4, 5, 6: Compute collectible COD strictly from backend financials.
+    const financials = computeOrderFinancials(order);
+    const codAmount = financials.codAmountToCollect;
+
+    // The admin agreed to the amount on the screen, not to a newer one.
+    if (args.expectedCodAmount !== undefined && Math.abs(args.expectedCodAmount - codAmount) > 0.5) {
+      return {
+        ok: false,
+        status: 409,
+        code: "COD_CHANGED",
+        error: `Not sent to Steadfast. The amount to collect changed from ৳${args.expectedCodAmount.toLocaleString("en-US")} to ৳${codAmount.toLocaleString("en-US")}. Close this window, check the order, and book again.`,
+      };
+    }
+
+    if (args.confirmSecondParcel !== true) {
+      const secondParcel = await findSecondParcel(order, phone, modeConfig.mode);
+      if (secondParcel) {
         return {
           ok: false,
-          status: 422,
-          code: "validation",
-          error: "Recipient phone must be a valid 11-digit Bangladeshi mobile number.",
+          status: 409,
+          code: "SECOND_PARCEL",
+          error: `Not sent to Steadfast. ${secondParcel}`,
         };
       }
-      const nextAddress =
-        typeof rec.address === "string" && rec.address.trim()
-          ? rec.address.trim().slice(0, 220)
-          : order.customer.address;
-      const nextCity =
-        typeof rec.city === "string" ? rec.city.trim().slice(0, 80) : order.customer.city;
-      const nextDistrict =
-        typeof rec.district === "string"
-          ? rec.district.trim().slice(0, 80)
-          : order.customer.district;
-
-      const changed =
-        nextName !== order.customer.fullName ||
-        nextNormPhone !== normalizeBdPhone(order.customer.phone) ||
-        nextAddress !== order.customer.address ||
-        nextCity !== order.customer.city ||
-        nextDistrict !== order.customer.district;
-
-      if (changed) {
-        const prevCustomer = { ...order.customer };
-        order.customer.fullName = nextName;
-        order.customer.phone = nextNormPhone;
-        order.customer.address = nextAddress;
-        order.customer.city = nextCity;
-        order.customer.district = nextDistrict;
-        await Order.updateOne(
-          { _id: order._id },
-          {
-            $set: {
-              "customer.fullName": nextName,
-              "customer.phone": nextNormPhone,
-              "customer.address": nextAddress,
-              "customer.city": nextCity,
-              "customer.district": nextDistrict,
-            },
-          }
-        );
-        try {
-          await AdminAuditLog.create({
-            tenantId: args.tenantId,
-            actor: args.actor,
-            action: "order.recipient.update",
-            targetType: "order",
-            targetId: order.orderNumber,
-            before: prevCustomer,
-            after: {
-              fullName: nextName,
-              phone: nextNormPhone,
-              address: nextAddress,
-              city: nextCity,
-              district: nextDistrict,
-            },
-            ip: args.ip,
-            userAgent: args.userAgent,
-          });
-        } catch (auditErr) {
-          console.warn("Admin audit log write failed:", auditErr);
-        }
-      }
-    }
-
-    const phone = normalizeBdPhone(order.customer.phone);
-    if (!phone) {
-      return {
-        ok: false,
-        status: 422,
-        code: "validation",
-        error: "Recipient phone must be a valid 11-digit Bangladeshi mobile number.",
-      };
-    }
-
-    const address = buildRecipientAddress([
-      order.customer.address,
-      order.customer.city,
-      order.customer.district,
-      order.customer.postalCode,
-    ]);
-    if (address.length < 10) {
-      return {
-        ok: false,
-        status: 422,
-        code: "validation",
-        error: "Recipient address is too short for a courier booking.",
-      };
     }
 
     // Courier-specific weight & manual estimate validation
@@ -486,10 +466,6 @@ export class CourierService {
       }
     }
 
-    // Rules 4, 5, 6: Compute collectible COD strictly from backend financials.
-    const financials = computeOrderFinancials(order);
-    const codAmount = financials.codAmountToCollect;
-
     if (codAmount > 0 && !settings.codEnabled) {
       return {
         ok: false,
@@ -520,6 +496,52 @@ export class CourierService {
       };
     }
 
+    // Everything passed: save the recipient edits, with an audit record.
+    if (
+      customer.fullName !== order.customer.fullName ||
+      phone !== normalizeBdPhone(order.customer.phone) ||
+      customer.address !== order.customer.address ||
+      customer.city !== order.customer.city ||
+      customer.district !== order.customer.district
+    ) {
+      const previous = {
+        fullName: order.customer.fullName,
+        phone: order.customer.phone,
+        address: order.customer.address,
+        city: order.customer.city,
+        district: order.customer.district,
+      };
+      const next = { ...customer, phone };
+      Object.assign(order.customer, next);
+      await Order.updateOne(
+        { _id: order._id },
+        {
+          $set: {
+            "customer.fullName": next.fullName,
+            "customer.phone": next.phone,
+            "customer.address": next.address,
+            "customer.city": next.city,
+            "customer.district": next.district,
+          },
+        }
+      );
+      try {
+        await AdminAuditLog.create({
+          tenantId: args.tenantId,
+          actor: args.actor,
+          action: "order.recipient.update",
+          targetType: "order",
+          targetId: order.orderNumber,
+          before: previous,
+          after: next,
+          ip: args.ip,
+          userAgent: args.userAgent,
+        });
+      } catch (auditErr) {
+        console.warn("Admin audit log write failed:", auditErr);
+      }
+    }
+
     // Rule 7 & 8: Atomically claim booking_in_progress on Order before external call.
     // A stale in-progress lock older than 45s (e.g. from an aborted lambda) is safe to reclaim.
     const staleLockCutoff = new Date(Date.now() - 45_000);
@@ -544,11 +566,21 @@ export class CourierService {
       };
     }
 
-    const note = (
-      typeof args.note === "string" && args.note.trim()
-        ? args.note.trim()
-        : settings.defaultParcelNote || ""
-    ).slice(0, 200);
+    // The checks above read the order before it was locked. If it was cancelled,
+    // paid or edited in between, they no longer hold.
+    if (bookingSnapshot(claimedOrder) !== bookingSnapshot(order)) {
+      await Order.updateOne(
+        { _id: order._id, shipmentBookingState: "booking_in_progress" },
+        { $set: { shipmentBookingState: "not_booked" } }
+      );
+      return {
+        ok: false,
+        status: 409,
+        code: "ORDER_CHANGED",
+        error:
+          "Not sent to Steadfast. The order was changed while it was being booked. Check the order and book again.",
+      };
+    }
 
     // Booking epoch: failed retries reuse the same key, while a cancelled
     // consignment increments the epoch so the new parcel gets its own record.
@@ -557,13 +589,19 @@ export class CourierService {
       provider,
       status: "cancelled",
     });
-    const idempotencyKey = `${order.orderNumber}:${provider}:${priorCancelledBookings + 1}`;
+    const bookingNumber = priorCancelledBookings + 1;
+    const idempotencyKey = `${order.orderNumber}:${provider}:${bookingNumber}`;
+    // Steadfast refuses an invoice it has seen, also after a cancellation. A
+    // failed booking keeps its invoice, so a retry cannot create a second parcel.
+    const invoice =
+      bookingNumber > 1 ? `${order.orderNumber}-R${bookingNumber}` : order.orderNumber;
     let shipment: IShipment;
 
     try {
       shipment = await Shipment.create({
         orderId: order._id,
         orderNumber: order.orderNumber,
+        invoice,
         provider,
         mode: modeConfig.mode,
         isMock: modeConfig.isMock,
@@ -606,6 +644,7 @@ export class CourierService {
           {
             $set: {
               status: "pending",
+              invoice,
               mode: modeConfig.mode,
               isMock: modeConfig.isMock,
               confirmedByAdmin: modeConfig.isLive && Boolean(args.confirmLiveBooking),
@@ -660,6 +699,7 @@ export class CourierService {
 
     const result = await adapter.createShipment({
       orderNumber: order.orderNumber,
+      invoice,
       recipientName: order.customer.fullName,
       recipientPhone: phone,
       recipientAddress: address,

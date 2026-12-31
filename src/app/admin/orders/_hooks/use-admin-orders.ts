@@ -14,6 +14,7 @@ import type {
   CourierOverviewData,
   ApiCourierKey,
   CreateShipmentOptions,
+  BookingCheckUI,
   OrdersSummaryStats,
   OrderDetailsPayload,
   ComputedOrderFinancialsUI,
@@ -107,6 +108,7 @@ export function useAdminOrders() {
     code?: string;
     reason?: string;
   } | null>(null);
+  const [shipmentCheck, setShipmentCheck] = useState<BookingCheckUI | null>(null);
   const [shipmentFinancials, setShipmentFinancials] =
     useState<ComputedOrderFinancialsUI | null>(null);
   const [shipmentWeightData, setShipmentWeightData] =
@@ -513,6 +515,8 @@ export function useAdminOrders() {
           `Call confirmed, but the order could not be moved to Confirmed: ${body.statusUpdate.data?.error || "check the order"}`,
           "error"
         );
+      } else if (body?.statusUpdate?.data?.autoBook?.error) {
+        showToast(`Order #${orderId} confirmed. ${body.statusUpdate.data.autoBook.error}`, "error");
       } else if (body?.statusUpdate?.data?.autoBook?.booked) {
         showToast(`Order #${orderId} confirmed by phone and booked with the courier`, "success");
       } else {
@@ -574,6 +578,8 @@ export function useAdminOrders() {
           `Order #${orderId} cancelled, but refund needs attention: ${body.refundResult.error || "failed"}`,
           "error"
         );
+      } else if (body?.autoBook?.error) {
+        showToast(`Order #${orderId} updated. ${body.autoBook.error}`, "error");
       } else if (body?.autoBook?.booked) {
         showToast(
           `Order #${orderId} updated & auto-booked via ${getCourierLabel(body.autoBook.courier)} (${body.autoBook.trackingCode || "active"})`,
@@ -959,6 +965,9 @@ export function useAdminOrders() {
         setShipments(Array.isArray(data.shipments) ? data.shipments : []);
         setShipmentConfigured(Boolean(data.configured));
         setShipmentEligibility(data.eligibility || null);
+        setShipmentCheck(
+          data.bookingCheck ? { ...data.bookingCheck, recipient: data.recipient ?? null } : null
+        );
         setShipmentFinancials(data.financials || null);
         setShipmentWeightData(data.weightSummary || null);
         setShipmentPackagingPresets(
@@ -988,6 +997,7 @@ export function useAdminOrders() {
       setShipments([]);
       setShipmentError(null);
       setShipmentEligibility(null);
+      setShipmentCheck(null);
       setShipmentFinancials(null);
       setShipmentWeightData(null);
       setShipmentPackagingPresets([]);
@@ -1016,6 +1026,8 @@ export function useAdminOrders() {
             ...(options?.providerMeta ? { providerMeta: options.providerMeta } : {}),
             ...(options?.allowCodFallback ? { allowCodFallback: true } : {}),
             ...(options?.confirmLiveBooking ? { confirmLiveBooking: true } : {}),
+            ...(options?.confirmSecondParcel ? { confirmSecondParcel: true } : {}),
+            expectedCodAmount: options?.expectedCodAmount,
           }),
         });
         const data = await res.json().catch(() => ({}));
@@ -1529,6 +1541,7 @@ export function useAdminOrders() {
     shipments,
     shipmentConfigured,
     shipmentEligibility,
+    shipmentCheck,
     shipmentFinancials,
     shipmentWeightData,
     shipmentPackagingPresets,

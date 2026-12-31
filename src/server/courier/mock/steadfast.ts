@@ -15,6 +15,7 @@ import {
   mapSteadfastStatus,
   normalizeBdPhone,
   buildRecipientAddress,
+  findParcelInputError,
   type ShipmentStatus,
 } from "../providers/steadfast/utils";
 import type {
@@ -170,31 +171,13 @@ export class MockSteadfastProvider implements CourierAdapter {
       };
     }
 
-    // 2. Validate Bangladeshi phone number format
-    const phone = normalizeBdPhone(input.recipientPhone);
-    if (!phone) {
-      return {
-        ok: false,
-        error: {
-          code: "validation",
-          message: "Recipient phone must be a valid 11-digit Bangladeshi mobile number.",
-        },
-      };
-    }
-
-    // 3. Validate recipient address length
+    // 2. The same last check as the live adapter
+    const inputError = findParcelInputError(input);
+    if (inputError) return { ok: false, error: { code: "validation", message: inputError } };
+    const phone = normalizeBdPhone(input.recipientPhone) as string;
     const address = buildRecipientAddress([input.recipientAddress]);
-    if (address.length < 10) {
-      return {
-        ok: false,
-        error: {
-          code: "validation",
-          message: "Recipient address is too short for a courier booking.",
-        },
-      };
-    }
 
-    // 4. Duplicate prevention within mock store
+    // 3. Duplicate prevention within mock store
     for (const item of this.mockStore.values()) {
       if (item.orderNumber === input.orderNumber && !["cancelled", "returned", "failed"].includes(item.status)) {
         return {
@@ -207,7 +190,7 @@ export class MockSteadfastProvider implements CourierAdapter {
       }
     }
 
-    // 5. Generate deterministic mock consignment & tracking codes
+    // 4. Generate deterministic mock consignment & tracking codes
     const timestamp = Date.now().toString().slice(-6);
     const rand = Math.floor(1000 + Math.random() * 9000);
     const consignmentId = `MOCK-CID-${input.orderNumber}-${rand}`;

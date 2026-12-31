@@ -4,19 +4,17 @@ import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import { getTrackView } from "@/lib/courier/track-view";
 import { getPaymentMethodLabel } from "@/lib/payment-methods";
 import {
   Search,
   Package,
   Truck,
   CheckCircle2,
-  Clock,
   ExternalLink,
   AlertCircle,
   Loader2,
   ShieldCheck,
-  MapPin,
-  Calendar,
 } from "lucide-react";
 
 interface TrackingData {
@@ -45,11 +43,6 @@ interface TrackingData {
     quantity: number;
     price: number;
     image: string | null;
-  }>;
-  events?: Array<{
-    status: string;
-    note?: string;
-    at: string;
   }>;
 }
 
@@ -121,26 +114,15 @@ function TrackForm() {
     void fetchTracking(orderNumber, phone);
   };
 
-  // Determine stage in progress
-  const getStageStatus = () => {
-    if (!data) return 0;
-    const s = (data.shipmentStatus || "").toLowerCase();
-    const ord = (data.orderStatus || "").toLowerCase();
-    if (s === "delivered" || ord === "delivered") return 4;
-    if (["in_transit", "out_for_delivery", "picked_up"].includes(s)) return 3;
-    if (data.trackingCode || s === "in_review" || s === "hold" || ["confirmed", "processing"].includes(ord)) return 2;
-    return 1;
-  };
-
-  const currentStage = getStageStatus();
+  const { stage: currentStage, notice } = data ? getTrackView(data) : { stage: 0, notice: null };
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
       <div className="text-center mb-8">
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
           Track Your Order
         </h1>
-        <p className="mt-2 text-sm text-stone-600">
+        <p className="mt-2 text-sm text-white/80">
           Enter your order number and billing phone number to see live courier tracking and delivery updates.
         </p>
       </div>
@@ -216,41 +198,59 @@ function TrackForm() {
               </div>
             </div>
 
-            {/* Stepper */}
-            <div className="pt-6 pb-2">
-              <div className="grid grid-cols-4 gap-2 text-center">
-                {[
-                  { stage: 1, label: "Order Placed", icon: Package },
-                  { stage: 2, label: "Confirmed", icon: ShieldCheck },
-                  { stage: 3, label: "In Transit", icon: Truck },
-                  { stage: 4, label: "Delivered", icon: CheckCircle2 },
-                ].map((st) => {
-                  const isCompleted = currentStage >= st.stage;
-                  const isCurrent = currentStage === st.stage;
-                  const Icon = st.icon;
-                  return (
-                    <div key={st.stage} className="flex flex-col items-center">
-                      <div
-                        className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold transition ${
-                          isCompleted
-                            ? "bg-purple-700 text-white shadow-xs"
-                            : "border-2 border-stone-200 bg-stone-50 text-stone-400"
-                        } ${isCurrent ? "ring-4 ring-purple-100" : ""}`}
-                      >
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <span
-                        className={`mt-2 text-xs font-semibold ${
-                          isCompleted ? "text-stone-900" : "text-stone-400"
-                        }`}
-                      >
-                        {st.label}
-                      </span>
-                    </div>
-                  );
-                })}
+            {notice && (
+              <div
+                className={`mt-5 flex items-start gap-3 rounded-xl border p-4 ${
+                  currentStage === 0
+                    ? "border-rose-200 bg-rose-50 text-rose-900"
+                    : "border-amber-200 bg-amber-50 text-amber-900"
+                }`}
+              >
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-bold">{notice.title}</p>
+                  <p className="mt-0.5 text-sm">{notice.text}</p>
+                </div>
               </div>
-            </div>
+            )}
+
+            {/* Stepper */}
+            {currentStage > 0 && (
+              <div className="pt-6 pb-2">
+                <div className="grid grid-cols-4 gap-2 text-center">
+                  {[
+                    { stage: 1, label: "Order Placed", icon: Package },
+                    { stage: 2, label: "Confirmed", icon: ShieldCheck },
+                    { stage: 3, label: "In Transit", icon: Truck },
+                    { stage: 4, label: "Delivered", icon: CheckCircle2 },
+                  ].map((st) => {
+                    const isCompleted = currentStage >= st.stage;
+                    const isCurrent = currentStage === st.stage;
+                    const Icon = st.icon;
+                    return (
+                      <div key={st.stage} className="flex flex-col items-center">
+                        <div
+                          className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold transition ${
+                            isCompleted
+                              ? "bg-purple-700 text-white shadow-xs"
+                              : "border-2 border-stone-200 bg-stone-50 text-stone-400"
+                          } ${isCurrent ? "ring-4 ring-purple-100" : ""}`}
+                        >
+                          <Icon className="h-5 w-5" />
+                        </div>
+                        <span
+                          className={`mt-2 text-xs font-semibold ${
+                            isCompleted ? "text-stone-900" : "text-stone-400"
+                          }`}
+                        >
+                          {st.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Courier Dispatch Badge & Live Tracking Link */}
             {data.trackingCode && (

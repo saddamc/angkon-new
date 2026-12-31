@@ -1,6 +1,7 @@
 ﻿import { NextResponse } from "next/server";
 import { Order } from "@/models/Order";
 import { Shipment } from "@/models/Shipment";
+import { getTrackView } from "@/lib/courier/track-view";
 import { getCourierTrackingUrl } from "@/lib/courier/tracking";
 import { withPublicRoute } from "@/server/http";
 import { clientIp, rateLimit } from "@/server/security/rate-limit";
@@ -75,7 +76,7 @@ export const GET = withPublicRoute(
       paidAmount?: number;
       billing?: { phone?: string; first_name?: string; last_name?: string; city?: string };
       shipping?: { phone?: string; city?: string };
-      customer?: { phone?: string; fullName?: string };
+      customer?: { phone?: string; fullName?: string; city?: string; district?: string };
       items?: Array<{ name?: string; title?: string; quantity?: number; price?: number; total?: number; image?: { src?: string } | string }>;
       line_items?: Array<{ name?: string; title?: string; quantity?: number; price?: number; total?: number; image?: { src?: string } | string }>;
     } | null;
@@ -149,17 +150,23 @@ export const GET = withPublicRoute(
 
     const total = Number(order.total || 0);
     const paidAmount = Number(order.paidAmount || (order.paymentStatus === "paid" ? total : 0));
-    const outstandingCod = order.paymentStatus === "paid" ? 0 : Math.max(0, total - paidAmount);
+    const orderStatus = order.orderStatus || order.status || "pending";
+    const shipmentStatus =
+      order.shipmentStatus || (activeShipment ? activeShipment.status : "not_booked");
+    // Stage 0: cancelled or returned, so the rider collects nothing.
+    const isClosed = getTrackView({ orderStatus, shipmentStatus }).stage === 0;
+    const outstandingCod =
+      isClosed || order.paymentStatus === "paid" ? 0 : Math.max(0, total - paidAmount);
 
     return NextResponse.json({
       ok: true,
       tracking: {
         orderNumber: order.orderNumber,
         createdAt: order.createdAt,
-        orderStatus: order.orderStatus || order.status || "pending",
+        orderStatus,
         paymentStatus: order.paymentStatus || "pending",
         paymentMethod: order.paymentMethod || "cod",
-        shipmentStatus: order.shipmentStatus || (activeShipment ? activeShipment.status : "not_booked"),
+        shipmentStatus,
         courier: order.courier || (activeShipment ? activeShipment.provider : null),
         trackingCode: order.trackingCode || (activeShipment ? activeShipment.trackingCode : null),
         consignmentId: order.consignmentId || (activeShipment ? activeShipment.consignmentId : null),
@@ -167,7 +174,12 @@ export const GET = withPublicRoute(
         isMock,
         recipient: {
           maskedName: maskName(fullName),
-          city: order.billing?.city || order.shipping?.city || "Bangladesh",
+          city:
+            order.customer?.city ||
+            order.customer?.district ||
+            order.billing?.city ||
+            order.shipping?.city ||
+            "Bangladesh",
         },
         financials: {
           total,
@@ -175,11 +187,8 @@ export const GET = withPublicRoute(
           outstandingCod,
         },
         items,
-        events: (activeShipment?.events || []).map((ev) => ({
-          status: ev.status,
-          note: ev.note,
-          at: ev.at,
-        })),
+        // No notes: they hold internal text (sync reasons, admin remarks).
+        events: (activeShipment?.events || []).map((ev) => ({ status: ev.status, at: ev.at })),
       },
     });
   },

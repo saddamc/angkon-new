@@ -21,6 +21,8 @@ export interface IShipmentEvent {
 export interface IShipment extends Document {
   orderId: Types.ObjectId;
   orderNumber: string;
+  /** Reference the parcel was booked with; a new one for each re-booking. */
+  invoice?: string | null;
   provider: CourierProvider;
   mode?: "mock" | "live";
   isMock?: boolean;
@@ -65,6 +67,7 @@ const ShipmentSchema = new Schema<IShipment>(
   {
     orderId: { type: Schema.Types.ObjectId, ref: "Order", required: true, index: true },
     orderNumber: { type: String, required: true, trim: true, index: true },
+    invoice: { type: String, trim: true, default: null },
     provider: { type: String, enum: ["steadfast", "pathao", "redx", "ecourier"], required: true },
     mode: { type: String, enum: ["mock", "live"], default: "mock", index: true },
     isMock: { type: Boolean, default: true, index: true },

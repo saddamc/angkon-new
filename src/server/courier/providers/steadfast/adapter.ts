@@ -1,6 +1,8 @@
 import {
   buildRecipientAddress,
+  findParcelInputError,
   extractSteadfastPayloadError,
+  isMovementMessage,
   mapSteadfastStatus,
   normalizeBdPhone,
   type ShipmentStatus,
@@ -28,6 +30,11 @@ import type {
 const DEFAULT_BASE_URL = "https://portal.packzy.com/api/v1";
 const TIMEOUT_MS = 8_000;
 const RECOVERY_TIMEOUT_MS = 5_000;
+/**
+ * A booking gets longer, because giving up early leaves a parcel nobody knows
+ * about. With the recovery lookups it must stay under the 45 s order lock.
+ */
+const CREATE_TIMEOUT_MS = 20_000;
 
 type Raw = Record<string, unknown>;
 
@@ -176,7 +183,7 @@ function classify(status: number, payload: unknown, fallback: string): CourierEr
   const message = extracted?.message || readError(payload) || fallback;
   const effectiveStatus = status === 200 && extracted?.statusCode ? extracted.statusCode : status;
   const lower = message.toLowerCase();
-  if (lower.includes("invoice") && (lower.includes("exist") || lower.includes("duplicate"))) {
+  if (lower.includes("invoice") && /exist|duplicate|already|taken/.test(lower)) {
     return { code: "duplicate", message: "This order already has a consignment at Steadfast." };
   }
   if (effectiveStatus === 401 || effectiveStatus === 403) {
@@ -286,45 +293,19 @@ export const steadfastAdapter: CourierAdapter = {
   isConfigured: isSteadfastConfigured,
 
   async createShipment(input: CreateShipmentInput): Promise<CreateShipmentResult> {
-    const phone = normalizeBdPhone(input.recipientPhone);
-    if (!phone) {
-      return {
-        ok: false,
-        error: {
-          code: "validation",
-          message: "Recipient phone must be a valid 11-digit Bangladeshi mobile number.",
-        },
-      };
-    }
-
+    const inputError = findParcelInputError(input);
+    if (inputError) return { ok: false, error: { code: "validation", message: inputError } };
+    const phone = normalizeBdPhone(input.recipientPhone) as string;
     const address = buildRecipientAddress([input.recipientAddress]);
-    if (address.length < 10) {
-      return {
-        ok: false,
-        error: {
-          code: "validation",
-          message: "Recipient address is too short for a courier booking.",
-        },
-      };
-    }
 
-    // Safety Pre-flight: Check if this invoice was already created at Steadfast
-    // (e.g. from an earlier interrupted or timed-out request) before blindly posting /create_order.
-    const preCheck = await getSteadfastStatusByInvoice(input.orderNumber);
-    if (preCheck && (preCheck.consignmentId || preCheck.trackingCode)) {
-      return {
-        ok: true,
-        consignmentId: preCheck.consignmentId,
-        trackingCode: preCheck.trackingCode,
-        status: preCheck.status === "pending" ? "created" : preCheck.status,
-        deliveryCharge: preCheck.deliveryCharge,
-        raw: preCheck as unknown as Record<string, unknown>,
-      };
-    }
-
-    const codAmount = Math.max(0, Math.round(Number(input.codAmount) || 0));
+    // The invoice is not looked up first: Steadfast answers 401 for one it does
+    // not know, and ten of those in five minutes lock the account for an hour.
+    // It refuses a repeated invoice itself, so a retry cannot book twice.
+    const invoice = (input.invoice || input.orderNumber).trim();
+    const codAmount = Math.round(input.codAmount);
+    const booking = { invoice, codAmount, phone, address };
     const requestBody: Record<string, unknown> = {
-      invoice: input.orderNumber,
+      invoice,
       recipient_name: input.recipientName.trim().slice(0, 100),
       recipient_phone: phone,
       recipient_address: address,
@@ -332,7 +313,7 @@ export const steadfastAdapter: CourierAdapter = {
     };
 
     if (input.note) {
-      requestBody.note = input.note.trim().slice(0, 200);
+      requestBody.note = input.note.trim().slice(0, 480);
     }
 
     // Supported documented Steadfast optional fields
@@ -352,43 +333,33 @@ export const steadfastAdapter: CourierAdapter = {
     const result = await request("/create_order", {
       method: "POST",
       body: requestBody,
+      timeoutMs: CREATE_TIMEOUT_MS,
     });
 
     if (result.error) {
-      // Safe timeout/5xx recovery: check if Steadfast actually booked the invoice before timing out.
-      if (
-        result.error.code === "timeout" ||
-        result.error.code === "duplicate" ||
-        result.status >= 500
-      ) {
-        const recovered = await getSteadfastStatusByInvoice(input.orderNumber);
-        if (recovered && (recovered.consignmentId || recovered.trackingCode)) {
-          return {
-            ok: true,
-            consignmentId: recovered.consignmentId,
-            trackingCode: recovered.trackingCode,
-            status: recovered.status === "pending" ? "created" : recovered.status,
-            deliveryCharge: recovered.deliveryCharge,
-            raw: recovered as unknown as Record<string, unknown>,
-          };
-        }
+      const isDuplicate = result.error.code === "duplicate";
+      // No clear answer (timeout, dropped connection, 5xx): it may be booked.
+      const isUncertain = result.error.code === "timeout" || result.error.code === "upstream";
+      if (isDuplicate || isUncertain) {
+        const recovered = await findBookedParcel(booking, isDuplicate);
+        if (recovered) return recovered;
+      }
+      if (isUncertain) {
+        return {
+          ok: false,
+          error: {
+            code: result.error.code,
+            message: `${result.error.message} The parcel may or may not be booked. Wait a minute, then book again: Steadfast never books the same invoice twice.`,
+          },
+        };
       }
       return { ok: false, error: result.error };
     }
 
     const normalised = normaliseSteadfastCreate(result.payload);
     if (!normalised.consignmentId && !normalised.trackingCode) {
-      const recovered = await getSteadfastStatusByInvoice(input.orderNumber);
-      if (recovered && (recovered.consignmentId || recovered.trackingCode)) {
-        return {
-          ok: true,
-          consignmentId: recovered.consignmentId,
-          trackingCode: recovered.trackingCode,
-          status: recovered.status === "pending" ? "created" : recovered.status,
-          deliveryCharge: recovered.deliveryCharge,
-          raw: recovered as unknown as Record<string, unknown>,
-        };
-      }
+      const recovered = await findBookedParcel(booking, false);
+      if (recovered) return recovered;
       const extracted = extractSteadfastPayloadError(result.payload);
       return {
         ok: false,
@@ -410,7 +381,11 @@ export const steadfastAdapter: CourierAdapter = {
     };
   },
 
-  async getStatus(input: { consignmentId?: string | null; trackingCode?: string | null }): Promise<ShipmentStatusResult> {
+  async getStatus(input: {
+    consignmentId?: string | null;
+    trackingCode?: string | null;
+    invoice?: string | null;
+  }): Promise<ShipmentStatusResult> {
     const consignmentId = String(input.consignmentId || "").trim();
     const trackingCode = String(input.trackingCode || "").trim();
     if (!consignmentId && !trackingCode) {
@@ -440,12 +415,40 @@ export const steadfastAdapter: CourierAdapter = {
       return { ok: false, error: result.error };
     }
 
-    const normalised = normaliseSteadfastStatus(result.payload);
+    let payload = result.payload;
+    let normalised = normaliseSteadfastStatus(payload);
+
+    // "cancelled" is final here (it is not polled again), so first ask how far
+    // the return has got. A failed lookup is reported and tried again later.
+    if (normalised.status === "cancelled" && consignmentId) {
+      const returned = await request(
+        `/status_with_return_status_by_cid/${encodeURIComponent(consignmentId)}`,
+        { method: "GET" }
+      );
+      if (returned.error) return { ok: false, error: returned.error };
+      payload = returned.payload;
+      normalised = normaliseSteadfastStatus(payload);
+    }
+
+    // "pending" and "cancelled" do not say whether the courier has the parcel.
+    let status = normalised.status;
+    const invoice = String(input.invoice || "").trim();
+    if (invoice && (status === "pickup_pending" || status === "cancelled")) {
+      const history = await getTrackingHistory(invoice);
+      if (history.error) return { ok: false, error: history.error };
+      const hasMoved = history.entries.some(
+        (entry) =>
+          (!consignmentId || readString(entry, ["consignment_id"]) === consignmentId) &&
+          isMovementMessage(entry.text)
+      );
+      if (hasMoved) status = status === "cancelled" ? "return_initiated" : "in_transit";
+    }
+
     return {
       ok: true,
-      status: normalised.status,
+      status,
       rawStatus: normalised.rawStatus || undefined,
-      raw: isObject(result.payload) ? result.payload : undefined,
+      raw: isObject(payload) ? payload : undefined,
     };
   },
 
@@ -466,35 +469,89 @@ export const steadfastAdapter: CourierAdapter = {
   },
 };
 
-/**
- * Looks up an order on Steadfast by merchant `invoice` (`orderNumber`).
- * Used for safe recovery if `/create_order` timed out after Steadfast booked it.
- */
-export async function getSteadfastStatusByInvoice(
+/** Every step Steadfast recorded for an invoice. Only for one it knows: others answer 401. */
+async function getTrackingHistory(
   invoice: string
-): Promise<NormalisedCreatedShipment | null> {
-  const clean = String(invoice || "").trim();
-  if (!clean || !isSteadfastConfigured()) return null;
-
-  const result = await request(`/status_by_invoice/${encodeURIComponent(clean)}`, {
+): Promise<{ entries: Raw[]; error?: CourierError }> {
+  const result = await request(`/trackings_by_invoice/${encodeURIComponent(invoice)}`, {
     method: "GET",
     timeoutMs: RECOVERY_TIMEOUT_MS,
   });
-  if (result.error || !result.payload) return null;
+  if (result.error) return { entries: [], error: result.error };
+  return { entries: isObject(result.payload) ? asObjectArray(result.payload.tracking) : [] };
+}
 
-  const normalised = normaliseSteadfastCreate(result.payload);
-  if (!normalised.consignmentId && !normalised.trackingCode) {
-    const statusInfo = normaliseSteadfastStatus(result.payload);
-    if (!statusInfo.rawStatus) return null;
-    return {
-      consignmentId: null,
-      trackingCode: null,
-      rawStatus: statusInfo.rawStatus,
-      status: statusInfo.status,
-      deliveryCharge: null,
-    };
+/** Steadfast replaces some punctuation with spaces, so only these are compared. */
+function lettersAndDigits(value: string): string {
+  return value.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+}
+
+/**
+ * Finds the parcel of a booking whose answer was lost or refused as a repeat.
+ * /status_by_invoice returns no consignment id, so a new parcel is looked up in
+ * the "in review" list, and an approved one (`isKnown`) through its history.
+ * Returns null when nothing was found.
+ */
+async function findBookedParcel(
+  booking: { invoice: string; codAmount: number; phone: string; address: string },
+  isKnown: boolean
+): Promise<CreateShipmentResult | null> {
+  const { invoice, codAmount } = booking;
+  const list = await request("/parcel_states/in_review?per_page=100", {
+    method: "GET",
+    timeoutMs: RECOVERY_TIMEOUT_MS,
+  });
+  const parcels = isObject(list.payload) ? asObjectArray(list.payload.data) : [];
+  const parcel = parcels.find((item) => readString(item, ["invoice"]) === invoice);
+
+  if (parcel) {
+    const found = normaliseSteadfastCreate(parcel);
+    const bookedCod = readNumber(parcel, ["cod_amount"]);
+    // The order changed since that booking: the rider would collect the old amount.
+    if (bookedCod !== null && bookedCod !== codAmount) {
+      return {
+        ok: false,
+        error: {
+          code: "duplicate",
+          message: `Steadfast already has parcel ${found.consignmentId} for this order with COD ৳${bookedCod}, but the order now needs ৳${codAmount}. Correct the COD in the Steadfast portal, then book again.`,
+        },
+      };
+    }
+    // Corrected after that booking: the rider would go to the old phone or address.
+    const bookedPhone = normalizeBdPhone(readString(parcel, ["recipient_phone"]));
+    const bookedAddress = readString(parcel, ["recipient_address"]);
+    const changed =
+      bookedPhone && bookedPhone !== booking.phone
+        ? `phone ${bookedPhone}`
+        : bookedAddress && lettersAndDigits(bookedAddress) !== lettersAndDigits(booking.address)
+          ? `address "${bookedAddress}"`
+          : null;
+    if (changed) {
+      return {
+        ok: false,
+        error: {
+          code: "duplicate",
+          message: `Steadfast already has parcel ${found.consignmentId} for this order with ${changed}, which is different from the order now. Correct it in the Steadfast portal, then book again.`,
+        },
+      };
+    }
+    if (found.consignmentId || found.trackingCode) {
+      return { ok: true, ...found, raw: found as unknown as Record<string, unknown> };
+    }
   }
-  return normalised;
+
+  if (!isKnown) return null;
+  const { entries } = await getTrackingHistory(invoice);
+  const consignmentId = entries.map((entry) => readString(entry, ["consignment_id"])).find(Boolean);
+  if (!consignmentId) return null;
+  return {
+    ok: true,
+    consignmentId,
+    trackingCode: null,
+    status: "booked",
+    deliveryCharge: null,
+    raw: { consignment_id: consignmentId, invoice, recovered: true },
+  };
 }
 
 /**

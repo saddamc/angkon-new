@@ -4,12 +4,26 @@ import { connectToDatabase } from "@/server/db/mongodb";
 import { Shipment } from "@/models/Shipment";
 import { CourierLog } from "@/models/CourierLog";
 import { getCourierAdapter } from "@/server/courier";
-import { applyCourierStatus } from "@/server/courier/core/sync";
-import { isDeliveredStatus, mapSteadfastStatus } from "@/server/courier/providers/steadfast/utils";
+import { applyCourierStatus, courierLookup } from "@/server/courier/core/sync";
+import { mapSteadfastStatus, type ShipmentStatus } from "@/server/courier/providers/steadfast/utils";
 import { clientIp, hashIp, rateLimit, createRateLimitResponse } from "@/server/security/rate-limit";
 import { getServerConfig } from "@/server/env/config";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Statuses the body alone never applies. They move money or stock, or (pending,
+ * cancelled, unknown) do not say where the parcel is; the API re-check does.
+ */
+const NEEDS_COURIER_CONFIRMATION: ShipmentStatus[] = [
+  "delivered",
+  "partial_delivered",
+  "return_initiated",
+  "returned",
+  "cancelled",
+  "pickup_pending",
+  "unknown",
+];
 
 /**
  * Steadfast delivery webhook.
@@ -21,13 +35,14 @@ export const dynamic = "force-dynamic";
  *  3. Durably persists the event to CourierLog and Shipment timeline.
  *  4. Evaluates status transitions via the finite state engine (preventing regression from
  *     delivered, while supporting legitimate returns). The body's status is applied as
- *     unverified. Statuses with money or stock effects (delivered, partial_delivered,
- *     returned) are never taken from the body: the background re-check applies them once
- *     the Steadfast API confirms them (audit M-2).
+ *     unverified. Statuses with money or stock effects, or an unclear meaning, are never
+ *     taken from the body: the background re-check applies them once the Steadfast API
+ *     confirms them (audit M-2). The same goes for events without a status, such as
+ *     `tracking_update`.
  *  5. Synchronous re-fetch is REMOVED from the critical path: returns HTTP 200 immediately
  *     after local persistence so Steadfast never times out or drops notifications.
  *  6. Optional background tracking reconciliation executes asynchronously via Next.js `after()`.
- *  7. Unknown consignments return HTTP 200 with `{ ok: true, ignored: true }` to prevent
+ *  7. Unknown consignments and account events (payouts, pickups) return HTTP 200 with `{ ok: true, ignored: true }` to prevent
  *     infinite retry loops from the courier gateway.
  */
 export async function POST(request: NextRequest) {
@@ -100,28 +115,41 @@ export async function POST(request: NextRequest) {
   const consignmentId = read(["consignment_id", "consignmentId", "cid"]);
   const trackingCode = read(["tracking_code", "trackingCode"]);
   const orderNumber = read(["invoice", "order_number", "orderNumber"]);
-  const rawStatus = read(["status", "delivery_status", "deliveryStatus"]);
+  // Only a delivery_status event (or an old body without a type) carries the
+  // parcel's status; in other events "status" means something else.
+  const eventType = read(["notification_type"]);
+  const rawStatus =
+    !eventType || eventType === "delivery_status"
+      ? read(["status", "delivery_status", "deliveryStatus"])
+      : "";
 
   if (!consignmentId && !trackingCode && !orderNumber) {
+    if (eventType) return NextResponse.json({ ok: true, ignored: true });
     return NextResponse.json(
       { error: "No consignment identifier in the payload." },
       { status: 400 }
     );
   }
 
-  const normalizedStatus = mapSteadfastStatus(rawStatus || "pending");
+  const normalizedStatus = rawStatus ? mapSteadfastStatus(rawStatus) : null;
+  const collectedCodAmount =
+    normalizedStatus === "partial_delivered" ? Number(read(["cod_amount"])) || null : null;
 
   try {
     await connectToDatabase();
 
-    const shipment = await Shipment.findOne({
-      provider: "steadfast",
-      $or: [
-        ...(consignmentId ? [{ consignmentId }] : []),
-        ...(trackingCode ? [{ trackingCode }] : []),
-        ...(orderNumber ? [{ orderNumber }] : []),
-      ],
-    });
+    // An order booked twice has two parcels: the parcel's own id decides, and
+    // the invoice only when the event has no id.
+    const parcelIds = [
+      ...(consignmentId ? [{ consignmentId }] : []),
+      ...(trackingCode ? [{ trackingCode }] : []),
+    ];
+    const shipment = parcelIds.length
+      ? await Shipment.findOne({ provider: "steadfast", $or: parcelIds })
+      : await Shipment.findOne({
+          provider: "steadfast",
+          $or: [{ invoice: orderNumber }, { orderNumber }],
+        }).sort({ createdAt: -1 });
 
     // Durable logging of incoming webhook event
     try {
@@ -132,32 +160,28 @@ export async function POST(request: NextRequest) {
         orderNumber: shipment?.orderNumber || orderNumber || "",
         consignmentId: shipment?.consignmentId || consignmentId || "",
         ok: true,
-        message: `Webhook received for ${orderNumber || consignmentId}: status=${rawStatus} (mapped=${normalizedStatus})`,
+        message: `Webhook received for ${orderNumber || consignmentId}: ${eventType || "delivery_status"} status=${rawStatus || "none"} (mapped=${normalizedStatus || "none"})`,
         actor: "steadfast_webhook",
       });
     } catch (logErr) {
       console.warn("[Steadfast Webhook] Failed to write CourierLog:", logErr);
     }
 
-    if (!shipment) {
+    // A booking whose answer was lost has no parcel id yet: booking again links it.
+    if (!shipment || (!shipment.consignmentId && !shipment.trackingCode)) {
       // Return 200 ignored so Steadfast does not retry unknown consignments forever
       return NextResponse.json({ ok: true, ignored: true });
     }
 
-    // Delivered (COD paid, stock committed) and returned (stock released) are
-    // applied only after the courier API confirms them, below.
-    const needsCourierConfirmation =
-      isDeliveredStatus(normalizedStatus) || normalizedStatus === "returned";
-    const syncResult = needsCourierConfirmation
-      ? { changed: false, deferred: true, reason: "awaiting_courier_confirmation" }
-      : await applyCourierStatus(shipment, normalizedStatus, payload, rawStatus, {
-          isCourierVerifiedSync: false,
-        });
+    const syncResult =
+      !normalizedStatus || NEEDS_COURIER_CONFIRMATION.includes(normalizedStatus)
+        ? { changed: false, deferred: true, reason: "awaiting_courier_confirmation" }
+        : await applyCourierStatus(shipment, normalizedStatus, payload, rawStatus, {
+            isCourierVerifiedSync: false,
+          });
 
     // Asynchronous background tracking reconciliation:
     // Does NOT block HTTP 200 response to Steadfast
-    const activeConsignment = shipment.consignmentId || consignmentId;
-    const activeTracking = shipment.trackingCode || trackingCode;
     const runAsyncReconciliation = async () => {
       try {
         // Same adapter choice as the courier-sync cron: a live shipment is
@@ -166,11 +190,8 @@ export async function POST(request: NextRequest) {
           mode: shipment.mode,
           forceLive: shipment.mode === "live" || shipment.isMock === false,
         });
-        if (adapter.isConfigured() && (activeConsignment || activeTracking)) {
-          const freshStatus = await adapter.getStatus({
-            consignmentId: activeConsignment,
-            trackingCode: activeTracking,
-          });
+        if (adapter.isConfigured()) {
+          const freshStatus = await adapter.getStatus(courierLookup(shipment));
           if (freshStatus.ok && freshStatus.status) {
             // Apply verified fresh details
             const reloaded = await Shipment.findById(shipment._id);
@@ -179,7 +200,8 @@ export async function POST(request: NextRequest) {
                 reloaded,
                 freshStatus.status,
                 freshStatus.raw,
-                freshStatus.rawStatus
+                freshStatus.rawStatus,
+                { collectedCodAmount }
               );
             }
           }

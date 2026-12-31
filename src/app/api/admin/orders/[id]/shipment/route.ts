@@ -59,6 +59,8 @@ export async function POST(
           ? (body.recipient as Record<string, unknown>)
           : undefined,
       allowCodFallback: body.allowCodFallback === true,
+      expectedCodAmount: Number.isFinite(body.expectedCodAmount) ? body.expectedCodAmount : undefined,
+      confirmSecondParcel: body.confirmSecondParcel === true,
       providerMeta,
       actor: auth.user || "admin",
       tenantId: auth.tenantId,
@@ -68,7 +70,7 @@ export async function POST(
 
     if (!result.ok) {
       return NextResponse.json(
-        { ok: false, code: result.code, error: result.error },
+        { ok: false, code: result.code, error: result.error, issues: result.issues ?? [] },
         { status: result.status }
       );
     }

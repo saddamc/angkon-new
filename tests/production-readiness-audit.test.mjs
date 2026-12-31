@@ -173,15 +173,15 @@ test("T4: Vercel serverless maxDuration and bounded timeouts configured", () => 
   assert.ok(steadfastCode.includes("RECOVERY_TIMEOUT_MS = 5_000"), "Recovery lookup timeout bounded to 5s");
 });
 
-test("T4: Pre-flight and post-timeout recovery by invoice number", () => {
+test("T4: Post-timeout recovery by invoice number", () => {
   const steadfastCode = read((fs.existsSync("src/server/courier/providers/steadfast/adapter.ts") ? "src/server/courier/providers/steadfast/adapter.ts" : "src/server/courier/steadfast.ts"));
   assert.ok(
-    steadfastCode.includes("getSteadfastStatusByInvoice"),
-    "Must implement getSteadfastStatusByInvoice"
+    steadfastCode.includes("findBookedParcel(booking, isDuplicate)"),
+    "Must look for the parcel when the booking answer was lost or refused as a repeat"
   );
   assert.ok(
-    steadfastCode.includes("const preCheck = await getSteadfastStatusByInvoice(input.orderNumber)"),
-    "Must pre-check invoice before sending create_order"
+    !steadfastCode.includes("/status_by_invoice/"),
+    "Must not look an unknown invoice up: Steadfast answers 401, and ten of those lock the account"
   );
   assert.ok(
     steadfastCode.includes('result.error.code === "duplicate"'),

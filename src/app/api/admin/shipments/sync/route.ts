@@ -3,7 +3,7 @@ import { connectToDatabase } from "@/server/db/mongodb";
 import { Shipment } from "@/models/Shipment";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
 import { getCourierAdapter, courierService } from "@/server/courier";
-import { applyCourierStatus } from "@/server/courier/core/sync";
+import { applyCourierStatus, courierLookup } from "@/server/courier/core/sync";
 import { ACTIVE_SHIPMENT_STATUSES } from "@/server/courier/providers/steadfast/utils";
 
 export const dynamic = "force-dynamic";
@@ -47,10 +47,7 @@ export async function POST(request: NextRequest) {
       });
       if (!adapter.isConfigured()) continue;
 
-      const result = await adapter.getStatus({
-        consignmentId: shipment.consignmentId,
-        trackingCode: shipment.trackingCode,
-      });
+      const result = await adapter.getStatus(courierLookup(shipment));
 
       if (!result.ok || !result.status) {
         failed += 1;

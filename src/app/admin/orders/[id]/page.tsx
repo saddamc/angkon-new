@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, AlertTriangle, ArrowLeft, Banknote, Loader2, X } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { describeIssues, parcelAddress } from "@/server/courier/core/parcel-check";
 import { OrderDetailsContent } from "../_components/order-details-content";
 import { formatBDT, type OrderDetailsPayload, type WCOrder } from "../_types/orders.types";
 
@@ -45,9 +46,9 @@ export default function AdminOrderDetailsPage({
     void loadDetails();
   }, [loadDetails]);
 
-  const notify = (msg: string) => {
+  const notify = (msg: string, showFor = 3500) => {
     setBannerMsg(msg);
-    setTimeout(() => setBannerMsg(null), 3500);
+    setTimeout(() => setBannerMsg(null), showFor);
   };
 
   if (loading && !data) {
@@ -142,33 +143,47 @@ export default function AdminOrderDetailsPage({
         onOpenShipment={async (stub: WCOrder) => {
           setBusy(true);
           try {
+            // Ask first, so the admin confirms the exact parcel that will be sent.
+            const checkRes = await authFetch(`/api/admin/orders/${stub.id}/shipment`);
+            const check = await checkRes.json().catch(() => ({}));
+            if (!checkRes.ok || !check.bookingCheck) {
+              notify(check.error || "Could not check this order. Nothing was sent.", 12_000);
+              return;
+            }
+            if (check.eligibility && !check.eligibility.ok) {
+              notify(check.eligibility.reason, 12_000);
+              return;
+            }
+            if (check.bookingCheck.issues.length > 0) {
+              notify(describeIssues(check.bookingCheck.issues), 20_000);
+              return;
+            }
+            const codAmount: number = check.financials.codAmountToCollect;
+            const { secondParcel } = check.bookingCheck;
+            const confirmed = window.confirm(
+              [
+                check.isMockMode
+                  ? "TEST MODE: no real parcel will be made."
+                  : "This sends a REAL parcel to Steadfast.",
+                `Name: ${check.recipient.fullName}\nPhone: ${check.recipient.phone}\nAddress: ${parcelAddress(check.recipient)}\nCollect (COD): ${formatBDT(codAmount)}`,
+                ...(secondParcel ? [`⚠️ ${secondParcel}`] : []),
+                "Is everything correct?",
+              ].join("\n\n")
+            );
+            if (!confirmed) return;
+
             const res = await authFetch(`/api/admin/orders/${stub.id}/shipment`, {
               method: "POST",
-              body: JSON.stringify({ provider: "steadfast" }),
+              body: JSON.stringify({
+                provider: "steadfast",
+                confirmLiveBooking: true,
+                expectedCodAmount: codAmount,
+                confirmSecondParcel: Boolean(secondParcel),
+              }),
             });
             const body = await res.json().catch(() => ({}));
             if (!res.ok || body.ok === false) {
-              if (body.code === "LIVE_CONFIRMATION_REQUIRED") {
-                const confirmed = window.confirm(
-                  "⚠️ LIVE COURIER MODE ACTIVE!\n\nThis will create a REAL parcel at Steadfast Courier with physical pickup scheduled.\n\nDo you want to proceed with live booking?"
-                );
-                if (confirmed) {
-                  const retryRes = await authFetch(`/api/admin/orders/${stub.id}/shipment`, {
-                    method: "POST",
-                    body: JSON.stringify({ provider: "steadfast", confirmLiveBooking: true }),
-                  });
-                  const retryBody = await retryRes.json().catch(() => ({}));
-                  if (!retryRes.ok || retryBody.ok === false) {
-                    notify(retryBody.error || "Courier booking rejected");
-                    return;
-                  }
-                  notify(`Booked via Steadfast (${retryBody.shipment?.consignmentId || "created"})`);
-                  await loadDetails();
-                  return;
-                }
-                return;
-              }
-              notify(body.error || "Courier booking rejected");
+              notify(body.error || "Courier booking rejected", 20_000);
               return;
             }
             notify(`Booked via Steadfast (${body.shipment?.consignmentId || "created"})`);

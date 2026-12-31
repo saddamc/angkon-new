@@ -4,7 +4,7 @@ import { connectToDatabase } from "@/server/db/mongodb";
 import { Shipment } from "@/models/Shipment";
 import { requireAdminSessionCore } from "@/server/auth/admin-auth";
 import { getCourierAdapter, courierService } from "@/server/courier";
-import { applyCourierStatus } from "@/server/courier/core/sync";
+import { applyCourierStatus, courierLookup } from "@/server/courier/core/sync";
 import { serializeShipment } from "@/server/courier/core/serialize";
 import { getCourierLabel } from "@/lib/courier/tracking";
 import type { CourierErrorCode } from "@/server/courier/core/types";
@@ -68,10 +68,7 @@ export async function POST(
       );
     }
 
-    const result = await adapter.getStatus({
-      consignmentId: shipment.consignmentId,
-      trackingCode: shipment.trackingCode,
-    });
+    const result = await adapter.getStatus(courierLookup(shipment));
 
     if (!result.ok || !result.status) {
       const code = result.error?.code || "upstream";

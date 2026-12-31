@@ -21,6 +21,25 @@ function sanitizeRaw(raw: unknown): Record<string, unknown> | undefined {
   return clone;
 }
 
+/** The identifiers an adapter needs to read this parcel's status. */
+export function courierLookup(shipment: Pick<IShipment, "consignmentId" | "trackingCode" | "invoice">) {
+  return {
+    consignmentId: shipment.consignmentId,
+    trackingCode: shipment.trackingCode,
+    invoice: shipment.invoice,
+  };
+}
+
+const LEFT_THE_SHOP = ["picked_up", "in_transit", "out_for_delivery", "return_initiated"];
+
+/** True once the courier has had the parcel, even if it is on hold now. */
+function hasLeftTheShop(shipment: IShipment): boolean {
+  return (
+    LEFT_THE_SHOP.includes(shipment.status) ||
+    shipment.events.some((event) => LEFT_THE_SHOP.includes(event.status))
+  );
+}
+
 export interface ApplyCourierStatusResult {
   changed: boolean;
   rejected?: boolean;
@@ -34,12 +53,21 @@ export interface ApplyCourierStatusResult {
  */
 export async function applyCourierStatus(
   shipment: IShipment,
-  status: ShipmentStatus,
+  reportedStatus: ShipmentStatus,
   raw?: Record<string, unknown>,
   rawStatus?: string,
-  options?: { isCourierVerifiedSync?: boolean }
+  options?: {
+    isCourierVerifiedSync?: boolean;
+    /** What the rider collected, when the courier said it (partial deliveries). */
+    collectedCodAmount?: number | null;
+  }
 ): Promise<ApplyCourierStatusResult> {
   const now = new Date();
+  // A parcel cancelled after pickup still exists: it is on its way back.
+  const status: ShipmentStatus =
+    reportedStatus === "cancelled" && shipment.status !== "cancelled" && hasLeftTheShop(shipment)
+      ? "return_initiated"
+      : reportedStatus;
   const evaluation = evaluateShipmentTransition(shipment.status, status, {
     isCourierVerifiedSync: options?.isCourierVerifiedSync ?? true,
   });
@@ -144,6 +172,14 @@ export async function applyCourierStatus(
   const order = await Order.findById(shipment.orderId);
   if (!order) return { changed: true, reason: evaluation.reason };
 
+  if (
+    (status === "return_initiated" || status === "returned") &&
+    order.paymentStatus !== "paid" &&
+    !["collected", "settled", "discrepancy"].includes(String(order.codSettlementStatus))
+  ) {
+    orderUpdate.codSettlementStatus = "none";
+  }
+
   if (status === "cancelled") {
     orderUpdate.shipmentBookingState = "cancelled";
     if (order.paymentStatus !== "paid") {
@@ -174,7 +210,25 @@ export async function applyCourierStatus(
     }
 
     // Rule 10: Customer paid COD upon delivery -> collected by courier, NOT yet settled with merchant.
-    if (shipment.codAmount > 0) {
+    if (status === "partial_delivered") {
+      // Only part of the COD was paid. Record it when Steadfast says how much;
+      // otherwise the admin enters it, and nothing is marked paid until then.
+      const collected = Math.min(Number(options?.collectedCodAmount) || 0, shipment.codAmount);
+      if (collected > 0 && order.paymentStatus !== "paid") {
+        const financials = computeOrderFinancials(order);
+        const paidAmount = financials.advancePaidAmount + collected;
+        orderUpdate.collectedCodAmount = collected;
+        orderUpdate.paidAmount = paidAmount;
+        orderUpdate.paymentStatus =
+          paidAmount >= financials.orderTotal ? "paid" : "partially_paid";
+        if (
+          order.codSettlementStatus !== "settled" &&
+          order.codSettlementStatus !== "discrepancy"
+        ) {
+          orderUpdate.codSettlementStatus = "collected";
+        }
+      }
+    } else if (shipment.codAmount > 0) {
       const financials = computeOrderFinancials(order);
       if (order.paymentStatus !== "paid") {
         orderUpdate.paymentStatus = "paid";
@@ -192,8 +246,7 @@ export async function applyCourierStatus(
   } else if (
     status === "picked_up" ||
     status === "in_transit" ||
-    status === "out_for_delivery" ||
-    status === "partial_delivered"
+    status === "out_for_delivery"
   ) {
     if (
       ["pending", "confirmed", "processing", "ready_to_ship", "on-hold"].includes(

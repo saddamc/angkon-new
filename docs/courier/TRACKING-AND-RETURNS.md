@@ -18,19 +18,37 @@ ANGKON provides 3 complementary tracking methods:
    * Receives real-time parcel state updates from Steadfast delivery riders.
    * Signature verified via `STEADFAST_WEBHOOK_SECRET`.
    * The status in the body is applied as unverified (it cannot revive a cancelled shipment).
-   * `delivered`, `partial_delivered` and `returned` are never taken from the body: they mark COD
-     orders paid, commit or release stock. The webhook answers `{ deferred: true }` and a
+   * `delivered`, `partial_delivered`, `cancelled`, `pending`, `unknown` and returns are never taken
+     from the body: they move money or stock, or do not say where the parcel is. Events without a
+     status (`tracking_update`) only start the re-check. The webhook answers `{ deferred: true }` and a
      background re-check applies them once the Steadfast API confirms them. The re-check uses the
      shipment's own mode (live or mock), like the courier-sync cron.
    * Every status change is a compare-and-set on the previous status
      (`applyCourierStatus` in `src/server/courier/core/sync.ts`). When the webhook, its re-check
      and the cron handle one shipment at once, only one applies the transition and its order and
      stock effects; the others return `concurrent_update`.
-   * Tests: `tests/services/courier-status-sync.test.ts`.
+   * Tests: `tests/services/courier-status-sync.test.ts`, `tests/services/steadfast-live-flow.test.ts`.
 
 ---
 
-## 2. Parcel Return Workflow
+## 2. How Steadfast Statuses Are Read
+
+| Steadfast says | Shipment | Order |
+| :--- | :--- | :--- |
+| `in_review` | `in_review` | Ready to Ship |
+| `pending`, no hub or rider in the history | `pickup_pending` | Ready to Ship |
+| `pending`, a hub or rider has it | `in_transit` | Shipped |
+| `hold`, `exceptional`, `cancelled_approval_pending` | `delivery_failed` | unchanged |
+| `delivered_approval_pending`, `partial_delivered_approval_pending` | `out_for_delivery` | Shipped, not paid |
+| `delivered` | `delivered` | Delivered, COD paid |
+| `partial_delivered` | `partial_delivered` | Delivered. COD is recorded only when the webhook gives the amount; otherwise the admin enters it |
+| `cancelled` before pickup | `cancelled` | unchanged, can be booked again |
+| `cancelled` after pickup | `return_initiated` | Returned |
+| `cancelled_return_received` | `returned` | Returned |
+
+---
+
+## 3. Parcel Return Workflow
 
 When a delivery cannot be completed (e.g. customer unavailable or refuses delivery):
 
@@ -47,7 +65,7 @@ flowchart TD
 
 ---
 
-## 3. Cancellation Policy
+## 4. Cancellation Policy
 
 * **Before Pickup (`created` / `pending` / `in_review`):**
   - Admin clicks **"Cancel Consignment"** in the Shipment tab.

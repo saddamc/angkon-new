@@ -162,10 +162,10 @@ test("5. Duplicate booking prevention on order and service level", () => {
 
 test("6. Timeout recovery by invoice number and bounded execution time", () => {
   const steadfastCode = read((fs.existsSync("src/server/courier/providers/steadfast/adapter.ts") ? "src/server/courier/providers/steadfast/adapter.ts" : "src/server/courier/steadfast.ts"));
-  assert.ok(steadfastCode.includes("getSteadfastStatusByInvoice"), "Must implement invoice lookup");
+  assert.ok(steadfastCode.includes("findBookedParcel("), "Must implement invoice lookup");
   assert.ok(
-    steadfastCode.includes("const preCheck = await getSteadfastStatusByInvoice(input.orderNumber)"),
-    "Must pre-check invoice before calling create_order"
+    !steadfastCode.includes("/status_by_invoice/"),
+    "Must not look an unknown invoice up: Steadfast answers 401, and ten of those lock the account"
   );
   assert.ok(
     steadfastCode.includes('result.error.code === "timeout"'),

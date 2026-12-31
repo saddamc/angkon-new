@@ -5,6 +5,8 @@ import { Product } from "@/models/Product";
 import { Shipment } from "@/models/Shipment";
 import { AdminAuditLog } from "@/models/AdminAuditLog";
 import { courierService, getCourierModeConfig } from "@/server/courier";
+import { checkParcel } from "@/server/courier/core/parcel-check";
+import { findSecondParcel } from "@/server/courier/core/booking-check";
 import { isLocalTestOrder } from "@/server/courier/core/courier-mode";
 import { serializeShipment } from "@/server/courier/core/serialize";
 import { getCourierSettings } from "@/server/courier/settings";
@@ -98,10 +100,34 @@ export async function getOrderShipmentView(id: string): Promise<OrderServiceResu
 
   const isTest = Boolean(order.isTestOrder || isLocalTestOrder(order.orderNumber, order.customer, order));
 
+  // The same conditions the booking itself applies, so they show before "Send".
+  const { fullName, phone, address, city, district, postalCode } = order.customer;
+  const recipient = { fullName, phone, address, city, district, postalCode };
+  const bookingCheck = {
+    issues: activeShipment
+      ? []
+      : checkParcel({
+          orderNumber: order.orderNumber,
+          customer: recipient,
+          items: order.items,
+          discount: order.discount,
+          shippingFee: order.shippingFee,
+          total: order.total,
+          paidAmount: order.paidAmount,
+          paymentStatus: order.paymentStatus,
+          cancellationRequest: order.cancellationRequest,
+        }),
+    secondParcel: activeShipment
+      ? null
+      : await findSecondParcel(order, phone, courierModeConfig.mode),
+  };
+
   return reply(
     {
       orderNumber: order.orderNumber,
       orderStatus: order.orderStatus,
+      recipient,
+      bookingCheck,
       isTestOrder: isTest,
       configured: anyConfigured,
       courierOperatingMode: courierModeConfig.mode,

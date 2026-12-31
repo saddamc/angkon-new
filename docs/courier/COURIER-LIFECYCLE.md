@@ -45,7 +45,7 @@ $$\text{Collectible COD} = \max(0, \text{Order Total} - \text{Verified Advance P
 
 1. When courier consignment is booked (`booked`):
    - Order transitions from `confirmed` / `processing` to `ready_to_ship`.
-2. When courier physically picks up parcel (`picked_up`):
+2. When the courier has the parcel (`picked_up` / `in_transit`; for Steadfast, the first hub or rider step in its history):
    - Order transitions to `shipped`.
 3. When courier confirms delivery (`delivered`):
    - Order transitions to `delivered` (or `completed`).

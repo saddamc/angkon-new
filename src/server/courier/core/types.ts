@@ -35,6 +35,8 @@ export interface CourierError {
 
 export interface CreateShipmentInput {
   orderNumber: string;
+  /** Unique reference sent to the courier; the order number when left out. */
+  invoice?: string;
   recipientName: string;
   recipientPhone: string;
   recipientAddress: string;
@@ -109,6 +111,8 @@ export interface CourierAdapter {
   getStatus(input: {
     consignmentId?: string | null;
     trackingCode?: string | null;
+    /** The reference the parcel was booked with; needed to read its history. */
+    invoice?: string | null;
   }): Promise<ShipmentStatusResult>;
   getBalance(): Promise<CourierBalanceResult>;
   cancelShipment?(input: {

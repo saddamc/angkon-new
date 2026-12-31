@@ -35,7 +35,11 @@ import {
   type WCOrder,
 } from "../_types/orders.types";
 import type { AdminOrdersHookReturn } from "../_hooks/use-admin-orders";
-import { normalizeBdPhone } from "@/server/courier/providers/steadfast/utils";
+import {
+  checkRecipient,
+  PARCEL_LIMITS,
+  parcelAddress,
+} from "@/server/courier/core/parcel-check";
 import {
   getCourierLabel,
   getCourierTrackingUrl,
@@ -129,6 +133,7 @@ export function OrdersModals({ state }: OrdersModalsProps) {
     shipments,
     shipmentConfigured,
     shipmentEligibility,
+    shipmentCheck,
     shipmentFinancials,
     shipmentWeightData,
     saveProductWeight,
@@ -165,7 +170,10 @@ export function OrdersModals({ state }: OrdersModalsProps) {
   const [recName, setRecName] = useState("");
   const [recPhone, setRecPhone] = useState("");
   const [recAddress, setRecAddress] = useState("");
+  const [recCity, setRecCity] = useState("");
   const [recDistrict, setRecDistrict] = useState("");
+  const [recipientEdited, setRecipientEdited] = useState(false);
+  const [confirmSecondParcel, setConfirmSecondParcel] = useState(false);
   const [allowCodFallback, setAllowCodFallback] = useState(false);
   const [confirmLiveBooking, setConfirmLiveBooking] = useState(false);
   const [manualEstimateReason, setManualEstimateReason] = useState("");
@@ -181,25 +189,21 @@ export function OrdersModals({ state }: OrdersModalsProps) {
   useEffect(() => {
     if (!shipmentModal) return;
     setConfirmLiveBooking(false);
+    setConfirmSecondParcel(false);
+    setRecipientEdited(false);
+    // The server's copy is newer than the order list on the screen.
+    const saved = shipmentCheck?.recipient ?? shipmentModal.customer;
     setRecName(
-      shipmentModal.customer?.fullName ||
+      saved?.fullName ||
         [shipmentModal.billing?.first_name, shipmentModal.billing?.last_name]
           .filter(Boolean)
           .join(" ") ||
         ""
     );
-    setRecPhone(shipmentModal.customer?.phone || shipmentModal.billing?.phone || "");
-    setRecAddress(
-      shipmentModal.customer?.address ||
-        shipmentModal.billing?.address_1 ||
-        ""
-    );
-    setRecDistrict(
-      shipmentModal.customer?.district ||
-        shipmentModal.customer?.city ||
-        shipmentModal.billing?.city ||
-        "Dhaka"
-    );
+    setRecPhone(saved?.phone || shipmentModal.billing?.phone || "");
+    setRecAddress(saved?.address || shipmentModal.billing?.address_1 || "");
+    setRecCity(saved?.city || shipmentModal.billing?.city || "");
+    setRecDistrict(saved?.district || "");
     setEditingRecipient(false);
     setAllowCodFallback(false);
     setManualEstimateReason("");
@@ -213,7 +217,7 @@ export function OrdersModals({ state }: OrdersModalsProps) {
     setProductWeightInputs({});
     setShowWeightOverride(false);
     setShowMissingWeightEditor(false);
-  }, [shipmentModal, courierOverview]);
+  }, [shipmentModal, courierOverview, shipmentCheck]);
 
   useEffect(() => {
     if (!shipmentWeightData) return;
@@ -251,6 +255,11 @@ export function OrdersModals({ state }: OrdersModalsProps) {
     } finally {
       setSavingProductId(null);
     }
+  };
+
+  const editRecipient = (set: (value: string) => void, value: string) => {
+    set(value);
+    setRecipientEdited(true);
   };
 
   const closeShipment = () => {
@@ -297,11 +306,24 @@ export function OrdersModals({ state }: OrdersModalsProps) {
     shipmentFinancials?.codAmountToCollect ??
     (shipmentPaymentStatus === "paid" ? 0 : outstandingNum);
 
-  const normalizedPhone = normalizeBdPhone(recPhone);
-  const isPhoneValid = Boolean(normalizedPhone);
-  const isNameValid = recName.trim().length >= 2;
-  const isAddressValid = recAddress.trim().length >= 5;
-  const recipientValid = isPhoneValid && isNameValid && isAddressValid;
+  // The recipient is checked as it is typed; the rest is the server's answer.
+  const recipientForm = {
+    fullName: recName,
+    phone: recPhone,
+    address: recAddress,
+    city: recCity,
+    district: recDistrict,
+  };
+  const recipientForParcel = {
+    ...recipientForm,
+    postalCode: shipmentCheck?.recipient?.postalCode,
+  };
+  const recipientIssues = checkRecipient(recipientForParcel);
+  const parcelIssues = [
+    ...recipientIssues,
+    ...(shipmentCheck?.issues ?? []).filter((issue) => issue.field === "order"),
+  ];
+  const secondParcel = shipmentCheck?.secondParcel ?? null;
 
   const isTestOrder = Boolean(
     shipmentModal?.isTestOrder ||
@@ -1394,6 +1416,48 @@ export function OrdersModals({ state }: OrdersModalsProps) {
                         </div>
                       )}
 
+                      {/* Nothing is sent while this list is not empty */}
+                      {parcelIssues.length > 0 && (
+                        <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-[12px] text-rose-900">
+                          <p className="flex items-center gap-2 font-bold">
+                            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+                            This parcel cannot be sent yet. Fix {parcelIssues.length === 1 ? "this" : "these"} first:
+                          </p>
+                          <ul className="mt-1.5 list-disc space-y-1 pl-9">
+                            {parcelIssues.map((issue) => (
+                              <li key={issue.code}>{issue.message}</li>
+                            ))}
+                          </ul>
+                          {recipientIssues.length > 0 && !editingRecipient && (
+                            <button
+                              type="button"
+                              onClick={() => setEditingRecipient(true)}
+                              className="ml-6 mt-2.5 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-[11.5px] font-bold text-rose-800 hover:bg-rose-100 cursor-pointer"
+                            >
+                              Edit customer details
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {secondParcel && (
+                        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-[12px] text-amber-950">
+                          <p className="flex items-start gap-2">
+                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                            <span>{secondParcel}</span>
+                          </p>
+                          <label className="ml-6 mt-2 flex items-center gap-2 font-bold cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={confirmSecondParcel}
+                              onChange={(e) => setConfirmSecondParcel(e.target.checked)}
+                              className="h-4 w-4 rounded accent-amber-600 cursor-pointer"
+                            />
+                            I checked. This is a different order.
+                          </label>
+                        </div>
+                      )}
+
                       {/* ── 1. Active Courier Provider & Operating Mode Indicator ── */}
                       <div className="rounded-2xl border border-purple-100 bg-purple-50/30 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div className="flex items-center gap-3">
@@ -1720,6 +1784,7 @@ export function OrdersModals({ state }: OrdersModalsProps) {
                             <input
                               type="text"
                               value={shipmentNote}
+                              maxLength={PARCEL_LIMITS.note}
                               onChange={(e) => setShipmentNote(e.target.value)}
                               placeholder="Call before delivery..."
                               className="h-[42px] w-full rounded-xl border border-gray-200 bg-white px-3.5 text-[12.5px] text-gray-800 placeholder:text-gray-400 outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500/20 transition"
@@ -1803,59 +1868,58 @@ export function OrdersModals({ state }: OrdersModalsProps) {
                                     <input
                                       type="text"
                                       value={recName}
-                                      onChange={(e) => setRecName(e.target.value)}
+                                      onChange={(e) => editRecipient(setRecName, e.target.value)}
                                       placeholder="Recipient Name"
                                       className="h-[36px] w-full rounded-lg border border-gray-200 px-3 text-[12px] outline-none focus:border-purple-500"
                                     />
-                                    {!isNameValid && recName.trim().length > 0 && (
-                                      <p className="text-[10px] text-rose-600 font-semibold mt-0.5">
-                                        Name must be at least 2 characters.
-                                      </p>
-                                    )}
                                   </div>
                                   <div>
                                     <input
                                       type="text"
                                       value={recPhone}
-                                      onChange={(e) => setRecPhone(e.target.value)}
+                                      onChange={(e) => editRecipient(setRecPhone, e.target.value)}
                                       placeholder="01XXXXXXXXX"
                                       className="h-[36px] w-full rounded-lg border border-gray-200 px-3 font-mono text-[12px] outline-none focus:border-purple-500"
                                     />
-                                    {!isPhoneValid && recPhone.trim().length > 0 && (
-                                      <p className="text-[10px] text-rose-600 font-semibold mt-0.5">
-                                        Enter a valid 11-digit Bangladeshi mobile number (e.g. 017XXXXXXXX).
-                                      </p>
-                                    )}
                                   </div>
                                   <div>
                                     <input
                                       type="text"
                                       value={recAddress}
-                                      onChange={(e) => setRecAddress(e.target.value)}
+                                      onChange={(e) => editRecipient(setRecAddress, e.target.value)}
                                       placeholder="Delivery Address"
                                       className="h-[36px] w-full rounded-lg border border-gray-200 px-3 text-[12px] outline-none focus:border-purple-500"
                                     />
-                                    {!isAddressValid && recAddress.trim().length > 0 && (
-                                      <p className="text-[10px] text-rose-600 font-semibold mt-0.5">
-                                        Delivery address must be at least 5 characters.
-                                      </p>
-                                    )}
                                   </div>
-                                  <div>
+                                  <div className="grid grid-cols-2 gap-2">
+                                    <input
+                                      type="text"
+                                      value={recCity}
+                                      onChange={(e) => editRecipient(setRecCity, e.target.value)}
+                                      placeholder="City / Area"
+                                      aria-label="City or area"
+                                      className="h-[36px] w-full rounded-lg border border-gray-200 px-3 text-[12px] outline-none focus:border-purple-500"
+                                    />
                                     <input
                                       type="text"
                                       value={recDistrict}
-                                      onChange={(e) => setRecDistrict(e.target.value)}
-                                      placeholder="District / City (e.g. Dhaka)"
+                                      onChange={(e) => editRecipient(setRecDistrict, e.target.value)}
+                                      placeholder="District"
+                                      aria-label="District"
                                       className="h-[36px] w-full rounded-lg border border-gray-200 px-3 text-[12px] outline-none focus:border-purple-500"
                                     />
                                   </div>
+                                  {recipientIssues.map((issue) => (
+                                    <p key={issue.code} className="text-[11px] font-semibold text-rose-600">
+                                      {issue.message}
+                                    </p>
+                                  ))}
                                 </div>
                               ) : (
                                 <>
                                   <p className="font-mono text-gray-600 font-medium">{recPhone}</p>
-                                  <p className="text-gray-500 line-clamp-2 leading-relaxed">
-                                    {recAddress}{recDistrict ? `, ${recDistrict}` : ""}
+                                  <p className="text-gray-500 leading-relaxed break-words">
+                                    {parcelAddress(recipientForParcel)}
                                   </p>
                                 </>
                               )}
@@ -1968,6 +2032,10 @@ export function OrdersModals({ state }: OrdersModalsProps) {
                             <span className="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 border border-rose-200">
                               Live booking blocked
                             </span>
+                          ) : parcelIssues.length > 0 ? (
+                            <span className="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 border border-rose-200">
+                              Not ready
+                            </span>
                           ) : isLiveMode && hasMissingWeight && !isManuallyEdited ? (
                             <span className="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 border border-rose-200">
                               Weight required
@@ -2009,7 +2077,8 @@ export function OrdersModals({ state }: OrdersModalsProps) {
                     apiProvider !== "steadfast" ||
                     !selectedProviderConfigured ||
                     shipmentBusy ||
-                    !recipientValid ||
+                    parcelIssues.length > 0 ||
+                    (secondParcel !== null && !confirmSecondParcel) ||
                     isWeightBlockedForLive ||
                     isManualOverrideInvalid ||
                     (shipmentEligibility !== null && !shipmentEligibility.ok) ||
@@ -2019,9 +2088,9 @@ export function OrdersModals({ state }: OrdersModalsProps) {
                   }
                   onClick={() =>
                     void createShipment(shipmentModal, shipmentNote, "steadfast", {
-                      recipient: editingRecipient
-                        ? { fullName: recName, phone: recPhone, address: recAddress, city: recDistrict, district: recDistrict }
-                        : undefined,
+                      recipient: recipientEdited ? recipientForm : undefined,
+                      expectedCodAmount: shipmentCod,
+                      confirmSecondParcel: confirmSecondParcel || undefined,
                       allowCodFallback: allowCodFallback || undefined,
                       confirmLiveBooking: isLiveMode ? confirmLiveBooking : undefined,
                       providerMeta: {
@@ -2056,6 +2125,10 @@ export function OrdersModals({ state }: OrdersModalsProps) {
                     ? "Booking Steadfast..."
                     : isLiveMode && isTestOrder
                     ? "Live Booking Blocked (Test Order)"
+                    : parcelIssues.length > 0
+                    ? "Fix the Problems Above First"
+                    : secondParcel && !confirmSecondParcel
+                    ? "Check the Second Parcel First"
                     : isWeightBlockedForLive
                     ? "Resolve Missing Weight First"
                     : isLiveMode && !confirmLiveBooking

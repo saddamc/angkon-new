@@ -1,4 +1,4 @@
-import type { IOrder } from "@/models/Order";
+import { Order, type IOrder } from "@/models/Order";
 import { Shipment } from "@/models/Shipment";
 import { courierService } from "./courier-service";
 import { getCourierSettings } from "../settings";
@@ -34,6 +34,8 @@ export async function tryAutoBookOnConfirm(order: IOrder): Promise<{
     orderIdOrNumber: order.orderNumber,
     provider: settings.defaultProvider === "pathao" ? "steadfast" : settings.defaultProvider,
     note: settings.defaultParcelNote || "",
+    // The admin agreed to real bookings by turning this setting on.
+    confirmLiveBooking: true,
     actor: "auto-book",
     tenantId: "default",
     ip: "internal",
@@ -41,6 +43,14 @@ export async function tryAutoBookOnConfirm(order: IOrder): Promise<{
   });
 
   if (!res.ok) {
+    // Nobody is watching an automatic booking, so the reason goes on the order.
+    // A missing phone confirmation already has its own mark in the order list.
+    if (res.code !== "CALL_CONFIRMATION_REQUIRED") {
+      await Order.updateOne(
+        { _id: order._id, shipmentBookingState: { $nin: ["booked", "booking_in_progress"] } },
+        { $set: { courierBookingError: res.error } }
+      ).catch((err) => console.warn("Auto-book reason could not be saved:", err));
+    }
     return {
       attempted: true,
       booked: false,

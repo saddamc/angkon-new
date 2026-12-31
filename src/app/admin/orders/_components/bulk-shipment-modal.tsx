@@ -1,6 +1,7 @@
 ﻿"use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
+import { useAuth } from "@/hooks/use-auth";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -11,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { formatBDT, type WCOrder } from "../_types/orders.types";
+import type { ParcelIssue } from "@/server/courier/core/parcel-check";
 import { normalizeBdPhone } from "@/server/courier/providers/steadfast/utils";
 import type { AdminOrdersHookReturn } from "../_hooks/use-admin-orders";
 
@@ -27,7 +29,10 @@ export type BulkEligibilityStatus =
   | "cancelled"
   | "pending_confirmation"
   | "invalid_phone"
-  | "invalid_address";
+  | "invalid_address"
+  | "checking"
+  | "needs_fixing"
+  | "open_it_alone";
 
 export interface EvaluatedOrder {
   order: WCOrder;
@@ -128,6 +133,30 @@ function evaluateBulkOrder(order: WCOrder): EvaluatedOrder {
   };
 }
 
+/** The server's answer for one order; it decides, not the list on the screen. */
+interface ServerCheck {
+  reason: string | null;
+  /** A question only the single booking window can ask. */
+  needsAnswer?: boolean;
+  codAmount?: number;
+}
+
+function applyServerCheck(item: EvaluatedOrder, check: ServerCheck | undefined): EvaluatedOrder {
+  if (!item.isEligible) return item;
+  if (!check) {
+    return { ...item, isEligible: false, status: "checking", reason: "Checking the details…" };
+  }
+  const codToCollect = check.codAmount ?? item.codToCollect;
+  if (!check.reason) return { ...item, codToCollect };
+  return {
+    ...item,
+    codToCollect,
+    isEligible: false,
+    status: check.needsAnswer ? "open_it_alone" : "needs_fixing",
+    reason: check.reason,
+  };
+}
+
 interface DispatchResult {
   orderNumber: string;
   ok: boolean;
@@ -148,6 +177,8 @@ export function BulkShipmentModal({ state, isOpen, onClose }: BulkShipmentModalP
     showToast,
   } = state;
 
+  const { authFetch } = useAuth();
+  const [checks, setChecks] = useState<Record<string, ServerCheck>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmLiveBooking, setConfirmLiveBooking] = useState(false);
   const [currentProgress, setCurrentProgress] = useState<{ current: number; total: number } | null>(
@@ -155,15 +186,55 @@ export function BulkShipmentModal({ state, isOpen, onClose }: BulkShipmentModalP
   );
   const [results, setResults] = useState<DispatchResult[] | null>(null);
 
+  // Ask the server about each order with the same conditions the booking uses.
+  const selectedKey = selectedOrderIds.join(",");
+  useEffect(() => {
+    if (!isOpen || !selectedKey) return;
+    let stopped = false;
+    setChecks({});
+    const waiting = selectedKey.split(",");
+    const checkNext = async (): Promise<void> => {
+      const id = waiting.shift();
+      if (!id || stopped) return;
+      let check: ServerCheck = { reason: "Could not check this order. Close this window and try again." };
+      try {
+        const res = await authFetch(`/api/admin/orders/${encodeURIComponent(id)}/shipment`);
+        const data = await res.json();
+        if (res.ok && data.bookingCheck) {
+          const issues = data.bookingCheck.issues as ParcelIssue[];
+          const live = data.courierOperatingMode === "live";
+          check = {
+            codAmount: data.financials?.codAmountToCollect,
+            needsAnswer: issues.length === 0 && Boolean(data.bookingCheck.secondParcel),
+            reason:
+              data.eligibility && !data.eligibility.ok
+                ? data.eligibility.reason
+                : live && data.isTestOrder
+                  ? "This is a test order. It cannot be sent."
+                  : issues.map((issue) => issue.message).join(" ") || data.bookingCheck.secondParcel || null,
+          };
+        }
+      } catch {
+        // The order stays blocked with the reason above.
+      }
+      if (!stopped) setChecks((prev) => ({ ...prev, [id]: check }));
+      return checkNext();
+    };
+    for (let i = 0; i < 4; i++) void checkNext();
+    return () => {
+      stopped = true;
+    };
+  }, [authFetch, isOpen, selectedKey]);
+
   // Evaluate all selected orders
   const evaluatedList: EvaluatedOrder[] = useMemo(() => {
     return selectedOrderIds
       .map((id) => {
         const found = orders.find((o) => String(o.id) === id);
-        return found ? evaluateBulkOrder(found) : null;
+        return found ? applyServerCheck(evaluateBulkOrder(found), checks[id]) : null;
       })
       .filter((item): item is EvaluatedOrder => item !== null);
-  }, [selectedOrderIds, orders]);
+  }, [selectedOrderIds, orders, checks]);
 
   const summary = useMemo(() => {
     let eligible = 0;
@@ -178,7 +249,7 @@ export function BulkShipmentModal({ state, isOpen, onClose }: BulkShipmentModalP
       else if (item.status === "unpaid_online") unpaidOnline++;
       else if (item.status === "cancelled") cancelled++;
       else if (item.status === "already_booked") alreadyBooked++;
-      else if (item.status === "invalid_address" || item.status === "invalid_phone")
+      else if (["invalid_address", "invalid_phone", "needs_fixing", "open_it_alone"].includes(item.status))
         invalidAddressPhone++;
       else if (item.status === "pending_confirmation") pending++;
     }
@@ -208,7 +279,7 @@ export function BulkShipmentModal({ state, isOpen, onClose }: BulkShipmentModalP
     const successfulOrderIds: string[] = [];
 
     for (let i = 0; i < eligibleOrders.length; i++) {
-      const { order } = eligibleOrders[i];
+      const { order, codToCollect } = eligibleOrders[i];
       setCurrentProgress({ current: i + 1, total: eligibleOrders.length });
 
       try {
@@ -218,6 +289,7 @@ export function BulkShipmentModal({ state, isOpen, onClose }: BulkShipmentModalP
           body: JSON.stringify({
             provider: "steadfast",
             note: "",
+            expectedCodAmount: codToCollect,
             confirmLiveBooking: courierOperatingMode === "live" ? confirmLiveBooking : undefined,
           }),
         });
@@ -336,7 +408,7 @@ export function BulkShipmentModal({ state, isOpen, onClose }: BulkShipmentModalP
             </div>
 
             <div className="rounded-2xl border border-rose-200 bg-rose-50/80 p-3">
-              <p className="text-[10px] font-bold uppercase text-rose-800">Invalid Addr/Phone</p>
+              <p className="text-[10px] font-bold uppercase text-rose-800">Needs Fixing</p>
               <p className="text-xl font-black text-rose-900 mt-0.5">
                 {summary.invalidAddressPhone + summary.cancelled}
               </p>
@@ -352,6 +424,7 @@ export function BulkShipmentModal({ state, isOpen, onClose }: BulkShipmentModalP
             <ul className="list-disc pl-5 space-y-0.5 text-purple-800">
               <li>Only Confirmed/Processing orders with verified recipient phones and addresses are booked.</li>
               <li>Unpaid SSLCOMMERZ online orders are blocked to prevent accidental COD dispatch without customer agreement.</li>
+              <li>An order with a wrong name, phone, address or amount is not sent. The reason is shown next to it.</li>
               <li>Cancelled or previously booked orders are skipped automatically to protect against duplicate consignments.</li>
             </ul>
           </div>
@@ -503,7 +576,7 @@ export function BulkShipmentModal({ state, isOpen, onClose }: BulkShipmentModalP
                               )}
                               {status.replace(/_/g, " ")}
                             </span>
-                            <span className="text-[11px] text-gray-500 truncate max-w-[280px]">
+                            <span className="min-w-0 max-w-[360px] break-words text-[11px] text-gray-600">
                               {reason}
                             </span>
                           </div>

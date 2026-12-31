@@ -26,11 +26,11 @@ test("steadfast: flattens HTTP-200 validation payloads with Laravel errors", () 
   assert.ok(err.message.includes("recipient_address: The recipient address field is required."));
 });
 
-test("steadfast adapter: implements status_by_invoice recovery and bulk booking", () => {
+test("steadfast adapter: implements lost-booking recovery and bulk booking", () => {
   const steadfast = read((fs.existsSync("src/server/courier/providers/steadfast/adapter.ts") ? "src/server/courier/providers/steadfast/adapter.ts" : "src/server/courier/steadfast.ts"));
   assert.ok(steadfast.includes("extractSteadfastPayloadError"));
-  assert.ok(steadfast.includes("getSteadfastStatusByInvoice"));
-  assert.ok(steadfast.includes("/status_by_invoice/"));
+  assert.ok(steadfast.includes("/parcel_states/in_review"));
+  assert.ok(steadfast.includes("/trackings_by_invoice/"));
   assert.ok(steadfast.includes("createBulkSteadfastShipments"));
   assert.ok(steadfast.includes("/create_order/bulk-order"));
 });
